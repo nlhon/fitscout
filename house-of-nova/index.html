@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>House of Nova — Between Worlds</title>
+<title>House of Nova</title>
 <meta name="description" content="House of Nova — Between Worlds. Sculptural outerwear, transformative knitwear and runway silhouettes, designed across gender.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -29,6 +29,7 @@
 }
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+html{color-scheme:light}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-weight:400;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 img{display:block;max-width:100%;user-select:none;-webkit-user-drag:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
@@ -127,8 +128,9 @@ section{position:relative}
 .sec-head h2 em{font-style:italic}
 .sec-head p{max-width:380px;margin:0;color:var(--ink-2);font-size:14px}
 
-.reveal{opacity:0;transform:translateY(34px);transition:opacity 1.2s var(--ease),transform 1.2s var(--ease)}
-.reveal.in{opacity:1;transform:none}
+.reveal{transition:transform 1.2s var(--ease)}
+.js-reveal .reveal{transform:translateY(28px)}
+.js-reveal .reveal.in{transform:none}
 .reveal-d1{transition-delay:.1s}.reveal-d2{transition-delay:.2s}.reveal-d3{transition-delay:.3s}
 
 /* ---------- MANIFESTO ---------- */
@@ -579,7 +581,7 @@ footer a:hover{color:var(--ink)}
   <header><h3>Your Request</h3><button class="icon-btn" id="bagClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
   <div class="bag-items" id="bagItems"></div>
   <div class="bag-foot">
-    <p>House of Nova works by private inquiry. Send your selection and the team will confirm sizing, availability and timing (typically 4–8 weeks for made-to-order).</p>
+    <p>House of Nova works by private inquiry. Send your selection and the team will confirm sizing, availability and timing (typically 4–8 weeks for made-to-order). If the button doesn’t open your mail app, write to <b style="user-select:all;color:var(--ink)">honteam@houseofnovaofficial.com</b>.</p>
     <a class="btn solid" id="bagSend" href="#">Send request</a>
   </div>
 </aside>
@@ -871,7 +873,7 @@ function onScroll() {
 addEventListener('scroll', onScroll, {passive: true});
 
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), {threshold: .14, rootMargin: '0px 0px -40px 0px'});
-const observe = root => $$('.reveal:not(.in)', root).forEach(el => io.observe(el));
+const observe = root => { document.documentElement.classList.add('js-reveal'); $$('.reveal:not(.in)', root).forEach(el => io.observe(el)); };
 
 /* ============ LOOK INDEX ============ */
 const lookList = $('#lookList'), fp = $('#floatPreview');
