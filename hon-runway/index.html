@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>House of Nova Runway</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #ffffff; overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    position: fixed; inset: 0;
+    font-family: "Suisse Intl", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    color: #000;
+  }
+
+  /* ---------- logo (fixed to viewport, cover-scaled) ---------- */
+  .logo {
+    position: fixed; left: 12px; top: 16px;
+    width: 240px; height: 40px;
+    z-index: 100000; transform-origin: top left;
+    pointer-events: none;
+  }
+  .logo svg { display: block; width: 100%; height: 100%; }
+
+  /* ---------- 1440 x 900 stage, cover-scaled, bottom-anchored ---------- */
+  #stage {
+    position: absolute; left: 50%; bottom: 0;
+    width: 1440px; height: 900px;
+    transform-origin: bottom center;
+    overflow: hidden; background: #ffffff;
+  }
+
+  /* ---------- models ---------- */
+  .model {
+    position: absolute; left: 0; top: 0;
+    width: 1200px; height: 2980px;
+    transform-origin: 0 0;
+    will-change: transform;
+    cursor: pointer;
+  }
+  .model .inner {
+    position: absolute; inset: 0;
+    overflow: hidden;
+    transition: opacity 0.45s ease;
+  }
+  .model video {
+    position: absolute; top: 0; left: 50%;
+    height: 109.29%; width: auto;
+    transform: translate(-50%, -4%);
+    transform-origin: top center;
+    pointer-events: none;
+  }
+  .model .fill {
+    position: absolute; left: 0; top: 0;
+    width: 100%; height: 100%;
+    background: #EDE6E2;
+  }
+  .model.selected { cursor: default; }
+  body.detail .model:not(.selected) { pointer-events: none; }
+
+  /* ---------- bottom nav (inside the stage) ---------- */
+  .nav {
+    position: absolute; left: 50%; bottom: 20px;
+    transform: translateX(-50%);
+    transform-origin: bottom center;
+    display: flex; gap: 4px;
+    z-index: 100001;
+  }
+  .pill {
+    background: rgba(0, 0, 0, 0.05);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    border-radius: 200px; height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    box-sizing: border-box; border: 0; margin: 0;
+    color: #000; font: inherit;
+  }
+  .pill.icon { width: 28px; padding: 0; cursor: pointer; }
+  .pill.icon svg { width: 14px; height: 14px; display: block; }
+  .pill.links {
+    width: 600px; padding: 6px 24px;
+    justify-content: space-between;
+  }
+  .pill.links a {
+    font-size: 12px; font-weight: 600; letter-spacing: 0.2px;
+    text-transform: uppercase; color: #000; text-decoration: none;
+    line-height: 16px;
+  }
+  .pill:focus-visible, .pill.links a:focus-visible, .panel button:focus-visible {
+    outline: 1px solid #000; outline-offset: 2px;
+  }
+
+  /* ---------- detail panels ---------- */
+  .panel {
+    position: fixed; top: 50%; transform: translateY(-50%);
+    z-index: 100002;
+    display: flex; flex-direction: column;
+    font-size: 12px; font-weight: 600; text-transform: uppercase; color: #000;
+    opacity: 0; visibility: hidden;
+    transition: opacity 0.5s ease, visibility 0s linear 0.5s;
+  }
+  body.detail .panel {
+    opacity: 1; visibility: visible;
+    transition: opacity 0.5s ease, visibility 0s linear 0s;
+  }
+  .panel.left { left: 24px; width: 220px; gap: 20px; align-items: flex-start; text-align: left; }
+  .panel.right { right: 24px; width: 154px; gap: 12px; align-items: flex-end; text-align: right; }
+  .panel .desc { line-height: 1.45; }
+  .panel .u { text-decoration: underline; text-underline-offset: 2px; }
+  .panel button.link {
+    background: none; border: 0; padding: 0; margin: 0; cursor: pointer;
+    font: inherit; color: inherit; text-transform: inherit;
+  }
+  .sizes { display: flex; gap: 15px; }
+  .sizes button {
+    background: none; border: 0; padding: 0; cursor: pointer;
+    font: inherit; color: #000;
+  }
+  .sizes button.on { text-decoration: underline; text-underline-offset: 2px; }
+  .price {
+    font-family: "Instrument Serif", "Didot", "Bodoni 72", "Times New Roman", Times, serif;
+    font-variant-numeric: lining-nums;
+    font-feature-settings: "lnum" 1, "onum" 0;
+    font-size: 40px; letter-spacing: -0.8px; line-height: 1;
+    font-weight: 400; text-transform: none;
+  }
+  .price.word { font-size: 28px; letter-spacing: -0.4px; }
+  .cart-btn:disabled { background: #8a8580; cursor: default; }
+  .cart-btn {
+    width: 107px; height: 32px; border-radius: 23px;
+    background: #000; color: #fff; border: 0; cursor: pointer;
+    font: inherit; font-size: 12px; font-weight: 600; text-transform: uppercase;
+  }
+
+  /* Phones: the two 220/154px side panels cannot sit beside a centred model,
+     so they stack above and below it instead (model is sized to fit between). */
+  @media (max-width: 700px) {
+    .panel { top: auto; transform: none; }
+    .panel.left {
+      top: calc(env(safe-area-inset-top, 0px) + 96px);
+      left: 16px; right: 16px; width: auto; gap: 8px;
+    }
+    .panel.right {
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
+      left: 16px; right: 16px; width: auto;
+      flex-direction: row; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 10px 12px;
+    }
+    .panel.right .price { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="logo" id="logo" aria-label="House of Nova">
+<svg viewBox="0 0 240 40" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMinYMid meet">
+  <text x="0" y="28" fill="#000" font-family="Didot, 'Bodoni 72', 'Bodoni MT', 'Times New Roman', Times, serif" font-size="21" letter-spacing="4.2">HOUSE <tspan font-style="italic" letter-spacing="1">of</tspan> NOVA</text>
+</svg>
+</div>
+
+<div id="stage">
+  <div id="models"></div>
+  <nav class="nav" aria-label="Main">
+    <button class="pill icon" type="button" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+    <div class="pill links">
+      <a href="#" data-nav>New arrivals</a>
+      <a href="#" data-nav>women</a>
+      <a href="#" data-nav>men</a>
+      <a href="#" data-nav>bags</a>
+      <a href="#" data-nav>shows</a>
+    </div>
+    <button class="pill icon" type="button" aria-label="Wishlist"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
+    <button class="pill icon" type="button" aria-label="Account"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></button>
+    <button class="pill icon" type="button" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg></button>
+  </nav>
+</div>
+
+<aside class="panel left" id="panelLeft" aria-live="polite">
+  <div id="pName"></div>
+  <div class="desc" id="pDesc"></div>
+  <button class="link u" type="button">more details</button>
+</aside>
+<aside class="panel right" id="panelRight">
+  <button class="link u" type="button">add to wishlist</button>
+  <div class="sizes" id="sizes">
+  </div>
+  <div class="price" id="pPrice"></div>
+  <button class="cart-btn" type="button" id="cartBtn">add to cart</button>
+</aside>
+
+<script>
+(function () {
+  "use strict";
+
+  /* Discovered at build time (sorted by filename). Empty = 7-model fallback. */
+  var VIDEOS = ["01_contrast.mp4", "02_lightning.mp4", "03_printed_gown.mp4", "04_eclipse.mp4", "05_fur_set.mp4", "06_phoenix_white.mp4", "07_openwork.mp4", "08_halter_gown.mp4", "09_tornado.mp4", "10_red_coat.mp4", "11_igloo_vest.mp4", "12_phoenix_black.mp4"];
+
+  /* [name, description, price, sizes] in clip order (01_..., 02_..., ...) */
+  var PRODUCTS = [
+    ["Contrast Skirt", "Graphic black-and-white skirt, shown with a beaded collar on the SS27 Between Worlds runway.", "Sold out", []],
+    ["Lightning Coat", "Ski-inspired goose-down puffer with structured volume, monochromatic knit detailing, an oversized collar and a removable hood.", "$1,890", ["S/M", "L/LL"]],
+    ["Printed One-Shoulder Gown", "SS27 runway gown in a red, black and white print with a draped one-shoulder line. Details and sizing on request.", "On request", []],
+    ["Eclipse Knit Sweater", "Oversized hand-woven wool sweater with soft braided texture, sculptural volume and a relaxed drape. Made to order.", "$1,850", ["OS"]],
+    ["Fur Bolero + Column Set", "SS27 runway set: a burgundy fur bolero over a black column dress with a fur hem. Details and sizing on request.", "On request", []],
+    ["Phoenix Cape", "Monumental quilted goose-down cape with a removable hood, dramatic sculptural volume and an elongated hemline.", "$4,495", ["S/M", "L/LL"]],
+    ["Tailored Openwork Knit", "Tailored openwork knit with a sculptural runway silhouette and textural detailing, worn over a slit skirt.", "On request", []],
+    ["Floral Halter Gown", "SS27 runway halter gown in a black and white floral with a white tulle hem. Details and sizing on request.", "On request", []],
+    ["Tornado Coat", "Custom-dyed espresso and black puffer built from the Stream pattern. Each coat carries its own tonal variation.", "$2,490", ["S/M", "L/LL"]],
+    ["Red Ombré Coat", "SS27 runway coat in red, fading to black at a floor-sweeping hem. Details and sizing on request.", "On request", []],
+    ["Igloo Sweater Vest", "Sculpted texture and a roomy silhouette for versatile layering. Vest only; trousers are not for sale.", "$495", ["Inquire"]],
+    ["Phoenix Cape \u00b7 Black", "The Phoenix Cape in black: quilted goose down, a removable hood and an elongated, sculptural hemline.", "$4,495", ["S/M", "L/LL"]]
+  ];
+
+  /* ---------- perspective path ---------- */
+  var CX = [-96.5, -1.0, 108.5, 263, 460.5, 694, 1013, 1422.5, 1832];
+  var BY = [506, 521, 554, 600, 662, 736, 831, 961, 1091];
+  var SC = [0.034167, 0.046667, 0.0675, 0.098333, 0.139167, 0.188333, 0.251667, 0.339167, 0.4572];
+  var NAT_W = 1200, NAT_H = 2980;
+  var PERIOD = 8, SLOT_MS = 3600;
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function place(el, q) {
+    var i = Math.floor(q), f = q - i;
+    if (i >= PERIOD) { i = PERIOD - 1; f = 1; }
+    var s = lerp(SC[i], SC[i + 1], f);
+    var cx = lerp(CX[i], CX[i + 1], f);
+    var by = lerp(BY[i], BY[i + 1], f);
+    var x = cx - (NAT_W * s) / 2;
+    var y = by - (NAT_H * s);
+    el.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + s + ")";
+    el.style.zIndex = String(Math.round(s * 10000));
+  }
+
+  /* ---------- cover scale ---------- */
+  var stage = document.getElementById("stage");
+  var logo = document.getElementById("logo");
+  var coverScale = 1;
+  function layout() {
+    coverScale = Math.max(innerWidth / 1440, innerHeight / 900);
+    stage.style.transform = "translateX(-50%) scale(" + coverScale + ")";
+    logo.style.transform = "scale(" + coverScale + ")";
+    /* keep the whole nav on screen when the cover-crop trims the stage sides (phones) */
+    var navW = nav.offsetWidth * coverScale;
+    var k = Math.min(1, (innerWidth - 24) / navW);
+    nav.style.transform = "translateX(-50%) scale(" + k + ")";
+  }
+  var nav = document.querySelector(".nav");
+
+  /* ---------- build models ---------- */
+  var N = VIDEOS.length || 7;
+  var SPACING = PERIOD / N;
+  var holder = document.getElementById("models");
+  var models = [];
+
+  function useFill(m) {
+    if (m.fill) return;
+    if (m.video) { try { m.video.pause(); } catch (e) {} m.video.remove(); m.video = null; }
+    var f = document.createElement("div");
+    f.className = "fill";
+    m.inner.appendChild(f);
+    m.fill = f;
+  }
+
+  for (var i = 0; i < N; i++) {
+    var el = document.createElement("div");
+    el.className = "model";
+    el.setAttribute("role", "button");
+    el.setAttribute("tabindex", "0");
+    var p = PRODUCTS[i % PRODUCTS.length];
+    el.setAttribute("aria-label", p[0]);
+    var inner = document.createElement("div");
+    inner.className = "inner";
+    el.appendChild(inner);
+    holder.appendChild(el);
+    var m = { el: el, inner: inner, index: i, product: p, video: null, fill: null };
+    models.push(m);
+
+    if (VIDEOS[i]) {
+      var v = document.createElement("video");
+      v.muted = true; v.defaultMuted = true;
+      v.loop = true; v.autoplay = true; v.playsInline = true;
+      v.setAttribute("muted", ""); v.setAttribute("loop", ""); v.setAttribute("autoplay", "");
+      v.setAttribute("playsinline", ""); v.setAttribute("preload", "auto");
+      (function (m, v, i) {
+        v.addEventListener("error", function () { useFill(m); });
+        v.addEventListener("loadedmetadata", function () {
+          if (isFinite(v.duration) && v.duration > 0) {
+            try { v.currentTime = (i / N) * v.duration; } catch (e) {}
+          }
+          if (!shouldPlay(m)) v.pause(); else safePlay(v);
+        });
+      })(m, v, i);
+      v.src = VIDEOS[i];
+      inner.appendChild(v);
+      m.video = v;
+    } else {
+      useFill(m);
+    }
+  }
+
+  function safePlay(v) {
+    if (!v) return;
+    var pr = v.play();
+    if (pr && pr.catch) pr.catch(function () {});
+  }
+
+  /* ---------- state ---------- */
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var prog = 0, lastTime = null, paused = false;
+  var hovered = null, selected = null, closing = false;
+
+  function qOf(m) { return (m.index * SPACING + prog) % PERIOD; }
+  function placeAll() {
+    for (var i = 0; i < models.length; i++) {
+      if (models[i] === selected) continue;
+      place(models[i].el, qOf(models[i]));
+    }
+  }
+  function shouldPlay(m) {
+    if (selected) return m === selected;
+    if (hovered) return m === hovered;
+    return true;
+  }
+
+  function frame(now) {
+    if (lastTime === null) lastTime = now;
+    var dt = now - lastTime; lastTime = now;
+    if (!paused) {
+      prog = (prog + dt / SLOT_MS) % PERIOD;
+      placeAll();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- hover (pointer devices only) ---------- */
+  var canHover = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  function hoverIn(m) {
+    if (selected || closing) return;
+    hovered = m;
+    paused = true;
+    for (var i = 0; i < models.length; i++) {
+      var o = models[i];
+      if (o === m) { o.inner.style.opacity = "1"; safePlay(o.video); }
+      else { o.inner.style.opacity = "0.7"; if (o.video) o.video.pause(); }
+    }
+  }
+  function hoverOut(m) {
+    if (selected || closing || hovered !== m) return;
+    hovered = null;
+    for (var i = 0; i < models.length; i++) {
+      models[i].inner.style.opacity = "";
+      safePlay(models[i].video);
+    }
+    paused = reduceMotion;
+  }
+
+  /* ---------- detail view ---------- */
+  var pName = document.getElementById("pName");
+  var pDesc = document.getElementById("pDesc");
+  var pPrice = document.getElementById("pPrice");
+  var cartBtn = document.getElementById("cartBtn");
+  var DETAIL_EASE = "transform 0.65s cubic-bezier(0.22, 0.61, 0.36, 1)";
+
+  function detailTransform(el) {
+    var cs = coverScale, vw = innerWidth, vh = innerHeight;
+    var narrow = vw <= 700;
+    var s;
+    if (!narrow) {
+      s = (vh * 0.9) / (NAT_H * cs);
+      var maxBoxW = vw - 2 * 300;
+      if (maxBoxW > 0 && NAT_W * s * cs > maxBoxW) s = maxBoxW / (NAT_W * cs);
+    } else {
+      /* phones: fit between the stacked top and bottom panels */
+      s = (vh * 0.5) / (NAT_H * cs);
+      if (NAT_W * s * cs > vw * 0.9) s = (vw * 0.9) / (NAT_W * cs);
+    }
+    var mcy = 900 - vh / (2 * cs);
+    var x = 720 - (NAT_W * s) / 2;
+    var y = mcy - (NAT_H * s) / 2;
+    if (narrow) y += (vh * 0.02) / cs;
+    el.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + s + ")";
+  }
+
+  function openDetail(m) {
+    if (selected || closing) return;
+    selected = m;
+    hovered = null;
+    paused = true;
+    pName.textContent = m.product[0];
+    pDesc.textContent = m.product[1];
+    pPrice.textContent = m.product[2];
+    pPrice.classList.toggle("word", !/[0-9]/.test(m.product[2]));
+    renderSizes(m.product[3] || []);
+    cartBtn.textContent = m.product[2] === "Sold out" ? "sold out" : /[0-9]/.test(m.product[2]) ? "add to cart" : "inquire";
+    cartBtn.disabled = m.product[2] === "Sold out";
+    for (var i = 0; i < models.length; i++) {
+      var o = models[i];
+      if (o === m) { o.inner.style.opacity = "1"; safePlay(o.video); }
+      else { o.inner.style.opacity = "0"; if (o.video) o.video.pause(); }
+    }
+    m.el.classList.add("selected");
+    m.el.style.zIndex = "50000";
+    m.el.style.transition = DETAIL_EASE;
+    detailTransform(m.el);
+    document.body.classList.add("detail");
+    history.pushState({ vyrnDetail: m.index }, "");
+  }
+
+  function closeDetail() {
+    if (!selected) return;
+    var m = selected;
+    closing = true;
+    document.body.classList.remove("detail");
+    m.el.style.transition = DETAIL_EASE;
+    selected = null;
+    place(m.el, qOf(m));            /* glide back to its frozen runway spot */
+    m.el.style.zIndex = "50000";    /* stay on top while travelling back */
+    for (var i = 0; i < models.length; i++) {
+      models[i].inner.style.opacity = "";
+      safePlay(models[i].video);
+    }
+    setTimeout(function () {
+      m.el.style.transition = "";
+      m.el.classList.remove("selected");
+      place(m.el, qOf(m));
+      closing = false;
+      lastTime = null;
+      paused = reduceMotion;
+    }, 680);
+  }
+
+  window.addEventListener("popstate", function () { if (selected) closeDetail(); });
+
+  /* ---------- wire models ---------- */
+  models.forEach(function (m) {
+    if (canHover) {
+      m.el.addEventListener("mouseenter", function () { hoverIn(m); });
+      m.el.addEventListener("mouseleave", function () { hoverOut(m); });
+    }
+    m.el.addEventListener("click", function () { if (!selected) openDetail(m); });
+    m.el.addEventListener("keydown", function (e) {
+      if ((e.key === "Enter" || e.key === " ") && !selected) { e.preventDefault(); openDetail(m); }
+    });
+  });
+
+  /* ---------- panel controls ---------- */
+  var sizesEl = document.getElementById("sizes");
+  function renderSizes(list) {
+    sizesEl.innerHTML = "";
+    sizesEl.style.display = list.length ? "" : "none";
+    list.forEach(function (label, n) {
+      var b = document.createElement("button");
+      b.type = "button"; b.textContent = label;
+      if (n === 0) b.className = "on";
+      b.addEventListener("click", function () {
+        Array.prototype.forEach.call(sizesEl.children, function (c) { c.classList.remove("on"); });
+        b.classList.add("on");
+      });
+      sizesEl.appendChild(b);
+    });
+  }
+  cartBtn.addEventListener("click", function () {
+    var was = cartBtn.textContent;
+    cartBtn.textContent = was === "inquire" ? "noted" : "added";
+    setTimeout(function () { cartBtn.textContent = was; }, 1400);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-nav]"), function (a) {
+    a.addEventListener("click", function (e) { e.preventDefault(); });
+  });
+
+  /* ---------- resize ---------- */
+  window.addEventListener("resize", function () {
+    layout();
+    if (selected) {
+      selected.el.style.transition = "none";
+      detailTransform(selected.el);
+      void selected.el.offsetWidth;
+      selected.el.style.transition = DETAIL_EASE;
+    }
+  });
+
+  /* ---------- start ---------- */
+  layout();
+  placeAll();
+  if (reduceMotion) {
+    paused = true;
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
