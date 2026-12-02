@@ -626,12 +626,12 @@ const P = [
  {id:'contrast',look:'14',name:'Contrast Skirt',cat:['runway'],tag:'White + black skirt',color:'Black / White',price:'Sold out',desc:'A graphic black-and-white skirt, shown as a selected runway look.',img:{w:['q9557','plb038','q9552','q9562','q9549']},status:'Sold out',sold:true},
  {id:'tornado',look:'S10',name:'Tornado Coat',cat:['outerwear'],tag:'Custom-dyed edition',color:'Custom-dyed Espresso / Black',price:'$2,490',size:'S/M · L/LL',shell:'65% cotton / 25% viscose / 10% flax',fill:'95% goose down / 5% feather',desc:'Built from the Stream pattern with braided knit detailing, rounded sleeves and a dramatic high collar. The custom-dye process means no two coats are exactly alike.',img:{m:['pls022','q9606','q9609','pls021','pls023']},status:'One of one',isNew:true},
  {id:'rainstorm',look:'—',name:'Rainstorm',cat:['outerwear'],tag:'Hooded patent PU leather trench',color:'Oxblood / red piping',price:'$1,895',size:'Please inquire',desc:'High-shine patent PU leather trench with a sculpted hood, shoulder cape and oversized collar, traced in red piping. Belted waist and buckled cuffs.',img:{w:['q1573','q1570']},status:'Stylist inquiry',isNew:true},
- {id:'toast',look:'—',name:'Toast',cat:['outerwear','knitwear'],tag:'Hand-woven in Kenya',color:'Apricot / Camel',price:'$1,990',priceNote:'Made to order',size:'OS (one size)',desc:'An oversized hand-woven capelet with pronounced braided texture and sweeping drape, hand-woven in Kenya.',img:{u:['v05737','v05731','pls006']},status:'Made to order',isNew:true},
+ {id:'toast',look:'—',name:'Toast',cat:['knitwear'],tag:'Hand-woven in Kenya',color:'Apricot / Camel',price:'$1,990',priceNote:'Made to order',size:'OS (one size)',desc:'An oversized hand-woven capelet with pronounced braided texture and sweeping drape, hand-woven in Kenya.',img:{u:['v05737','v05731','pls006']},status:'Made to order',isNew:true},
 ];
 const SS = 'An SS27 runway look from Between Worlds, shown in September 2026. Details, sizing and pricing on request.';
 const SS27 = [
- {id:'ss27-print',name:'Ember Gown',price:'$1,450',desc:"One-shoulder column gown in a red print with black-and-white motifs, draped across the body to the floor.",color:'Red / Black / White',img:{w:['q9534','q9539','q9537','q9535']}},
- {id:'ss27-fur',name:'Garnet Set',price:'$1,950',desc:"Garnet bolero with a dimensional surface over a black strapless column dress finished with a matching flounce at the hem.",color:'Burgundy / Black',img:{w:['q9524','q9519','q9526','q9527','q9520']}},
+ {id:'ss27-print',name:'Ember Sarong',price:'$1,450',desc:"A printed sarong in red with black-and-white motifs, hand-sculpted on the model, so every drape is unique.",color:'Red / Black / White',img:{w:['q9534','q9539','q9537','q9535']}},
+ {id:'ss27-fur',name:'Red Wine',price:'$1,950',desc:"Wine-red bolero with a dimensional surface, worn over a black strapless column dress finished with a matching flounce at the hem.",color:'Burgundy / Black',img:{w:['q9524','q9519','q9526','q9527','q9520']}},
  {id:'ss27-halter',name:'Shadow Gown',price:'$1,650',desc:"Halter gown in the collection's black-and-white floral print, with a wrapped waist and a white tulle underskirt.",color:'Black / White, tulle hem',img:{w:['q9698','q9700','q9702','q9699']}},
  {id:'ss27-redcoat',name:'Vermilion',price:'$2,850',desc:"Floor-length coat in vivid vermilion with a stand collar and a full, sweeping skirt that deepens to black at the hem.",color:'Red / Black',img:{w:['q9715','q9714','q9717','q9712']}},
  {id:'ss27-gold',name:'Solstice Gown',price:'$1,550',desc:"Strapless gold gown with a fluid column skirt and a printed panel through the skirt.",color:'Gold',img:{w:['q9631','q9630','q9632']}},
@@ -649,9 +649,9 @@ const BAGS = [
  {id:'bag-black',bag:true,look:'Acc.',name:'Black Mini Bag',cat:['bags'],tag:'As styled with the Eclipse Knit',color:'Black',price:'Inquire',desc:'The black mini bag styled with the Eclipse Knit Sweater. Contact the studio for availability.',img:{u:['pls019']},status:'Availability by inquiry'},
 ];
 const ALL = [...P, ...SS27, ...BAGS];
-/* look numbers from the SS27 lookbook (Outerwear 01-11, Knitwear 12-18, Evening 19-25) */
-const LINEUP = ['anchor','ss27-whiteset','mist','cocoon','phoenix','lightning','stream','tornado','ss27-redcoat','rainstorm','toast',
-  'eclipse','dune','igloo','vest','reverse','ss27-mustard','dress',
+/* look numbers from the SS27 lookbook (Outerwear 01-10, Knitwear 11-18, Evening 19-25) */
+const LINEUP = ['anchor','ss27-whiteset','mist','cocoon','phoenix','lightning','stream','tornado','ss27-redcoat','rainstorm',
+  'eclipse','dune','toast','igloo','vest','reverse','ss27-mustard','dress',
   'ss27-halter','ss27-print','ss27-fur','ss27-brocade','ss27-gold','ss27-wrap','contrast'];
 const SAME_PAGE = {'ss27-black': 'anchor', 'ss27-fleece': 'mist'};
 const byId = Object.fromEntries(ALL.map(p => [p.id, p]));
@@ -1002,7 +1002,7 @@ $$('[data-filter]').forEach(a => a.addEventListener('click', e => {
 
 /* ============ SHOWS STRIP ============ */
 const strip = $('#strip');
-const SHOTS = [['q9552','Contrast'],['q9539','Ember Gown'],['q9520','Garnet Set'],['q9577','Eclipse Knit Sweater'],['q9591','Dune'],['q9541','Lightning Coat'],['q9606','Tornado Coat'],['q9625','Lightning Coat · Burgundy'],['q9630','Solstice Gown'],['q9636','Stream Coat'],['q9660','Anchor Coat'],['q9673','Phoenix Cape · Black'],['q9691','Phoenix Cape · White'],['q9700','Shadow Gown'],['q9714','Vermilion'],['q9611','Black Anchor'],['q9530','Cocoon Coat · Burgundy'],['q9639','Reverse One']];
+const SHOTS = [['q9552','Contrast'],['q9539','Ember Sarong'],['q9520','Red Wine'],['q9577','Eclipse Knit Sweater'],['q9591','Dune'],['q9541','Lightning Coat'],['q9606','Tornado Coat'],['q9625','Lightning Coat · Burgundy'],['q9630','Solstice Gown'],['q9636','Stream Coat'],['q9660','Anchor Coat'],['q9673','Phoenix Cape · Black'],['q9691','Phoenix Cape · White'],['q9700','Shadow Gown'],['q9714','Vermilion'],['q9611','Black Anchor'],['q9530','Cocoon Coat · Burgundy'],['q9639','Reverse One']];
 SHOTS.forEach(([k, cap], i) => {
   const f = document.createElement('figure'); f.className = 'shot';
   f.style.margin = 0;
