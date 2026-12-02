@@ -483,10 +483,10 @@ footer a:hover{color:var(--ink)}
 <section class="index" id="looks">
   <div class="wrap sec-head">
     <div>
-      <span class="eyebrow reveal" style="color:var(--ash)">Selected Looks · 01 — 14</span>
+      <span class="eyebrow reveal" style="color:var(--ash)">Selected Looks · 01 — 25</span>
       <h2 class="reveal">The <em>Lineup</em></h2>
     </div>
-    <p class="reveal">Look numbers follow the Between Worlds lookbook, for quick reference on pulls, sizing and private orders.</p>
+    <p class="reveal">Look numbers follow the SS27 Between Worlds lookbook, for quick reference on pulls, sizing and private orders.</p>
   </div>
   <ol class="look-list" id="lookList"></ol>
 </section>
@@ -649,7 +649,15 @@ const BAGS = [
  {id:'bag-black',bag:true,look:'Acc.',name:'Black Mini Bag',cat:['bags'],tag:'As styled with the Eclipse Knit',color:'Black',price:'Inquire',desc:'The black mini bag styled with the Eclipse Knit Sweater. Contact the studio for availability.',img:{u:['pls019']},status:'Availability by inquiry'},
 ];
 const ALL = [...P, ...SS27, ...BAGS];
+/* look numbers from the SS27 lookbook (Eggshell 01-09, Charcoal 10-13, Crimson 14-18, Golden 19-25) */
+const LINEUP = ['anchor','ss27-whiteset','mist','cocoon','phoenix','stream','igloo','vest','dress',
+  'lightning','eclipse','ss27-halter','contrast',
+  'ss27-redcoat','rainstorm','ss27-brocade','ss27-print','ss27-fur',
+  'toast','dune','tornado','ss27-mustard','reverse','ss27-gold','ss27-wrap'];
+const SAME_PAGE = {'ss27-black': 'anchor', 'ss27-fleece': 'mist'};
 const byId = Object.fromEntries(ALL.map(p => [p.id, p]));
+LINEUP.forEach((id, i) => { byId[id].look = String(i + 1).padStart(2, '0'); });
+Object.entries(SAME_PAGE).forEach(([id, to]) => { byId[id].look = byId[to].look; });
 byId['phoenix-b'] = Object.assign({}, byId.phoenix, {color:'Black'});
 const imgsOf = (p, g) => {
   const w = p.img.w || [], m = p.img.m || [], u = p.img.u || [];
@@ -879,7 +887,7 @@ const observe = root => { document.documentElement.classList.add('js-reveal'); $
 /* ============ LOOK INDEX ============ */
 const lookList = $('#lookList'), fp = $('#floatPreview');
 const fpImgs = $$('img', fp); let fpCur = 0, fpX = innerWidth / 2, fpY = innerHeight / 2, fpTX = fpX, fpTY = fpY, fpOn = false;
-P.filter(p => /^\d+$/.test(p.look)).forEach(p => {
+LINEUP.map(id => byId[id]).forEach(p => {
   const li = document.createElement('li');
   li.className = 'look-row reveal';
   li.tabIndex = 0;
@@ -1035,7 +1043,7 @@ function openProduct(id) {
   curProduct = p;
   const g = curFilter === 'women' || curFilter === 'men' ? curFilter : null;
   const list = [...new Set(imgsOf(p, g))];
-  $('#dLook').textContent = p.bag ? 'Accessory · As styled' : p.ss27 ? 'SS27 Runway · Between Worlds' : (/^\d+$/.test(p.look) ? `Look ${p.look} · ` : p.look === 'S10' ? 'Style 10 · ' : '') + (p.status || '');
+  $('#dLook').textContent = p.bag ? 'Accessory · As styled' : p.ss27 ? `Look ${p.look} · SS27 Runway` : (/^\d+$/.test(p.look) ? `Look ${p.look} · ` : p.look === 'S10' ? 'Style 10 · ' : '') + (p.status || '');
   $('#dName').innerHTML = p.name;
   $('#dPrice').innerHTML = p.price + (p.priceNote ? `<small>${p.priceNote}</small>` : '');
   $('#dDesc').textContent = p.desc;
