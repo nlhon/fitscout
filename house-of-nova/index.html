@@ -167,6 +167,7 @@ section{position:relative}
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:clamp(28px,3.4vw,48px)}
 .chip{font-size:10.5px;letter-spacing:.26em;text-transform:uppercase;font-weight:500;padding:11px 18px;border:1px solid var(--line);border-radius:40px;transition:background .45s var(--ease),color .45s var(--ease),border-color .45s}
 .chip:hover{border-color:var(--ink)}
+.chip.ch-end{margin-right:14px}
 .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .chip sup{font-size:8.5px;margin-left:4px;opacity:.6;letter-spacing:0}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(34px,3.6vw,60px) clamp(14px,1.6vw,26px)}
@@ -897,12 +898,24 @@ P.filter(p => /^\d+$/.test(p.look)).forEach(p => {
 fpImgs[0].style.opacity = 1; fpImgs[1].style.opacity = 0;
 
 /* ============ COLLECTION ============ */
+/* lookbook colour chapters; a piece with several colourways appears in each chapter it fits */
+const CHAPTER = {
+  eggshell: ['anchor', 'ss27-whiteset', 'mist', 'cocoon', 'phoenix', 'stream', 'igloo', 'vest', 'dress', 'lightning'],
+  charcoal: ['ss27-black', 'ss27-fleece', 'anchor', 'phoenix', 'lightning', 'eclipse', 'ss27-halter', 'contrast'],
+  crimson: ['ss27-redcoat', 'rainstorm', 'ss27-brocade', 'ss27-print', 'ss27-fur', 'lightning', 'cocoon'],
+  golden: ['toast', 'dune', 'tornado', 'ss27-mustard', 'reverse', 'ss27-gold', 'ss27-wrap'],
+};
 const FILTERS = [
-  ['all', 'All'], ['new', 'New Arrivals'], ['women', 'Women'], ['men', 'Men'],
+  ['all', 'All'], ['eggshell', 'Eggshell'], ['charcoal', 'Charcoal'], ['crimson', 'Crimson'], ['golden', 'Golden'],
+  ['new', 'New Arrivals'], ['women', 'Women'], ['men', 'Men'],
   ['ss27', 'SS27 Runway'], ['outerwear', 'Outerwear'], ['knitwear', 'Knitwear'], ['runway', 'Runway'], ['bags', 'Bags'],
 ];
-const TITLES = {all: 'All <em>Pieces</em>', new: 'New <em>Arrivals</em>', women: '<em>Women</em>', men: '<em>Men</em>', outerwear: '<em>Outerwear</em>', knitwear: '<em>Knitwear</em>', runway: 'Runway <em>Pieces</em>', ss27: 'SS27 <em>Runway</em>', bags: '<em>Bags</em>'};
+const TITLES = {all: 'All <em>Pieces</em>', eggshell: '<em>Eggshell</em>', charcoal: '<em>Charcoal</em>', crimson: '<em>Crimson</em>', golden: '<em>Golden</em>', new: 'New <em>Arrivals</em>', women: '<em>Women</em>', men: '<em>Men</em>', outerwear: '<em>Outerwear</em>', knitwear: '<em>Knitwear</em>', runway: 'Runway <em>Pieces</em>', ss27: 'SS27 <em>Runway</em>', bags: '<em>Bags</em>'};
 const NOTES = {
+  eggshell: 'Chapter 01 · Whites + creams. Pieces that also come in other colours appear in each matching chapter.',
+  charcoal: 'Chapter 02 · Black + black-and-white.',
+  crimson: 'Chapter 03 · Vermilion to oxblood.',
+  golden: 'Chapter 04 · Camel, sand + gold.',
   women: 'Most of Between Worlds is unisex. Shown here as styled on women.',
   men: 'Most of Between Worlds is unisex. Shown here as styled on men.',
   ss27: 'Looks from the SS27 Between Worlds show, September 2026. Details on request.',
@@ -912,6 +925,7 @@ const match = (p, f) => {
   if (f === 'all') return !p.bag;
   if (f === 'bags') return !!p.bag;
   if (p.bag) return false;
+  if (CHAPTER[f]) return CHAPTER[f].includes(p.id);
   if (f === 'new') return !!p.isNew;
   if (f === 'women') return !!(p.img.w || p.img.u) || !WOMEN_ONLY.includes(p.id);
   if (f === 'men') return !WOMEN_ONLY.includes(p.id) && (!p.ss27 || !!p.img.m);
@@ -921,7 +935,7 @@ const grid = $('#grid'), filtersEl = $('#filters');
 let curFilter = 'all';
 FILTERS.forEach(([k, label]) => {
   const b = document.createElement('button');
-  b.className = 'chip' + (k === 'all' ? ' on' : ''); b.dataset.f = k; b.setAttribute('role', 'tab');
+  b.className = 'chip' + (k === 'all' ? ' on' : '') + (k === 'golden' ? ' ch-end' : ''); b.dataset.f = k; b.setAttribute('role', 'tab');
   b.innerHTML = `${label}<sup>${ALL.filter(p => match(p, k)).length}</sup>`;
   b.addEventListener('click', () => applyFilter(k));
   filtersEl.appendChild(b);
