@@ -637,9 +637,9 @@ const SS27 = [
  {id:'ss27-gold',name:'Solstice Gown',price:'$1,550',desc:"Strapless gold gown with a fluid column skirt and a printed panel through the skirt.",color:'Gold',img:{w:['q9631','q9630','q9632']}},
  {id:'ss27-brocade',name:'Carnelian Vest',price:'$890',desc:"Floor-grazing sleeveless vest in a red patterned fabric, with a high collar and an open front.",color:'Red',img:{w:['q9621','q9622','q9623']}},
  {id:'ss27-wrap',name:'Flare Wrap',price:'$650',desc:"Oversized printed wrap in orange, black and white, built for movement.",color:'Red / Black / White',img:{w:['q9514','q9515']}},
- {id:'ss27-black',name:'Black Anchor',price:'$3,150',desc:"The Anchor Coat in black: rounded sculptural volume, a high protective collar and exceptional warmth.",color:'Black',img:{w:['q9611','q9614','q9616']}},
+ {id:'ss27-black',name:'Mist Coat · Black',price:'$3,050',desc:"The Mist Coat in black: softly structured volume through the body and sleeves, with a high statement collar.",color:'Black',img:{w:['q9611','q9614','q9616']}},
  {id:'ss27-whiteset',name:'Anchor Coat · White',price:'$3,150',desc:"The Anchor Coat in white, styled with a white wide-leg trouser. Cropped sculptural puffer with soft volume, a high collar and exceptional warmth.",color:'White',img:{w:['q9660','q9657','q9665']}},
- {id:'ss27-fleece',name:'Black Mist Set',price:'$3,050',desc:"The Mist Coat in black: softly structured, with oversized rounded sleeves and a high statement collar, worn with a matching trouser (trouser price on request).",color:'Black',img:{m:['v05583','v05566','q9670','q9671','q9668']}},
+ {id:'ss27-fleece',name:'Black Anchor Coat Set',price:'$3,150',desc:"The Anchor Coat in black, worn as a set with a matching trouser (trouser price on request).",color:'Black',img:{m:['v05583','v05566','q9670','q9671','q9668']}},
  {id:'ss27-mustard',name:'Saffron Knit',price:'$545',desc:"Relaxed V-neck sweater in saffron, cut long and loose to layer over a collared shirt.",color:'Mustard',img:{m:['q9652','q9653','q9654','q9655']}},
 ].map(p => Object.assign({look:'SS27',cat:['ss27','runway'],tag:'SS27 Runway',price:'Price on request',desc:SS,status:'SS27 Runway',ss27:true,isNew:true}, p));
 SS27.forEach(p => { if (/Puffer|Coat|Anchor/.test(p.name)) p.cat.push('outerwear'); if (/Knit/.test(p.name)) p.cat.push('knitwear'); });
@@ -653,7 +653,7 @@ const ALL = [...P, ...SS27, ...BAGS];
 const LINEUP = ['anchor','ss27-whiteset','mist','cocoon','phoenix','lightning','stream','tornado','ss27-redcoat','rainstorm',
   'eclipse','dune','toast','igloo','vest','reverse','ss27-mustard','dress',
   'ss27-halter','ss27-print','ss27-fur','ss27-brocade','ss27-gold','ss27-wrap','contrast'];
-const SAME_PAGE = {'ss27-black': 'anchor', 'ss27-fleece': 'mist'};
+const SAME_PAGE = {'ss27-black': 'mist', 'ss27-fleece': 'anchor'};
 const byId = Object.fromEntries(ALL.map(p => [p.id, p]));
 LINEUP.forEach((id, i) => { byId[id].look = String(i + 1).padStart(2, '0'); });
 Object.entries(SAME_PAGE).forEach(([id, to]) => { byId[id].look = byId[to].look; });
@@ -1002,7 +1002,7 @@ $$('[data-filter]').forEach(a => a.addEventListener('click', e => {
 
 /* ============ SHOWS STRIP ============ */
 const strip = $('#strip');
-const SHOTS = [['q9552','Contrast'],['q9539','Ember Sarong'],['q9520','Red Wine'],['q9577','Eclipse Knit Sweater'],['q9591','Dune'],['q9541','Lightning Coat'],['q9606','Tornado Coat'],['q9625','Lightning Coat · Burgundy'],['q9630','Solstice Gown'],['q9636','Stream Coat'],['q9660','Anchor Coat'],['q9673','Phoenix Cape · Black'],['q9691','Phoenix Cape · White'],['q9700','Shadow Gown'],['q9714','Vermilion'],['q9611','Black Anchor'],['q9530','Cocoon Coat · Burgundy'],['q9639','Reverse One']];
+const SHOTS = [['q9552','Contrast'],['q9539','Ember Sarong'],['q9520','Red Wine'],['q9577','Eclipse Knit Sweater'],['q9591','Dune'],['q9541','Lightning Coat'],['q9606','Tornado Coat'],['q9625','Lightning Coat · Burgundy'],['q9630','Solstice Gown'],['q9636','Stream Coat'],['q9660','Anchor Coat'],['q9673','Phoenix Cape · Black'],['q9691','Phoenix Cape · White'],['q9700','Shadow Gown'],['q9714','Vermilion'],['q9611','Mist Coat · Black'],['q9530','Cocoon Coat · Burgundy'],['q9639','Reverse One']];
 SHOTS.forEach(([k, cap], i) => {
   const f = document.createElement('figure'); f.className = 'shot';
   f.style.margin = 0;
