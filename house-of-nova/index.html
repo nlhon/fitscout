@@ -649,11 +649,10 @@ const BAGS = [
  {id:'bag-black',bag:true,look:'Acc.',name:'Black Mini Bag',cat:['bags'],tag:'As styled with the Eclipse Knit',color:'Black',price:'Inquire',desc:'The black mini bag styled with the Eclipse Knit Sweater. Contact the studio for availability.',img:{u:['pls019']},status:'Availability by inquiry'},
 ];
 const ALL = [...P, ...SS27, ...BAGS];
-/* look numbers from the SS27 lookbook (Eggshell 01-09, Charcoal 10-13, Crimson 14-18, Golden 19-25) */
-const LINEUP = ['anchor','ss27-whiteset','mist','cocoon','phoenix','stream','igloo','vest','dress',
-  'lightning','eclipse','ss27-halter','contrast',
-  'ss27-redcoat','rainstorm','ss27-brocade','ss27-print','ss27-fur',
-  'toast','dune','tornado','ss27-mustard','reverse','ss27-gold','ss27-wrap'];
+/* look numbers from the SS27 lookbook (Outerwear 01-11, Knitwear 12-18, Evening 19-25) */
+const LINEUP = ['anchor','ss27-whiteset','mist','cocoon','phoenix','lightning','stream','tornado','ss27-redcoat','rainstorm','toast',
+  'eclipse','dune','igloo','vest','reverse','ss27-mustard','dress',
+  'ss27-halter','ss27-print','ss27-fur','ss27-brocade','ss27-gold','ss27-wrap','contrast'];
 const SAME_PAGE = {'ss27-black': 'anchor', 'ss27-fleece': 'mist'};
 const byId = Object.fromEntries(ALL.map(p => [p.id, p]));
 LINEUP.forEach((id, i) => { byId[id].look = String(i + 1).padStart(2, '0'); });
@@ -914,8 +913,7 @@ const CHAPTER = {
   golden: ['toast', 'dune', 'tornado', 'ss27-mustard', 'reverse', 'ss27-gold', 'ss27-wrap'],
 };
 const FILTERS = [
-  ['all', 'All'], ['eggshell', 'Eggshell'], ['charcoal', 'Charcoal'], ['crimson', 'Crimson'], ['golden', 'Golden'],
-  ['new', 'New Arrivals'], ['women', 'Women'], ['men', 'Men'],
+  ['all', 'All'], ['new', 'New Arrivals'], ['women', 'Women'], ['men', 'Men'],
   ['ss27', 'SS27 Runway'], ['outerwear', 'Outerwear'], ['knitwear', 'Knitwear'], ['runway', 'Runway'], ['bags', 'Bags'],
 ];
 const TITLES = {all: 'All <em>Pieces</em>', eggshell: '<em>Eggshell</em>', charcoal: '<em>Charcoal</em>', crimson: '<em>Crimson</em>', golden: '<em>Golden</em>', new: 'New <em>Arrivals</em>', women: '<em>Women</em>', men: '<em>Men</em>', outerwear: '<em>Outerwear</em>', knitwear: '<em>Knitwear</em>', runway: 'Runway <em>Pieces</em>', ss27: 'SS27 <em>Runway</em>', bags: '<em>Bags</em>'};
@@ -943,7 +941,7 @@ const grid = $('#grid'), filtersEl = $('#filters');
 let curFilter = 'all';
 FILTERS.forEach(([k, label]) => {
   const b = document.createElement('button');
-  b.className = 'chip' + (k === 'all' ? ' on' : '') + (k === 'golden' ? ' ch-end' : ''); b.dataset.f = k; b.setAttribute('role', 'tab');
+  b.className = 'chip' + (k === 'all' ? ' on' : '') ; b.dataset.f = k; b.setAttribute('role', 'tab');
   b.innerHTML = `${label}<sup>${ALL.filter(p => match(p, k)).length}</sup>`;
   b.addEventListener('click', () => applyFilter(k));
   filtersEl.appendChild(b);
