@@ -517,7 +517,7 @@ footer a:hover{color:var(--ink)}
     <p class="reveal">The SS27 Between Worlds show: sculpted puffers, hand-woven knits and new evening silhouettes, seen in motion.</p>
   </div>
   <div class="strip" id="strip"></div>
-  <div class="wrap shows-foot"><span>Drag to explore · Photography @VITALphotoNYC</span><div class="progress"><i id="stripProg"></i></div></div>
+  <div class="wrap shows-foot"><span>Drag to explore</span><div class="progress"><i id="stripProg"></i></div></div>
 </section>
 
 <!-- ATELIER -->
@@ -555,7 +555,7 @@ footer a:hover{color:var(--ink)}
 <footer>
   <span class="logo">House <i>of</i> Nova</span>
   <nav><a href="https://instagram.com/houseofnova_official" target="_blank" rel="noopener">Instagram</a><a href="mailto:honteam@houseofnovaofficial.com">Contact</a><a href="#shows">Shows</a></nav>
-  <span>© 2026 · Between Worlds · Runway photography @VITALphotoNYC</span>
+  <span>© 2026 · Between Worlds · Runway photography: @VITALphotoNYC</span>
 </footer>
 
 <!-- PRODUCT DRAWER -->
@@ -905,7 +905,7 @@ const TITLES = {all: 'All <em>Pieces</em>', new: 'New <em>Arrivals</em>', women:
 const NOTES = {
   women: 'Most of Between Worlds is unisex. Shown here as styled on women.',
   men: 'Most of Between Worlds is unisex. Shown here as styled on men.',
-  ss27: 'Looks from the SS27 Between Worlds show, September 2026. Runway photography: @VITALphotoNYC. Details on request.',
+  ss27: 'Looks from the SS27 Between Worlds show, September 2026. Details on request.',
   bags: 'Bags shown as styled in the Between Worlds lookbook and runway. Availability by inquiry.',
 };
 const match = (p, f) => {
@@ -1025,7 +1025,7 @@ function openProduct(id) {
   $('#dName').innerHTML = p.name;
   $('#dPrice').innerHTML = p.price + (p.priceNote ? `<small>${p.priceNote}</small>` : '');
   $('#dDesc').textContent = p.desc;
-  const specs = [['Colour', p.color], ['Size', p.size], ['Shell', p.shell], ['Fill', p.fill], ['Category', p.bag ? 'Bags' : p.ss27 ? 'SS27 Runway' : p.cat.map(c => c[0].toUpperCase() + c.slice(1)).join(' · ') + (WOMEN_ONLY.includes(p.id) ? '' : ' · Unisex')], ['Photography', p.ss27 || (p.img.w||[]).concat(p.img.m||[]).some(k => /^q9/.test(k)) ? '@VITALphotoNYC' : '']].filter(s => s[1]);
+  const specs = [['Colour', p.color], ['Size', p.size], ['Shell', p.shell], ['Fill', p.fill], ['Category', p.bag ? 'Bags' : p.ss27 ? 'SS27 Runway' : p.cat.map(c => c[0].toUpperCase() + c.slice(1)).join(' · ') + (WOMEN_ONLY.includes(p.id) ? '' : ' · Unisex')]].filter(s => s[1]);
   $('#dSpecs').innerHTML = specs.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
   const main = $('#dMain'), th = $('#dThumbs');
   main.innerHTML = ''; th.innerHTML = '';
