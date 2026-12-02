@@ -610,7 +610,7 @@ const MAIL = 'honteam@houseofnovaofficial.com';
 
 /* ============ DATA (from the Between Worlds lookbook + private client line sheet) ============ */
 const P = [
- {id:'anchor',look:'01',name:'Anchor Coat',cat:['outerwear'],tag:'Unisex / Sculptural volume',color:'White / Black',price:'$3,150',size:'S/M · L/LL',shell:'100% nylon',fill:'95% goose down / 5% feather',desc:'Cropped sculptural protective puffer with soft volume, a high collar, an asymmetrical hemline and unparalleled warmth.',img:{w:['plb002','q9661','q9664','plb001'],m:['plb003']},status:'Available'},
+ {id:'anchor',look:'01',name:'Anchor Coat',cat:['outerwear'],tag:'Unisex / Sculptural volume',color:'White · Black · Grey · Blue',price:'$3,150',size:'S/M · L/LL',shell:'100% nylon',fill:'95% goose down / 5% feather',desc:'Cropped sculptural protective puffer with soft volume, a high collar, an asymmetrical hemline and unparalleled warmth.',img:{w:['plb002','q9661','q9664','plb001'],m:['plb003']},status:'Available'},
  {id:'mist',look:'02',name:'Mist Coat',cat:['outerwear'],tag:'Unisex / Textured shell',color:'Off-white / Black',price:'$3,050',size:'S/M · L/LL',shell:'100% nylon',fill:'95% goose down / 5% feather',desc:'Softly structured dream coat with oversized rounded sleeves, a high statement collar and an elongated hemline.',img:{m:['v05877','v05882','plb005','plb006'],u:['plb004']},status:'Available'},
  {id:'stream',look:'03',name:'Stream Coat',cat:['outerwear'],tag:'Unisex / Waffle texture',color:'Cream / White',price:'$2,400',size:'S/M · L/LL',shell:'65% cotton / 25% viscose / 10% flax',fill:'95% goose down / 5% feather',desc:'Textural jacquard puffer with soft knit panels on each sleeve, across the front and across the back.',img:{m:['plb007','q9636','q9634','plb009','plb008']},status:'Available'},
  {id:'lightning',look:'04',name:'Lightning Coat',cat:['outerwear'],tag:'Black, burgundy + white / Detachable hood',color:'White · Burgundy · Black',price:'$1,890',size:'S/M · L/LL',shell:'100% nylon',fill:'95% goose down / 5% feather',desc:'Signature ski-inspired puffer with structured volume, monochromatic knit detailing, an oversized collar and a removable hood.',img:{w:['v04449','pls016'],m:['q9541','q9546','pls005','q9625','q9626','plb010','pls018']},status:'Available'},
@@ -637,7 +637,7 @@ const SS27 = [
  {id:'ss27-brocade',name:'Carnelian Vest',price:'$890',desc:"Floor-grazing sleeveless vest in a red patterned fabric, with a high collar and an open front.",color:'Red',img:{w:['q9621','q9622','q9623']}},
  {id:'ss27-wrap',name:'Flare Wrap',price:'$650',desc:"Oversized printed wrap in orange, black and white, built for movement.",color:'Red / Black / White',img:{w:['q9514','q9515']}},
  {id:'ss27-black',name:'Black Anchor',price:'$3,150',desc:"The Anchor Coat in black: rounded sculptural volume, a high protective collar and exceptional warmth.",color:'Black',img:{w:['q9611','q9614','q9616']}},
- {id:'ss27-whiteset',name:'Glacier Coat',price:'$2,350',desc:"Cropped white puffer with a high funnel collar and full, rounded sleeves, worn with a matching wide-leg trouser ($395).",color:'White',img:{w:['q9660','q9657','q9665']}},
+ {id:'ss27-whiteset',name:'Anchor Coat · White',price:'$3,150',desc:"The Anchor Coat in white, styled with a white wide-leg trouser. Cropped sculptural puffer with soft volume, a high collar and exceptional warmth.",color:'White',img:{w:['q9660','q9657','q9665']}},
  {id:'ss27-fleece',name:'Black Mist Set',price:'$3,050',desc:"The Mist Coat in black: softly structured, with oversized rounded sleeves and a high statement collar, worn with a matching trouser (trouser price on request).",color:'Black',img:{m:['v05583','v05566','q9670','q9671','q9668']}},
  {id:'ss27-mustard',name:'Saffron Knit',price:'$545',desc:"Relaxed V-neck sweater in saffron, cut long and loose to layer over a collared shirt.",color:'Mustard',img:{m:['q9652','q9653','q9654','q9655']}},
 ].map(p => Object.assign({look:'SS27',cat:['ss27','runway'],tag:'SS27 Runway',price:'Price on request',desc:SS,status:'SS27 Runway',ss27:true,isNew:true}, p));
@@ -982,7 +982,7 @@ $$('[data-filter]').forEach(a => a.addEventListener('click', e => {
 
 /* ============ SHOWS STRIP ============ */
 const strip = $('#strip');
-const SHOTS = [['q9552','Contrast'],['q9539','Ember Gown'],['q9520','Garnet Set'],['q9577','Eclipse Knit Sweater'],['q9591','Dune'],['q9541','Lightning Coat'],['q9606','Tornado Coat'],['q9625','Lightning Coat · Burgundy'],['q9630','Solstice Gown'],['q9636','Stream Coat'],['q9660','Glacier Coat'],['q9673','Phoenix Cape · Black'],['q9691','Phoenix Cape · White'],['q9700','Shadow Gown'],['q9714','Vermilion'],['q9611','Black Anchor'],['q9530','Cocoon Coat · Burgundy'],['q9639','Reverse One']];
+const SHOTS = [['q9552','Contrast'],['q9539','Ember Gown'],['q9520','Garnet Set'],['q9577','Eclipse Knit Sweater'],['q9591','Dune'],['q9541','Lightning Coat'],['q9606','Tornado Coat'],['q9625','Lightning Coat · Burgundy'],['q9630','Solstice Gown'],['q9636','Stream Coat'],['q9660','Anchor Coat'],['q9673','Phoenix Cape · Black'],['q9691','Phoenix Cape · White'],['q9700','Shadow Gown'],['q9714','Vermilion'],['q9611','Black Anchor'],['q9530','Cocoon Coat · Burgundy'],['q9639','Reverse One']];
 SHOTS.forEach(([k, cap], i) => {
   const f = document.createElement('figure'); f.className = 'shot';
   f.style.margin = 0;
