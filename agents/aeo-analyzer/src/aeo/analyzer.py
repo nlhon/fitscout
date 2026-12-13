@@ -95,6 +95,8 @@ def analyze_page(url: str, html: str, site: SiteContext, status: int = 200,
 
     findings: List[C.Finding] = [f for f in (chk(ctx) for chk in C.ALL_CHECKS) if f is not None]
 
+    stuffed = page.repetition_ratio >= 0.3
+
     categories = {}
     total_weight, weighted = 0.0, 0.0
     for key, meta in C.CATEGORIES.items():
@@ -103,10 +105,32 @@ def analyze_page(url: str, html: str, site: SiteContext, status: int = 200,
         if mx == 0:
             continue
         pct = 100 * sum(f.earned for f in fs) / mx
+        if key == "answerability" and stuffed:
+            pct *= 0.25  # pattern matches on stuffed text are not trustworthy
         categories[key] = {"label": meta["label"], "weight": meta["weight"], "score": round(pct, 1)}
         total_weight += meta["weight"]
         weighted += pct * meta["weight"]
     score = round(weighted / total_weight, 1) if total_weight else 0.0
+
+    # Gates: a page an engine can't fetch or can't quote can't score well, whatever its content.
+    caps = []
+    search = [r for r in site.robots.crawler_report(urlparse(url).path or "/") if r["purpose"] == "search"]
+    blocked = sum(1 for r in search if not r["allowed"]) / len(search)
+    if blocked == 1:
+        caps.append({"cap": 10.0, "reason": "robots.txt blocks every answer-engine crawler from this page"})
+    elif blocked > 0:
+        caps.append({"cap": round(100 - 70 * blocked, 1),
+                     "reason": f"robots.txt blocks {blocked:.0%} of answer-engine crawlers from this page"})
+    if re.search(r"\b(noindex|none)\b", page.robots_directives):
+        caps.append({"cap": 20.0, "reason": "page is marked noindex"})
+    elif re.search(r"\bnosnippet\b", page.robots_directives):
+        caps.append({"cap": 40.0, "reason": "page is marked nosnippet, so engines may not quote it"})
+    if stuffed:
+        caps.append({"cap": 50.0, "reason": "text looks keyword-stuffed; content checks discounted"})
+    uncapped = score
+    for c in caps:
+        score = min(score, c["cap"])
+    score = round(score, 1)
 
     # Priority = points at stake, high-impact first
     fixes = sorted((f for f in findings if f.status in ("fail", "warn")),
@@ -118,6 +142,8 @@ def analyze_page(url: str, html: str, site: SiteContext, status: int = 200,
         "status": status,
         "page_type": page_type,
         "score": score,
+        "uncapped_score": uncapped,
+        "caps": caps,
         "grade": grade(score),
         "categories": categories,
         "findings": [f.to_dict() for f in findings],
@@ -125,7 +151,10 @@ def analyze_page(url: str, html: str, site: SiteContext, status: int = 200,
         "extractable_facts": facts,
         "facts_coverage": round(100 * sum(1 for v in facts.values() if v) / len(facts), 1) if facts else None,
         "crawlers": site.robots.crawler_report(urlparse(url).path or "/"),
-        "stats": {"words": page.word_count, "jsonld_entities": len(page.jsonld),
+        "stats": {"words": page.word_count, "jsonld_entities": page.jsonld_count,
+                  "microdata_entities": page.microdata_count, "lang": page.lang,
+                  "repetition": round(page.repetition_ratio, 3),
+                  "text_checks_supported": (page.lang or "en").split("-")[0].lower() in C.SUPPORTED_LANGS,
                   "schema_types": sorted({t for n in page.jsonld for t in _as_list(n.get("@type"))})},
     }
 

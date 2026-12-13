@@ -16,7 +16,20 @@ See [PRODUCT_VALUE.md](PRODUCT_VALUE.md) for the assessment of this as a product
 | Technical readability (15) | server-rendered vs empty JS shell, noindex / nosnippet / max-snippet, title & meta, H1, canonical, lang, image alt text |
 | Entity & trust (15) | Organization with logo + sameAs, Open Graph, reviews visible in raw HTML, links to about/contact/policy pages |
 
-Checks adapt to the detected page type (product checks don't run on a blog post). The output includes:
+Checks adapt to the detected page type (product checks don't run on a blog post). Structured data is read from
+JSON-LD and microdata. Text checks cover English, French, German, Spanish and Italian.
+
+Some conditions cap the score whatever the content, because an engine that can't fetch or quote a page can't use it:
+
+| Condition | Score cap |
+|---|---|
+| robots.txt blocks every answer-engine crawler | 10 |
+| robots.txt blocks some of them | 100 − 70 × share blocked |
+| `noindex` | 20 |
+| `nosnippet` | 40 |
+| Keyword-stuffed text (≥ 30% repeated 6-word phrases) | 50, and content checks count at 25% |
+
+The output includes:
 
 - an overall 0–100 score and grade, per-category scores
 - **top fixes** ranked by impact and points at stake
@@ -55,7 +68,7 @@ The tests run offline against fixtures in `tests/fixtures/` through a `StaticFet
 
 - It reads the raw HTML the way most AI crawlers do and does not execute JavaScript. That is deliberate, but pages
   that only work client-side will score low, even though Googlebot can render them.
-- Text checks use English regexes.
+- Text checks use patterns for five languages (en, fr, de, es, it); other languages are flagged as under-reported.
 - The score measures *readiness*, not actual visibility. It doesn't query ChatGPT/Perplexity to see whether the brand
   is cited; see PRODUCT_VALUE.md for why that is the next feature.
 - Some sites block unknown user agents or sit behind bot protection, which returns an error or a challenge page.

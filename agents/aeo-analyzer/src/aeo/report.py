@@ -43,6 +43,14 @@ def _page_section(p: Dict[str, Any]) -> str:
                f'<div style="background:#fff;width:118px;height:118px;border-radius:50%;display:grid;place-items:center">'
                f'<div><b>{p["score"]:.0f}</b><span>grade {p["grade"]}</span></div></div></div><div class="bars">{bars}</div></div>')
 
+    if p.get("caps"):
+        reasons = "; ".join(escape(c["reason"]) + f' (max {c["cap"]:.0f})' for c in p["caps"])
+        out.append(f'<div class="fix" style="margin-top:16px"><h3>Score capped at {p["score"]:.0f} '
+                   f'<span class="muted" style="font-weight:400">· would be {p["uncapped_score"]:.0f} otherwise</span>'
+                   f'</h3><div>{reasons}</div></div>')
+    if not p["stats"].get("text_checks_supported", True):
+        out.append(f'<p class="muted">Page language "{escape(str(p["stats"].get("lang")))}" is outside the supported '
+                   f'set (en, fr, de, es, it); content checks may under-report.</p>')
     if p["top_fixes"]:
         out.append("<h2>Top fixes</h2>")
         for f in p["top_fixes"]:

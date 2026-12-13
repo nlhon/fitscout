@@ -119,3 +119,70 @@ def test_api_analyze_html_and_ui():
     assert r.status_code == 200 and r.json()["page_type"] == "product"
     ui = client.get("/")
     assert ui.status_code == 200 and "Fashion AEO Analyzer" in ui.text
+
+
+# ---- regression tests from the stress test ----------------------------------
+from src.aeo.analyzer import SiteContext, analyze_page  # noqa: E402
+
+OPEN = SiteContext(RobotsPolicy("User-agent: *\nAllow: /\n"), None, True)
+
+
+def test_blocking_all_search_crawlers_caps_score():
+    blocked = SiteContext(RobotsPolicy("User-agent: *\nDisallow: /\n"), None, True)
+    page = analyze_page(f"{ROOT}/products/linen-midi-dress", fixture("good_pdp.html"), blocked)
+    assert page["score"] == 10.0 and page["grade"] == "F"
+    assert page["uncapped_score"] > 70
+    assert "every answer-engine crawler" in page["caps"][0]["reason"]
+
+
+def test_noindex_caps_score():
+    html = fixture("good_pdp.html").replace("<head>", '<head><meta name="robots" content="noindex">', 1)
+    page = analyze_page(f"{ROOT}/products/linen-midi-dress", html, OPEN)
+    assert page["score"] <= 20
+
+
+def test_keyword_stuffing_is_discounted():
+    stuffed = ("<html lang=en><body><h1>Dress</h1><p>" + "100% cotton true to size size guide machine wash "
+               "free returns free shipping $10 4.5 out of 5 made in Italy " * 20 + "</p></body></html>")
+    page = analyze_page(f"{ROOT}/products/a", stuffed, OPEN)
+    assert page["stats"]["repetition"] > 0.3
+    assert page["categories"]["answerability"]["score"] <= 25
+    assert page["score"] <= 50
+    assert finding(page, "repetition")["status"] == "fail"
+
+
+def test_french_page_scores_like_english_equivalent():
+    fr = ("<html lang=fr><body><h1>Robe en lin</h1><p>Robe midi 100 % lin. Taille normalement. Guide des tailles. "
+          "Lavage en machine à 30°. Retours gratuits sous 30 jours. Livraison gratuite dès 100 €. 189 €</p></body></html>")
+    en = ("<html lang=en><body><h1>Linen dress</h1><p>Midi dress 100% linen. Fits true to size. Size guide. "
+          "Machine wash at 30. Free returns within 30 days. Free shipping over $100. $189</p></body></html>")
+    a = analyze_page("https://x.fr/produits/robe", fr, OPEN)
+    b = analyze_page(f"{ROOT}/products/dress", en, OPEN)
+    assert a["page_type"] == "product"
+    assert abs(a["score"] - b["score"]) < 3
+
+
+def test_microdata_product_is_recognised():
+    md = ('<html><body><div itemscope itemtype="https://schema.org/Product"><h1 itemprop="name">Wool Coat</h1>'
+          '<img itemprop="image" src="/c.jpg"><p itemprop="description">Grey wool coat.</p><meta itemprop="sku" content="WC-1">'
+          '<div itemprop="brand" itemscope itemtype="https://schema.org/Brand"><span itemprop="name">Exemple</span></div>'
+          '<div itemprop="offers" itemscope itemtype="https://schema.org/Offer"><meta itemprop="priceCurrency" content="EUR">'
+          '<span itemprop="price">300</span><link itemprop="availability" href="https://schema.org/InStock"></div>'
+          '</div></body></html>')
+    page = analyze_page(f"{ROOT}/products/coat", md, OPEN)
+    assert page["stats"]["microdata_entities"] == 3
+    assert finding(page, "product_schema")["status"] == "pass"
+    assert page["extractable_facts"]["price"] == "300 EUR"
+    assert page["extractable_facts"]["brand"] == "Exemple"
+
+
+def test_listing_with_quick_add_buttons_is_a_category():
+    html = "<html><body><h1>New in</h1>" + "<div>Dress $99 <button>Add to bag</button></div>" * 10 + "</body></html>"
+    page = analyze_page(f"{ROOT}/whats-hot", html, OPEN)
+    assert page["page_type"] == "category"
+
+
+def test_bare_exchanges_mention_is_not_a_returns_policy():
+    html = "<html><body><h1>Shirt</h1><p>Exchanges? No. Add to cart.</p></body></html>"
+    page = analyze_page(f"{ROOT}/products/shirt", html, OPEN)
+    assert finding(page, "returns")["status"] == "fail"
