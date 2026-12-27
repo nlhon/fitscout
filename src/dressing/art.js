@@ -1,5 +1,5 @@
 // Loads the PNG slots and tints them. One grey drawing gives every color.
-import { CANVAS, DRAW_ORDER, FABRICS, ITEMS, PRINTS, ROOM } from './catalog.js'
+import { CANVAS, CHARACTERS, DRAW_ORDER, FABRICS, FIGURE, HEAD_SPOTS, ITEMS, PRINTS, ROOM } from './catalog.js'
 import { rgb } from './color.js'
 
 const ROOT = `${import.meta.env.BASE_URL}wardrobe/`
@@ -25,7 +25,7 @@ async function pixels(path) {
 }
 
 // A drawing cropped to its painted area: { x, y, w, h, data, canvas }.
-// Other canvas sizes are fine as long as they keep the 1000:1800 shape.
+// Other canvas sizes are fine as long as they keep the 1000:2240 shape.
 function crop(img) {
   const k = CANVAS.w / img.width
   let [x0, y0, x1, y1] = [img.width, img.height, -1, -1]
@@ -131,22 +131,37 @@ async function dressed(item, look) {
 
 const put = (ctx, canvas, a) => ctx.drawImage(canvas, a.x, a.y, a.w, a.h)
 
-/** The part of the 1000 x 1800 canvas an item covers. */
-export async function itemBox(item) {
+// Glasses and hats sit differently on each head. Null for everything else.
+function headFit(who, slot) {
+  const to = CHARACTERS.find((c) => c.id === who)?.[slot]
+  const from = HEAD_SPOTS[slot]
+  if (!to || !from) return null
+  const [x, y, sx, sy, turn] = to
+  return new DOMMatrix().translate(x, y).rotate((turn * 180) / Math.PI).scale(sx, sy).translate(-from[0], -from[1])
+}
+const headParts = (who) => (CHARACTERS.find((c) => c.id === who)?.hairBack ? ['hair-back', 'body', 'head'] : ['body', 'head'])
+
+/** The part of the 1000 x 2240 canvas an item covers on this character. */
+export async function itemBox(item, who) {
   const art = await itemArt(item)
   if (!art) return null
   const { x, y, w, h } = art.main
-  return { x, y, w, h }
+  const fit = headFit(who, item.slot)
+  if (!fit) return { x, y, w, h }
+  const at = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([a, b]) => fit.transformPoint({ x: a, y: b }))
+  const [xs, ys] = [at.map((p) => p.x), at.map((p) => p.y)]
+  const [left, top] = [Math.min(...xs), Math.min(...ys)]
+  return { x: left, y: top, w: Math.max(...xs) - left, h: Math.max(...ys) - top }
 }
 
 // Everything the figure needs, ready to paint in one go.
 async function figure(who, worn, lookOf) {
-  const layers = {}
+  const layers = { who }
   await Promise.all([
     ...Object.entries(worn).map(async ([slot, id]) => {
       layers[slot] = await dressed(ITEMS.get(id), lookOf(id))
     }),
-    ...['hair-back', 'body', 'head'].map(async (f) => {
+    ...headParts(who).map(async (f) => {
       layers[`avatar/${f}`] = await drawing(`avatar/${who}/${f}`)
     }),
     drawing('avatar/tuck-mask').then((m) => { layers['avatar/tuck-mask'] = m }),
@@ -189,10 +204,14 @@ function paintFigure(ctx, layers, worn, lookOf) {
       }
       ctx.drawImage(c, 0, 0)
     } else {
+      const fit = headFit(layers.who, slot)
+      ctx.save()
+      if (fit) ctx.transform(fit.a, fit.b, fit.c, fit.d, fit.e, fit.f)
       put(ctx, layer.main, layer.art.main)
       if (layer.art.detail) put(ctx, layer.art.detail.canvas, layer.art.detail)
+      ctx.restore()
     }
-    hits.unshift({ id: worn[slot], art: layer.art.main })
+    hits.unshift({ id: worn[slot], art: layer.art.main, fit: headFit(layers.who, slot) })
   }
   return hits
 }
@@ -209,9 +228,10 @@ export async function drawAvatar(canvas, who, worn, lookOf) {
 
 /** Which worn item is painted at this point of the canvas, if any. */
 export function itemAt(x, y) {
-  return shown.find(({ art }) => {
-    const px = Math.floor(((x - art.x) / art.w) * art.data.width)
-    const py = Math.floor(((y - art.y) / art.h) * art.data.height)
+  return shown.find(({ art, fit }) => {
+    const at = fit ? fit.inverse().transformPoint({ x, y }) : { x, y }
+    const px = Math.floor(((at.x - art.x) / art.w) * art.data.width)
+    const py = Math.floor(((at.y - art.y) / art.h) * art.data.height)
     return px >= 0 && py >= 0 && px < art.data.width && py < art.data.height && art.data.data[(py * art.data.width + px) * 4 + 3] > 8
   })?.id
 }
@@ -242,10 +262,10 @@ export async function drawThumb(canvas, item, look) {
 
 /** Draws a character's face into a small round button. */
 export async function drawFace(canvas, who) {
-  const parts = await Promise.all(['hair-back', 'body', 'head'].map((f) => drawing(`avatar/${who}/${f}`)))
+  const parts = await Promise.all(headParts(who).map((f) => drawing(`avatar/${who}/${f}`)))
   const ctx = canvas.getContext('2d')
-  const k = canvas.width / 400
-  ctx.setTransform(k, 0, 0, k, -300 * k, -10 * k)
+  const k = canvas.width / 500
+  ctx.setTransform(k, 0, 0, k, -250 * k, -20 * k)
   ctx.imageSmoothingQuality = 'high'
   for (const p of parts) if (p) put(ctx, p.canvas, p)
 }
@@ -324,7 +344,7 @@ export async function drawRoom(ctx, hangers) {
   g.addColorStop(0, 'rgb(40 12 20 / 0.5)')
   g.addColorStop(1, 'rgb(40 12 20 / 0)')
   ctx.save()
-  ctx.translate(ROOM.origin.x + CANVAS.w / 2, ROOM.origin.y + 1716)
+  ctx.translate(ROOM.origin.x + (CANVAS.w / 2) * ROOM.scale, ROOM.origin.y + FIGURE.floor * ROOM.scale)
   ctx.scale(1, 0.2)
   ctx.fillStyle = g
   ctx.fillRect(-190, -190, 380, 380)
@@ -344,7 +364,7 @@ function cardRoom(lookOf) {
       const layer = await dressed(ITEMS.get(id), lookOf(id))
       if (layer) putPiece(ctx, layer, rail.at[i], rail.y + rail.drop, ...(await railSize(ITEMS.get(id))))
     }
-    for (const [places, ids] of [[ROOM.hats, ['beret', 'ball-cap', 'bucket-hat']], [ROOM.bags, ['canvas-tote', 'shoulder-bag']], [ROOM.shoes, ['low-sneakers', 'loafers', 'pointed-heels']]])
+    for (const [places, ids] of [[ROOM.hats, ['beret', 'ball-cap', 'bucket-hat', 'head-wrap']], [ROOM.bags, ['canvas-tote', 'shoulder-bag']], [ROOM.shoes, ['low-sneakers', 'loafers', 'pointed-heels']]])
       for (const [i, [x, bottom, w, h]] of places.entries()) {
         const layer = await dressed(ITEMS.get(ids[i]), lookOf(ids[i]))
         if (!layer) continue
@@ -361,8 +381,8 @@ export async function drawPortrait(ctx, { x, y, w, h }, who, worn, lookOf, defau
   const doll = makeCanvas(CANVAS.w, CANVAS.h)
   paintFigure(doll.getContext('2d'), layers, worn, lookOf)
   const k = h / 1850
-  const [left, top] = [ROOM.w / 2 - w / k / 2, ROOM.origin.y - 40]
+  const [left, top] = [ROOM.w / 2 - w / k / 2, ROOM.origin.y - 20]
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(scene, left, top, w / k, h / k, x, y, w, h)
-  ctx.drawImage(doll, x + (ROOM.origin.x - left) * k, y + (ROOM.origin.y - top) * k, CANVAS.w * k, CANVAS.h * k)
+  ctx.drawImage(doll, x + (ROOM.origin.x - left) * k, y + (ROOM.origin.y - top) * k, CANVAS.w * ROOM.scale * k, CANVAS.h * ROOM.scale * k)
 }

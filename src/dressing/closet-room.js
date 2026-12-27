@@ -125,7 +125,7 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
   }
   const overHer = (e) => {
     const [x, y] = onFigure(e)
-    return x > 250 && x < 750 && y > -20 && y < 1780
+    return x > 250 && x < 750 && y > -20 && y < CANVAS.h
   }
 
   async function lift() {

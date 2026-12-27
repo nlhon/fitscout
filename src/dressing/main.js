@@ -1,6 +1,6 @@
 import '@fontsource-variable/instrument-sans'
 import './style.css'
-import { CANVAS, CHARACTERS, CLOSET, CONFLICTS, FABRICS, ITEMS, PRINTS, RAIL_ORDER, ROOM, STARTER } from './catalog.js'
+import { CANVAS, CHARACTERS, CLOSET, CONFLICTS, FABRICS, FIGURE, ITEMS, PRINTS, RAIL_ORDER, ROOM, STARTER } from './catalog.js'
 import { drawAvatar, drawFace, drawThumb, itemAt, itemBox } from './art.js'
 import { colorName, css } from './color.js'
 import { createArc } from './arc.js'
@@ -54,14 +54,13 @@ function save() {
 
 /* ---------- camera ---------- */
 
-const FIGURE = { x: 190, y: 16, w: 620, h: 1734 }
 let shot = 0
 let finale = false // showing the finished look
 async function aim() {
   const mine = ++shot
   if (finale) return aimAtRoom()
   const id = editing
-  const box = id ? await itemBox(ITEMS.get(id)) : null
+  const box = id ? await itemBox(ITEMS.get(id), state.who) : null
   if (mine !== shot) return
   const W = room.clientWidth
   const H = room.clientHeight
@@ -80,13 +79,13 @@ async function aim() {
 // A wider view of the figure in the room, which must fill the screen above the bar.
 function aimAtRoom() {
   const [W, H] = [room.clientWidth, room.clientHeight - $('bar').offsetHeight + 2]
-  const k = Math.max(((H - 40) * 0.92) / FIGURE.h, W / ROOM.w, H / ROOM.h)
-  const feet = ROOM.origin.y + 1720
+  const k = Math.max(((H - 40) * 0.92) / (FIGURE.h * ROOM.scale), W / ROOM.w, H / ROOM.h)
+  const feet = ROOM.origin.y + (FIGURE.floor + 10) * ROOM.scale
   const x = W / 2 - (ROOM.w / 2) * k
   const y = Math.min(0, Math.max(H - ROOM.h * k, H - 12 - feet * k))
   $('pieces').style.setProperty('--unit', 1 / k)
   $('scene').style.transform = $('pieces').style.transform = `translate(${x}px, ${y}px) scale(${k})`
-  avatar.style.transform = `translate(${x + ROOM.origin.x * k}px, ${y + ROOM.origin.y * k}px) scale(${k})`
+  avatar.style.transform = `translate(${x + ROOM.origin.x * k}px, ${y + ROOM.origin.y * k}px) scale(${k * ROOM.scale})`
 }
 
 /* ---------- drawing the screen ---------- */
@@ -184,11 +183,11 @@ function become(who) {
 function flick(y, id, by) {
   hideTip(false)
   state.swiped = true
-  if (y < 330) {
+  if (y < FIGURE.chin) {
     const i = CHARACTERS.findIndex((c) => c.id === state.who)
     return become(CHARACTERS[(i + by + CHARACTERS.length) % CHARACTERS.length].id)
   }
-  const slot = id ? ITEMS.get(id).slot : y < 700 ? 'top' : y < 1500 ? 'bottom' : 'shoes'
+  const slot = id ? ITEMS.get(id).slot : y < FIGURE.waist ? 'top' : y < FIGURE.ankle ? 'bottom' : 'shoes'
   const all = [...ITEMS.values()].filter((it) => it.slot === slot).map((it) => it.id)
   const at = all.indexOf(state.worn[slot])
   putOn(all[at < 0 ? 0 : (at + by + all.length) % all.length], false)

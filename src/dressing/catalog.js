@@ -1,7 +1,9 @@
 // Everything the closet knows about. To add an item, drop its PNG in
 // public/wardrobe/items/<id>.png and add a line here. See README.md.
 
-export const CANVAS = { w: 1000, h: 1800 }
+export const CANVAS = { w: 1000, h: 2240 }
+// Where the figure is in it, from the top of the hair to the toes.
+export const FIGURE = { x: 230, y: 30, w: 540, h: 2140, chin: 408, waist: 790, ankle: 1900, floor: 2152 }
 
 // Fixed draw order, back to front. An item is drawn at its slot's place;
 // "slot.back" is the optional piece that sits behind the figure.
@@ -25,13 +27,19 @@ export const DRAW_ORDER = [
   'bag',
 ]
 
-// Folders in public/wardrobe/avatar, each with body, head and hair-back PNGs.
+// Folders in public/wardrobe/avatar, each with a body and a head PNG. Add
+// hairBack: true if there is also a hair-back PNG, drawn behind the body.
+// The heads face different ways, so each says how glasses and hats sit on it:
+// [x and y of the middle of the eyes or brow, width, height, tilt].
 export const CHARACTERS = [
-  { id: 'copper', look: 'long copper waves' },
-  { id: 'fringe', look: 'dark bob with a fringe' },
-  { id: 'bun', look: 'high bun and gold hoops' },
-  { id: 'curls', look: 'big brown curls' },
+  { id: 'copper', look: 'long copper waves', glasses: [452, 296, 1.16, 1.16, -0.23], hat: [474, 196, 1.12, 1.04, -0.17] },
+  { id: 'fringe', look: 'long dark hair with a fringe', glasses: [508, 306, 1.28, 1.24, 0], hat: [504, 214, 1.24, 1.16, 0] },
+  { id: 'bun', look: 'big black curls, white head wrap and gold earrings', glasses: [505, 303, 0.88, 0.96, -0.06], hat: [478, 232, 1.16, 1.14, -0.04] },
+  { id: 'curls', look: 'big Afro, white head wrap and gold hoops', glasses: [570, 330, 0.62, 0.86, 0.12], hat: [508, 240, 1.2, 1.18, -0.2] },
+  { id: 'silver', look: 'long silver hair, white head wrap and gold earrings', glasses: [516, 296, 1.12, 1.12, -0.03], hat: [490, 190, 1.3, 1.3, 0.04] },
 ]
+// Where glasses and hats are drawn in their own pictures.
+export const HEAD_SPOTS = { glasses: [500, 296], hat: [500, 200] }
 
 // The scene behind a finished look: public/wardrobe/rooms/closet.png.
 // Positions are in the room picture's own pixels. The clothes are hung in it
@@ -40,10 +48,11 @@ export const ROOM = {
   image: 'rooms/closet',
   w: 1800,
   h: 2400,
-  origin: { x: 400, y: 300 }, // where the figure's canvas starts
-  rail: { y: 402, drop: 44, scale: 0.68, squash: 0.48, step: 92, at: [452, 544, 636, 1164, 1256, 1348] },
+  origin: { x: 490, y: 256 }, // where the figure's canvas starts
+  scale: 0.82, // and how big it is
+  rail: { y: 402, drop: 44, scale: 0.56, squash: 0.58, step: 104, at: [456, 562, 668, 1132, 1238, 1344] },
   // Boxes to fit things into: centre x, bottom y, width, height.
-  hats: [[520, 300, 190, 130], [1272, 300, 190, 130], [1272, 1320, 180, 120]],
+  hats: [[520, 300, 190, 130], [1272, 300, 190, 130], [1272, 1320, 180, 120], [726, 180, 150, 84]],
   bags: [[466, 1332, 110, 190], [590, 1332, 110, 190]],
   shoes: [[1272, 1506, 170, 122], [1272, 1664, 170, 122], [1272, 1816, 170, 118]],
 }
@@ -158,6 +167,7 @@ export const CLOSET = [
     { name: 'Coats', slot: 'outer', items: [
       item('trench', 'Trench coat', ['cotton', 'leather', 'wool'], 'Sand', 44, { ...D, ...B }),
       item('wool-coat', 'Wool coat', COAT, 'Amber', 50, { ...B, print: 'leopard' }),
+      item('duster', 'Long duster', ['linen', 'silk', 'cotton'], 'Gold', 44, B),
     ] },
     { name: 'Cardigans', slot: 'outer', items: [
       item('cardigan', 'Cardigan', WARM, 'Mauve', 40, { ...D, ...B }),
@@ -183,6 +193,7 @@ export const CLOSET = [
   ] },
   { name: 'Accessories', groups: [
     { name: 'Hats', slot: 'hat', items: [
+      item('head-wrap', 'Head wrap', ['cotton', 'silk', 'linen'], 'Grey', 2),
       item('beret', 'Beret', ['wool', 'leather', 'cotton'], 'Tomato', 58),
       item('bucket-hat', 'Bucket hat', ['cotton', 'denim', 'leather'], 'Lime', 40),
       item('ball-cap', 'Ball cap', ['cotton', 'denim', 'leather'], 'Blue', 60),

@@ -3,8 +3,11 @@
 //   npm run art            fills in missing files only, so your own art is safe
 //   npm run art -- --force redraws every placeholder, overwriting what is there
 //
-// Everything is drawn on one 1000 x 1800 canvas with the figure centred on
-// x = 500. Shapes are given as distances from that centre line and mirrored.
+// The heads in public/wardrobe/avatar/<who>/head.png are finished pictures and
+// are never drawn or overwritten here.
+//
+// Everything is drawn standing straight on one 1000 x 1800 canvas, centred on
+// x = 500, then bent into the walking pose on the final 1000 x 2240 canvas.
 import { mkdir, writeFile, access } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,7 +23,8 @@ const CX = 500
 
 const n = (v) => Math.round(v * 10) / 10
 let uid = 0
-const INK = '#2e2e2e'
+const INK = '#5a5a5a'
+const EDGE = '#8c8c8c'
 
 // Smooth line through points; a truthy third value makes that point a corner.
 function curve(pts, closed = false) {
@@ -54,17 +58,33 @@ function limb(pts) {
   return curve([...side(1), ...side(-1).reverse()], true)
 }
 
+// Marks drawing that belongs to the arms, which are posed on their own.
+const arms = (s) => `<!--arms-->${both(s)}<!--/arms-->`
 const mirror = (s) => `<g transform="matrix(-1 0 0 1 ${W} 0)">${s}</g>`
 const both = (s) => s + mirror(s)
-const line = (pts, w = 5, c = '#6a6a6a', o = 0.8) =>
-  `<path d="${curve(pts.map(([x, y, k]) => [CX + x, y, k]))}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${o}"/>`
+const FOLD = '#a3a3a3'
+const line = (pts, w = 5, c = FOLD, o = 0.8) => {
+  const at = pts.map(([x, y, k]) => [CX + x, y, k])
+  if (c !== FOLD) return `<path d="${curve(at)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${o}"/>`
+  // Folds are brush strokes: thin at the ends, full in the middle.
+  if (at.length === 2) at.splice(1, 0, [(at[0][0] + at[1][0]) / 2, (at[0][1] + at[1][1]) / 2])
+  const side = (d) => at.map(([x, y], i) => {
+    const [a, b] = [at[Math.max(0, i - 1)], at[Math.min(at.length - 1, i + 1)]]
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+    const r = d * w * (i === 0 || i === at.length - 1 ? 0.12 : 0.85)
+    return [x - (r * (b[1] - a[1])) / l, y + (r * (b[0] - a[0])) / l]
+  })
+  return `<path d="${curve([...side(1), ...side(-1).reverse()], true)}" fill="${c}" opacity="${o}"/>`
+}
 const lines = (list, ...a) => list.map((p) => line(p, ...a)).join('')
 const dot = (x, y, r, fill, extra = '') => `<circle cx="${CX + x}" cy="${y}" r="${r}" fill="${fill}" ${extra}/>`
 
-// A shaded piece of cloth. 220 grey is "exactly the chosen colour" once tinted.
-function cloth(d, inside = '', fill = 'url(#cloth)') {
+// A piece of cloth in two flat tones, lit from the left.
+// 220 grey is "exactly the chosen colour" once tinted.
+function cloth(d, inside = '', fill = '#dcdcdc') {
   const id = `c${uid++}`
-  return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${fill}"/><path d="${d}" fill="url(#pencil)"/><g clip-path="url(#${id})">${inside}</g><path d="${d}" fill="none" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>`
+  const lit = fill === '#dcdcdc'
+  return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${lit ? '#b9b9b9' : fill}"/><g clip-path="url(#${id})">${lit ? `<path d="${d}" transform="translate(-15 -5)" fill="${fill}"/>` : ''}${inside}</g><path d="${d}" fill="none" stroke="${EDGE}" stroke-width="2.6" stroke-linejoin="round"/>`
 }
 
 // Repeatable random numbers, so the art is the same on every run.
@@ -99,130 +119,51 @@ function armAt(t) {
 
 // One leg, down the outside and back up the inside: thigh, knee, calf, ankle.
 // The tights use the same points, and trousers are cut to cover them.
-const LEG_OUT = [[126, 880], [124, 960], [112, 1090], [93, 1200], [88, 1250], [95, 1330], [90, 1410], [73, 1530], [67, 1592]]
-const LEG_IN = [[43, 1592], [40, 1530], [31, 1410], [28, 1330], [34, 1250], [31, 1200], [15, 1090], [5, 980]]
-const FOOT = [[67, 1592], [71, 1606], [69, 1628], [78, 1662], [87, 1692], [82, 1708], [62, 1714], [42, 1709], [35, 1693], [41, 1660], [45, 1628], [40, 1606], [43, 1592]]
+const LEG_OUT = [[126, 880], [125, 965], [108, 1100], [88, 1235], [93, 1330], [92, 1395], [72, 1505], [60, 1592]]
+const LEG_IN = [[42, 1592], [38, 1505], [26, 1395], [27, 1330], [40, 1235], [25, 1100], [9, 975]]
+const FOOT = [[60, 1592], [70, 1608], [69, 1632], [77, 1664], [83, 1692], [76, 1709], [60, 1716], [46, 1710], [38, 1693], [43, 1660], [46, 1630], [40, 1608], [42, 1592]]
 
-function body(c) {
-  const [skin, mid, dark] = c.skin
+function body([skin, mid, edge]) {
   const at = (pts) => pts.map(([x, y, k]) => [CX + x, y, k])
   const arm = curve(at([
-    [84, 410], [113, 416], [135, 437], [146, 480], [158, 535], [178, 615], [195, 672], [212, 740], [230, 810], [242, 866],
-    [250, 888], [257, 925], [257, 958], [251, 988], [243, 1002], [236, 998], [231, 976], [227, 940],
-    [223, 950], [216, 955], [211, 944], [212, 915], [219, 890], [221, 868],
-    [207, 812], [188, 744], [170, 690], [158, 640], [136, 566], [116, 505], [96, 460],
+    [70, 408], [106, 412], [133, 432], [149, 480], [164, 540], [181, 612], [200, 672], [217, 740], [232, 806], [243, 866],
+    [253, 890], [260, 925], [261, 960], [255, 992], [246, 1016], [240, 1012], [236, 985], [230, 948],
+    [225, 962], [217, 968], [212, 954], [214, 918], [219, 890], [222, 868],
+    [206, 812], [186, 744], [166, 684], [148, 620], [130, 556], [112, 500], [92, 456],
   ]), true)
   const foot = curve(at(FOOT), true)
   const torso = sym([
-    [0, 372], [29, 366], [36, 386], [66, 403], [104, 414], [120, 444], [116, 505], [108, 552], [92, 618], [83, 686], [92, 740], [112, 805],
+    [0, 300], [29, 300, 1], [28, 350], [33, 384], [52, 400], [104, 413], [120, 440], [114, 500], [109, 552], [90, 622], [78, 690], [90, 745], [113, 810],
     ...LEG_OUT, ...LEG_IN, [0, 912, 1],
   ])
   const base = sym([
-    [0, 512], [44, 500], [66, 455], [72, 401, 1], [92, 405, 1], [98, 460], [116, 510], [108, 552], [92, 618], [83, 686],
-    [92, 740], [112, 805], [126, 880], [126, 926, 1], [64, 944], [4, 950, 1], [0, 916, 1],
+    [0, 512], [44, 500], [66, 455], [72, 399, 1], [90, 403, 1], [97, 460], [115, 508], [109, 552], [90, 622], [78, 690],
+    [90, 745], [113, 810], [126, 880], [126, 926, 1], [64, 944], [6, 952, 1], [0, 916, 1],
   ])
-  const all = [arm, foot, mirror(`<path d="${arm}"/><path d="${foot}"/>`), torso].map((d) => (d[0] === '<' ? d : `<path d="${d}"/>`)).join('')
-  const soft = (pts, w, o) => line(pts, w, mid, o)
-  const right = (list) => list.map(([x, y]) => [x - 5, y])
+  // Two flat tones, like the clothes.
+  const flat = (d, fill, shade, inside = '', dx = -13) => {
+    const id = `s${uid++}`
+    return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${shade}" stroke="${edge}" stroke-width="2.4"/><g clip-path="url(#${id})"><path d="${d}" transform="translate(${dx} -3)" fill="${fill}"/>${inside}</g>`
+  }
   return (
-    // Outlines first, fills on top, so no seams show where limbs join.
-    `<g fill="none" stroke="${c.edge}" stroke-width="8" stroke-linejoin="round">${all}</g><g fill="${skin}">${all}</g>` +
-    `<clipPath id="skin">${all.replace(/<g transform="([^"]+)">(.*?)<\/g>/, (_, t, g) => g.replaceAll('<path', `<path transform="${t}"`))}</clipPath><g clip-path="url(#skin)">` +
-    // Soft shading down the right of each limb, and rosy knees and toes.
-    soft(right(LEG_OUT.slice(1)), 24, 0.75) + soft(LEG_IN.slice(1).map(([x, y]) => [-x - 4, y]), 18, 0.75) +
-    soft([[150, 480], [178, 600], [208, 720], [240, 866], [254, 940]], 14, 0.7) + soft([[-104, 480], [-134, 570], [-166, 690], [-204, 812]], 14, 0.7) +
-    both(soft([[50, 1218], [62, 1212], [74, 1220]], 16, 0.55) + soft([[46, 1700], [62, 1704], [78, 1699]], 14, 0.7)) +
-    '<path d="M0 0H1000V1800H0Z" fill="url(#pencil)" opacity=".35"/></g>' +
-    `<path d="${lineNeck()}" fill="${mid}"/>` +
-    both(
-      line([[24, 410], [52, 415], [88, 414]], 4, dark, 0.55) +
-      line([[48, 1236], [58, 1246], [72, 1240]], 3.5, dark, 0.6) +
-      lines([[[239, 958], [242, 992]], [[248, 954], [250, 980]], [[226, 912], [227, 934]]], 3, c.edge, 0.6) +
-      lines([[[52, 1698], [53, 1709]], [[61, 1700], [62, 1711]], [[70, 1699], [70, 1709]]], 3, c.edge, 0.55),
-    ) +
-    `<path d="${base}" fill="url(#base)" stroke="#8f8d89" stroke-width="4"/>` +
-    lines([[[-40, 604], [-60, 612]], [[40, 604], [60, 612]]], 3, '#a9a7a3')
+    arms(flat(arm, skin, mid, lines([[[240, 958], [244, 1000]], [[250, 954], [253, 988]]], 2.4, edge, 0.5), -7)) +
+    both(flat(foot, skin, mid, lines([[[52, 1700], [53, 1712]], [[60, 1702], [61, 1714]], [[68, 1700], [68, 1711]]], 2.4, edge, 0.5), -7)) +
+    flat(torso, skin, mid,
+      // The shadow under the chin, and down the inside of the lit leg.
+      `<path d="${curve(at([[-40, 290, 1], [40, 290, 1], [40, 392, 1], [14, 376], [-12, 352], [-40, 344, 1]]), true)}" fill="${mid}"/>` +
+      `<path d="${curve(at([...LEG_IN.map(([x, y]) => [-x, y]), [-20, 965], [-40, 1100], [-54, 1235], [-42, 1330], [-42, 1395], [-50, 1505], [-52, 1592]]), true)}" fill="${mid}"/>` +
+      both(line([[20, 412], [48, 418], [88, 412]], 3, edge, 0.4) + line([[50, 1240], [60, 1250], [74, 1243]], 3, edge, 0.4))) +
+    `<path d="${base}" fill="#e9e7e3" stroke="#bdbab4" stroke-width="2.4"/>` + both(line([[42, 604], [62, 611]], 3, '#bdbab4'))
   )
 }
-const lineNeck = () => sym([[0, 300], [30, 300, 1], [29, 368, 1], [32, 386], [0, 396]])
 
-
-/* ---------- the characters: one body, four people ---------- */
-
+// Skin for each character: light, shadow, line. Matched to the heads.
 const PEOPLE = {
-  copper: { skin: ['#fbe1d2', '#f4cbb6', '#d99a80'], edge: '#7a3f2c', hair: ['#e4642a', '#a03510', '#ff9d5c'], iris: '#3d8c58', lip: '#c93f49', brow: '#a5431c', blush: 0.5, freckles: true },
-  fringe: { skin: ['#fae6da', '#f0cebc', '#d3a18a'], edge: '#5b382c', hair: ['#28252d', '#0c0b0f', '#6a6778'], iris: '#5a3d2c', lip: '#dc1f2b', brow: '#1b1716', blush: 0.35 },
-  bun: { skin: ['#7d4b36', '#6b3e2b', '#46261a'], edge: '#26110a', hair: ['#2a1f1d', '#0e0908', '#5d4943'], iris: '#24130d', lip: '#b03a55', brow: '#160c09', blush: 0.3, hoops: true },
-  curls: { skin: ['#cb9168', '#b97d54', '#8b5636'], edge: '#4d2a18', hair: ['#5e311c', '#2c1409', '#a0623a'], iris: '#6b4a22', lip: '#c4525c', brow: '#33190e', blush: 0.4 },
-}
-
-// One lock of hair: matching points down its outer and inner edge.
-function lock(outer, inner, c, ways = 6) {
-  let s = `<path d="${curve([...outer.map((p, i) => (i ? p : [...p, 1])), ...[...inner].reverse()], true)}" fill="${c.hair[0]}" stroke="${c.hair[1]}" stroke-width="5" stroke-linejoin="round"/>`
-  for (let i = 1; i < ways; i++) {
-    const k = i / ways
-    const path = outer.map(([x, y], j) => [x + (inner[j][0] - x) * k + Math.sin(j * 2 + i) * 3, y + (inner[j][1] - y) * k])
-    s += `<path d="${curve(path)}" fill="none" stroke="${i % 3 === 1 ? c.hair[2] : c.hair[1]}" stroke-width="${i % 3 === 1 ? 4 : 2.6}" stroke-linecap="round" opacity=".7"/>`
-  }
-  return s
-}
-const flip = (pts) => pts.map(([x, y]) => [W - x, y])
-// A cloud of curls: outlines first, then fills, then a coil in each.
-function curlsAt(list, c) {
-  const ring = (f) => list.map(([x, y, r]) => f(CX + x, y, r)).join('')
-  return ring((x, y, r) => `<circle cx="${x}" cy="${y}" r="${r + 4}" fill="${c.hair[1]}"/>`) + ring((x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.hair[0]}"/>`) +
-    ring((x, y, r) => `<path d="M${n(x - r * 0.6)} ${n(y + r * 0.2)}a${n(r * 0.6)} ${n(r * 0.6)} 0 1 1 ${n(r * 0.9)} ${n(r * 0.4)}a${n(r * 0.36)} ${n(r * 0.36)} 0 1 1 ${n(-r * 0.3)} ${n(-r * 0.6)}" fill="none" stroke="${c.hair[(x + y) % 3 < 1 ? 2 : 1]}" stroke-width="3" stroke-linecap="round" opacity=".75"/>`)
-}
-
-const HAIR_BACK = {
-  copper: (c) => `<path d="${sym([[0, 70], [92, 100], [130, 190], [146, 300], [136, 380], [158, 450], [120, 500], [0, 470]])}" fill="${c.hair[1]}" stroke="${c.hair[1]}" stroke-width="5"/>`,
-  fringe: (c) => `<path d="${sym([[0, 80], [96, 120], [124, 220], [130, 330], [104, 382], [60, 372], [0, 380]])}" fill="${c.hair[1]}" stroke="#000" stroke-width="5"/>`,
-  bun: (c) => `<circle cx="500" cy="64" r="46" fill="${c.hair[0]}" stroke="${c.hair[1]}" stroke-width="5"/>` + lines([[[-34, 50], [0, 34], [36, 56]], [[-36, 68], [0, 52], [34, 76]], [[-26, 88], [2, 74], [24, 92]]], 4, c.hair[2], 0.7),
-  curls: (c) => curlsAt([[0, 78, 52], [-62, 92, 48], [64, 90, 50], [-112, 140, 48], [114, 138, 46], [-136, 200, 46], [138, 202, 48], [-136, 264, 44], [138, 266, 42], [-112, 318, 42], [112, 320, 44], [-78, 356, 34], [80, 354, 34], [0, 200, 110]], c),
-}
-const HAIR_FRONT = {
-  copper: (c) => {
-    const outer = [[506, 76], [420, 90], [376, 160], [362, 250], [342, 335], [360, 420], [334, 500], [356, 585], [384, 660]]
-    const inner = [[506, 108], [452, 146], [424, 205], [414, 270], [424, 345], [442, 425], [414, 500], [424, 575], [384, 660]]
-    const right = flip(outer).map(([x, y], i) => [x + (i ? [0, 4, 2, 0, 8, -10, 10, -6, 4][i] : 0), y + (i > 4 ? -24 : 0)])
-    return lock(outer, inner, c, 8) + lock(right, flip(inner).map(([x, y], i) => [i ? x : 494, y + (i > 4 ? -24 : 0)]), c, 8)
-  },
-  fringe: (c) => {
-    const side = [[500, 72], [424, 90], [382, 160], [374, 260], [388, 350]]
-    const inside = [[500, 120], [440, 150], [420, 215], [416, 280], [430, 346]]
-    const bangs = curve([[500, 74, 1], [440, 92], [410, 150], [414, 214, 1], [432, 204], [450, 212, 1], [474, 200], [492, 210, 1], [514, 199], [534, 211, 1], [556, 201], [586, 214, 1], [590, 150], [560, 92]], true)
-    return lock(side, inside, c, 6) + lock(flip(side), flip(inside), c, 6) + `<path d="${bangs}" fill="${c.hair[0]}" stroke="${c.hair[1]}" stroke-width="5"/>` +
-      lines([[[-6, 82], [-44, 130], [-62, 198]], [[0, 82], [-20, 130], [-30, 194]], [[4, 82], [12, 140], [10, 196]], [[8, 82], [44, 130], [58, 196]]], 4, c.hair[2], 0.6)
-  },
-  bun: (c) => `<path d="${curve([[500, 84], [566, 98], [600, 158], [592, 222, 1], [576, 178], [548, 144], [500, 130], [452, 144], [424, 178], [408, 222, 1], [400, 158], [434, 98]], true)}" fill="${c.hair[0]}" stroke="${c.hair[1]}" stroke-width="5"/>` + both(lines([[[84, 180], [58, 116], [8, 92]], [[66, 154], [40, 122], [4, 104]], [[44, 138], [24, 124], [2, 116]]], 3.5, c.hair[2], 0.7)),
-  curls: (c) => curlsAt([[-88, 178, 24], [-74, 142, 27], [-40, 120, 28], [-2, 112, 29], [38, 118, 28], [72, 140, 28], [88, 178, 25], [-94, 218, 19], [94, 220, 20]], c),
-}
-
-function head(who) {
-  const c = PEOPLE[who]
-  const [skin, mid, dark] = c.skin
-  const face = sym([[0, 112], [58, 126], [82, 190], [79, 242], [58, 292], [26, 322], [0, 330]])
-  const eye = (s) => `
-    <path d="M517 229Q524 208 545 209Q564 210 571 222Q560 240 541 240Q525 239 517 229Z" fill="#fff" stroke="${c.edge}" stroke-width="2"/>
-    <circle cx="543" cy="222" r="15.5" fill="${c.iris}"/><circle cx="543" cy="222" r="8" fill="#120b09"/><circle cx="${543 - s * 5}" cy="217" r="4" fill="#fff"/>
-    <path d="M515 229Q523 206 545 207Q565 208 573 221M562 207l11 -9M568 213l12 -6M553 204l6 -9" fill="none" stroke="#17100e" stroke-width="5" stroke-linecap="round"/>`
-  const brow = '<path d="M514 190Q540 170 572 187" fill="none" stroke="' + c.brow + '" stroke-width="7.5" stroke-linecap="round"/>'
-  let dots = ''
-  if (c.freckles) for (let i = 0; i < 46; i++) {
-    const [x, y] = [rnd(-60, 60), rnd(238, 276)]
-    if (Math.abs(x) > 9 || y < 250) dots += dot(n(x), n(y), n(rnd(1.4, 2.9)), '#c4683f', 'opacity=".75"')
-  }
-  return (
-    both(`<ellipse cx="582" cy="238" rx="12" ry="21" fill="${mid}" stroke="${c.edge}" stroke-width="4"/>`) +
-    `<path d="${sym([[0, 296], [30, 302, 1], [28, 350], [0, 364]])}" fill="${dark}" opacity=".6"/>` +
-    `<path d="${face}" fill="${skin}" stroke="${c.edge}" stroke-width="4"/><path d="${face}" fill="url(#pencil)" opacity=".3"/>` +
-    both(`<ellipse cx="549" cy="260" rx="22" ry="14" fill="${c.lip}" opacity="${c.blush * 0.6}"/>`) + dots +
-    eye(1) + mirror(eye(-1)) + both(brow) +
-    `<path d="M494 258q6 7 13 0M489 254q-3 4 1 7M511 254q3 4 -1 7" fill="none" stroke="${c.edge}" stroke-width="3" stroke-linecap="round"/>` +
-    `<path d="M474 289q14 -12 26 -5q12 -7 26 5q-10 20 -26 20q-16 0 -26 -20Z" fill="${c.lip}"/><path d="M474 289q26 8 52 0" fill="none" stroke="${c.edge}" stroke-width="3" stroke-linecap="round"/><path d="M490 299q10 4 18 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/>` +
-    (c.hoops ? both('<circle cx="586" cy="282" r="20" fill="none" stroke="#6d4a12" stroke-width="9"/><circle cx="586" cy="282" r="20" fill="none" stroke="#e8b64c" stroke-width="5"/>') : '') +
-    HAIR_FRONT[who](c)
-  )
+  copper: ['#efbfa4', '#d9957a', '#7a3f2c'],
+  fringe: ['#f1d1c0', '#dfa993', '#7a3f2c'],
+  bun: ['#c8805c', '#9c5638', '#3f1d10'],
+  curls: ['#a65c4b', '#74392e', '#2c120c'],
+  silver: ['#f4ab73', '#d98158', '#7a3a1e'],
 }
 
 /* ---------- garment parts ---------- */
@@ -245,13 +186,13 @@ function sleeves(len, w0, w1, { cuff = 0, puff = 0, folds = true } = {}) {
   }
   let s = cloth(limb(pts), inside)
   if (cuff) s += cloth(limb([[bx, by, w1 + cuff], [ex, ey, w1 + cuff]]))
-  return both(s)
+  return arms(s)
 }
 
 // Upper body: neckline points, then ease added to the figure down to the hem.
 const trunk = (neck, { sh = 130, ease = 10, waist = ease, hem, hemW, dip = 8 }) =>
   sym([
-    ...neck, [sh, 411, 1], [sh + 2, 450], [112 + ease, 506, 1], [110 + ease, 560], [97 + waist, 630], [87 + waist, 695],
+    ...neck, [sh - 9, 413, 1], [sh + 2, 450], [112 + ease, 506, 1], [110 + ease, 560], [97 + waist, 630], [87 + waist, 695],
     ...(hem > 780 ? [[108 + waist, 780]] : []), [hemW, hem, 1], [0, hem + dip],
   ])
 
@@ -290,7 +231,7 @@ const pleats = (count, y0, y1, w0, w1, w = 5) => {
 }
 const dressTop = (neck, sh, mid, hemW, hemY, waist = 6, dip = 14) =>
   sym([...neck, [sh, sh < 90 ? 398 : 411, 1], [sh < 110 ? 98 : sh + 2, 455], [118, 508, 1], [114, 555], [99 + waist, 625], [87 + waist, 695], ...mid, [hemW, hemY, 1], [hemW * 0.5, hemY + dip], [0, hemY + dip + 4]])
-const strap = (x0, x1, y1, w = 9) => both(line([[x0, 402], [x1, y1]], w + 4, '#2e2e2e', 1) + line([[x0, 402], [x1, y1]], w, '#dcdcdc', 1))
+const strap = (x0, x1, y1, w = 9) => both(line([[x0, 402], [x1, y1]], w + 3, EDGE, 1) + line([[x0, 402], [x1, y1]], w, '#dcdcdc', 1))
 
 /* ---------- shoes ---------- */
 
@@ -362,6 +303,10 @@ const ITEMS = {
     main: sleeves(0.98, 54, 42) + both(cloth(curve([[CX + 50, 384, 1], [CX + 152, 412, 1], [CX + 158, 460], [CX + 146, 526, 1], [CX + 146, 700], [CX + 162, 900], [CX + 176, 1190, 1], [CX + 36, 1202, 1], [CX + 34, 700]], true), lines([[[80, 850], [148, 838]], [[80, 874], [150, 862]], [[96, 540], [100, 838]], [[110, 900], [120, 1190]]], 5))) + lapels(740, 90),
     back: cloth(sym([[0, 380], [52, 382, 1], [130, 420], [140, 700], [168, 1170, 1], [0, 1170]]), '', 'url(#inner)'),
   }),
+  duster: () => ({
+    main: sleeves(0.86, 54, 92) + both(cloth(curve([[CX + 46, 382, 1], [CX + 146, 410, 1], [CX + 152, 458], [CX + 142, 526, 1], [CX + 142, 700], [CX + 172, 960], [CX + 216, 1300], [CX + 250, 1590, 1], [CX + 150, 1612], [CX + 66, 1600, 1], [CX + 56, 1100], [CX + 44, 700]], true), lines([[[112, 620], [118, 900], [168, 1600]], [[140, 980], [172, 1240], [212, 1590]], [[88, 1240], [106, 1420], [120, 1600]]], 5, '#8a8a8a', 0.7))) + both(cloth(curve([[CX + 40, 374, 1], [CX + 64, 384, 1], [CX + 74, 700], [CX + 88, 1602, 1], [CX + 64, 1600, 1], [CX + 42, 700]], true))),
+    back: cloth(sym([[0, 380], [52, 382, 1], [130, 420], [140, 700], [170, 960], [240, 1570, 1], [0, 1570]]), lines([[[-60, 900], [-80, 1570]], [[40, 900], [60, 1570]]], 8, '#6a6a6a'), 'url(#inner)'),
+  }),
   cardigan: () => ({
     main: sleeves(0.98, 48, 36, { puff: 6, cuff: -3 }) + both(cloth(curve([[CX + 48, 386, 1], [CX + 140, 412, 1], [CX + 144, 456], [CX + 134, 518, 1], [CX + 130, 660], [CX + 138, 850, 1], [CX + 28, 860, 1], [CX + 28, 600], [CX + 40, 480]], true), lines([[[50, 392], [58, 480], [48, 600], [48, 860]], [[60, 730], [120, 724]], [[20, 818], [150, 810]]], 5) + `<g transform="translate(90 0)">${rib(824, 870, 50, 13)}</g>`)),
     back: cloth(sym([[0, 384], [50, 384, 1], [130, 420], [124, 660], [130, 840, 1], [0, 840]]), '', 'url(#inner)'),
@@ -379,17 +324,18 @@ const ITEMS = {
   'knee-boots': () => ({ main: both(cloth(curve([[528, 1268, 1], [608, 1262, 1], [606, 1360], [588, 1560], [594, 1650], [600, 1696], [588, 1724, 1], [532, 1724, 1], [519, 1696], [530, 1650], [532, 1560], [522, 1360]], true), lines([[[34, 1580], [60, 1594], [86, 1580]], [[36, 1604], [58, 1612]], [[92, 1270], [90, 1400], [76, 1580]]], 5))), detail: sole(37, 1716, 18, '#2a2827') }),
 
   beret: () => ({ main: cloth(curve([[398, 150, 1], [376, 110], [402, 62], [480, 34], [570, 40], [632, 84], [636, 132], [604, 156, 1], [500, 124]], true), lines([[[-90, 120], [-20, 86], [80, 92], [124, 126]], [[-60, 70], [10, 56], [70, 66]]], 5)) + cloth(curve([[498, 36, 1], [502, 14], [512, 14], [510, 38, 1]], true)) }),
+  'head-wrap': () => ({ main: cloth(sym([[0, 6], [66, 14], [116, 58], [124, 126], [104, 206, 1], [84, 160], [50, 132], [0, 122]]), lines([[[-108, 180], [-60, 96], [70, 24]], [[-116, 130], [-50, 60], [40, 10]], [[-84, 158], [0, 84], [104, 50]], [[-40, 128], [40, 90], [120, 96]], [[10, 122], [66, 112], [118, 146]]], 5)) + cloth(curve([[430, 116, 1], [486, 60], [560, 40], [600, 66], [540, 96], [470, 140, 1]], true), lines([[[-50, 122], [10, 76], [80, 62]]], 4)) }),
   'bucket-hat': () => ({ main: cloth(sym([[0, 38], [66, 42], [88, 66], [104, 142, 1], [0, 130]]), lines([[[-84, 70], [0, 80], [84, 70]]], 4)) + cloth(sym([[0, 122], [102, 134, 1], [146, 196], [136, 210], [70, 178], [0, 170]]), lines([[[-124, 176], [-50, 146], [0, 140], [50, 146], [124, 176]], [[-134, 192], [-50, 160], [0, 154], [50, 160], [134, 192]]], 3)) }),
   'ball-cap': () => ({ main: cloth(sym([[0, 44], [72, 60], [106, 118], [110, 164, 1], [0, 146]]), lines([[[0, 46], [0, 150]], [[-56, 56], [-68, 150]], [[56, 56], [68, 150]]], 4)) + cloth(sym([[0, 138], [84, 146, 1], [112, 176], [84, 190], [0, 178]]), lines([[[-88, 172], [0, 160], [88, 172]]], 4)) + dot(0, 44, 8, '#c8c8c8', 'stroke="#2e2e2e" stroke-width="3"') }),
   'round-glasses': () => ({ main: both(dot(38, 226, 31, 'none', 'stroke="#d8d8d8" stroke-width="8"') + line([[69, 220], [88, 216]], 7, '#c4c4c4', 1)) + line([[-8, 220], [0, 214], [8, 220]], 7, '#d8d8d8', 1), detail: both(dot(38, 226, 27, '#dfe6ea', 'opacity=".28"')) + both(line([[24, 218], [34, 208]], 4, '#fff', 0.8)) }),
   'cat-sunglasses': () => ({ main: both(`<path d="${curve([[506, 212, 1], [550, 200], [588, 188, 1], [582, 236], [550, 254], [518, 244]], true)}" fill="#d4d4d4" stroke="#8a8a8a" stroke-width="3"/>`) + line([[-8, 214], [8, 214]], 9, '#d0d0d0', 1), detail: both(`<path d="${curve([[516, 218, 1], [550, 209], [576, 201, 1], [572, 232], [549, 245], [523, 237]], true)}" fill="#1c1c1e" opacity=".92"/>` + line([[28, 220], [44, 214]], 4, '#fff', 0.5)) }),
-  'canvas-tote': () => ({ main: `<path d="${curve([[706, 1110, 1], [722, 1010], [748, 975], [776, 1010], [796, 1110, 1]])}" fill="none" stroke="${INK}" stroke-width="19"/><path d="${curve([[706, 1110, 1], [722, 1010], [748, 975], [776, 1010], [796, 1110, 1]])}" fill="none" stroke="#cfcfcf" stroke-width="13"/>` + cloth(curve([[656, 1100, 1], [846, 1100, 1], [860, 1320, 1], [642, 1320, 1]], true), lines([[[150, 1122], [352, 1122]], [[200, 1330], [212, 1250]], [[320, 1330], [306, 1270]]], 4)) }),
+  'canvas-tote': () => ({ main: `<g transform="translate(-50 24)"><path d="${curve([[706, 1110, 1], [722, 1010], [748, 975], [776, 1010], [796, 1110, 1]])}" fill="none" stroke="${INK}" stroke-width="19"/><path d="${curve([[706, 1110, 1], [722, 1010], [748, 975], [776, 1010], [796, 1110, 1]])}" fill="none" stroke="#cfcfcf" stroke-width="13"/>` + cloth(curve([[656, 1100, 1], [846, 1100, 1], [860, 1320, 1], [642, 1320, 1]], true), lines([[[150, 1122], [352, 1122]], [[200, 1330], [212, 1250]], [[320, 1330], [306, 1270]]], 4)) + '</g>' }),
   'shoulder-bag': () => ({ main: `<path d="M622 414Q690 640 716 720" fill="none" stroke="${INK}" stroke-width="17"/><path d="M622 414Q690 640 716 720" fill="none" stroke="#d0d0d0" stroke-width="11"/>` + cloth(curve([[644, 716, 1], [786, 716, 1], [802, 800], [778, 842], [652, 842], [630, 800]], true)) + cloth(curve([[640, 712, 1], [790, 712, 1], [786, 768], [715, 792], [644, 768]], true)), detail: dot(215, 784, 10, '#d0a85c', 'stroke="#7d5c26" stroke-width="3"') }),
   'pearl-necklace': () => ({ main: Array.from({ length: 19 }, (_, i) => { const a = (i / 18) * Math.PI; const x = -Math.cos(a) * 47; const y = 386 + Math.sin(a) * 62; return dot(x, y, 8, '#d9d9d9', 'stroke="#8a8a8a" stroke-width="2"') + dot(x - 2.5, y - 2.5, 2.6, '#fff') }).join('') }),
   pendant: () => ({ main: line([[-42, 390], [-24, 452], [0, 492], [24, 452], [42, 390]], 5, '#c9c9c9', 1) + `<path d="M500 488l17 22l-17 30l-17 -30Z" fill="#dedede" stroke="${INK}" stroke-width="3"/><path d="M500 488l17 22h-34Z" fill="#f8f8f8"/>` }),
   'neck-scarf': () => ({ main: cloth(curve([[508, 420, 1], [560, 470], [588, 580], [548, 600], [512, 500]], true), lines([[[20, 440], [54, 590]]], 4)) + cloth(curve([[498, 420, 1], [470, 480], [458, 570], [500, 584], [516, 480]], true), lines([[[4, 440], [-18, 574]]], 4)) + cloth(sym([[0, 350], [44, 340, 1], [66, 380], [54, 414], [0, 432]]), lines([[[-56, 372], [0, 392], [56, 366]], [[-54, 394], [0, 412], [50, 392]]], 5)) + cloth(curve([[484, 402], [518, 398], [526, 428], [490, 436]], true)) }),
   'slim-belt': () => ({ main: cloth(sym([[0, 688], [94, 684, 1], [97, 710, 1], [0, 716]])), detail: '<rect x="480" y="680" width="40" height="42" rx="6" fill="none" stroke="#d0a85c" stroke-width="8"/><path d="M500 701h20" stroke="#d0a85c" stroke-width="6"/>' }),
-  tights: () => ({ main: `<g opacity=".86">${both(`<path d="${curve([[0, 916, 1], [60, 890], [126, 876, 1], ...LEG_OUT.slice(1, -1), ...FOOT.slice(1, -1), ...LEG_IN.slice(1), [2, 940]].map(([x, y, k]) => [CX + x, y, k]), true)}" fill="url(#cloth)" stroke="${INK}" stroke-width="3"/>`)}</g>` }),
+  tights: () => ({ main: `<g opacity=".86">${both(`<path d="${curve([[0, 916, 1], [60, 890], [126, 876, 1], ...LEG_OUT.slice(1, -1), ...FOOT.slice(1, -1), ...LEG_IN.slice(1), [2, 940]].map(([x, y, k]) => [CX + x, y, k]), true)}" fill="#dcdcdc" stroke="${EDGE}" stroke-width="2"/>`)}</g>` }),
 }
 
 /* ---------- fabric textures: 128 px repeating greys, 128 = no change ---------- */
@@ -580,13 +526,105 @@ function makeNudge(w, h) {
   }
   return nudge
 }
-const figureNudge = makeNudge(W, H)
+
+/* ---------- the pose: everything above is drawn standing straight, then
+   stretched and swayed together into a long-legged fashion sketch ---------- */
+
+const TOP = 70 // extra room above, for big hair
+const OUT_H = 2240
+const FINE = 1.4 // drawn this much larger, so stretching stays sharp
+const smooth = (t) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k) }
+const along = (list, v, ease = (t) => t) => {
+  const i = list.findIndex(([at]) => at > v)
+  if (i < 1) return list[i < 0 ? list.length - 1 : 0][1]
+  const [[a, p], [b, q]] = [list[i - 1], list[i]]
+  return p + (q - p) * ease((v - a) / (b - a))
+}
+// [height in the finished pose, height in the straight drawing]
+const TALL = [[-70, -70], [332, 332], [410, 385], [520, 495], [878, 880], [1034, 1010], [1914, 1560], [2170, 1816]]
+// By height in the straight drawing: how wide, and how far feet come together.
+const SLIM = [[330, 1], [366, 0.92], [420, 0.9], [600, 0.87], [690, 0.82], [800, 0.87], [900, 0.92], [1060, 0.88], [1250, 0.86], [1420, 0.88], [1570, 0.92]]
+// By height in the pose: hips out to one side, shoulders and hips tipped.
+const SWAY = [[300, 0], [440, -11], [700, 2], [900, 27], [1420, 14], [1960, 0]]
+const TIP = [[340, 0], [450, 0.08], [600, 0.01], [760, -0.08], [960, -0.09], [1200, 0]]
+// A runway walk: one foot lands in front of the other. [height, sideways]
+const FRONT_LEG = [[930, 0], [1200, -8], [1440, -38], [1640, -58], [1960, -62]]
+const BACK_LEG = [[930, 0], [1200, 10], [1460, 24], [1700, 20], [1960, 10]]
+const BACK_LIFT = [[1100, 0], [1900, 50]]
+// The middle of the right arm as drawn, and where the same points go in the
+// finished picture: one arm hangs, the other bends with its hand at the hip.
+const ARM_LINE = [[84, 402], [118, 440], [152, 555], [180, 665], [208, 775], [231, 880], [243, 950], [250, 1016]]
+const HANGS = [[572, 498], [603, 532], [637, 648], [652, 762], [666, 878], [682, 985], [688, 1050], [690, 1112]]
+const BENDS = [[424, 502], [389, 538], [338, 655], [292, 790], [345, 872], [402, 934], [432, 975], [452, 1015]]
+
+function tube(from, to, side) {
+  const dense = (pts) => {
+    const out = []
+    for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < 14; k++) {
+      const [a, b, c, d] = [pts[Math.max(0, i - 1)], pts[i], pts[i + 1], pts[Math.min(pts.length - 1, i + 2)]]
+      const t = k / 14
+      out.push([0, 1].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3)))
+    }
+    return [...out, pts.at(-1)]
+  }
+  const [src, dst] = [dense(from.map(([x, y]) => [CX + side * x, y])), dense(to)]
+  const map = new Float32Array(W * OUT_H * 2).fill(-1)
+  const [x0, x1] = side > 0 ? [CX + 40, W] : [0, CX]
+  for (let y = 400; y < 1330; y++) for (let x = x0; x < x1; x++) {
+    let best = 1e9
+    let at = 0
+    for (let i = 0; i < dst.length; i++) {
+      const d = (dst[i][0] - x) ** 2 + (dst[i][1] - y) ** 2
+      if (d < best) [best, at] = [d, i]
+    }
+    if (best > 150 ** 2) continue
+    const [i, j] = [Math.max(0, at - 1), Math.min(dst.length - 1, at + 1)]
+    const dir = (l) => { const [dx, dy] = [l[j][0] - l[i][0], l[j][1] - l[i][1]]; const len = Math.hypot(dx, dy); return [dx / len, dy / len, len] }
+    const [d, e] = [dir(dst), dir(src)]
+    const [ox, oy] = [x - dst[at][0], y - dst[at][1]]
+    const down = ((ox * d[0] + oy * d[1]) * e[2]) / d[2]
+    const across = (oy * d[0] - ox * d[1]) / 0.94
+    const o = (y * W + x) * 2
+    map[o] = (src[at][0] + e[0] * down - e[1] * across) * FINE
+    map[o + 1] = (src[at][1] + e[1] * down + e[0] * across + TOP) * FINE
+  }
+  return map
+}
+
+// Where each finished pixel comes from. leg: 1 front, -1 back, 0 neither.
+function makePose(leg = 0) {
+  const map = new Float32Array(W * OUT_H * 2).fill(-1)
+  for (let Y = 0; Y < OUT_H; Y++) for (let X = 0; X < W; X++) {
+    let x = X - CX
+    let y = Y - TOP
+    if (leg < 0) y += along(BACK_LIFT, y, smooth)
+    if (leg) x -= along(leg > 0 ? FRONT_LEG : BACK_LEG, y, smooth)
+    x -= along(SWAY, y, smooth)
+    y = along(TALL, y - along(TIP, y, smooth) * x)
+    x /= along(SLIM, y, smooth)
+    if (leg && x * leg < -1.5) continue
+    const o = (Y * W + X) * 2
+    map[o] = (x + CX) * FINE
+    map[o + 1] = (y + TOP) * FINE
+  }
+  return map
+}
 function wobble(src, W, H, nudge) {
-  const out = Buffer.alloc(src.length)
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const o = (y * W + x) * 4
-    const sx = Math.min(W - 1.001, Math.max(0, x + nudge[o / 2]))
-    const sy = Math.min(H - 1.001, Math.max(0, y + nudge[o / 2 + 1]))
+  const map = new Float32Array(nudge.length)
+  for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o += 2) {
+    map[o] = x + nudge[o]
+    map[o + 1] = y + nudge[o + 1]
+  }
+  return bend(src, W, H, map, W, H)
+}
+// Builds a picture by looking up where each of its pixels comes from.
+function bend(src, W, H, map, outW, outH, out = Buffer.alloc(outW * outH * 4), shade = 0) {
+  for (let p = 0; p < outW * outH; p++) {
+    if (map[p * 2] < 0) continue
+    const o = p * 4
+    const dim = shade && smooth((p / outW - 1010) / 200)
+    const sx = Math.min(W - 1.001, Math.max(0, map[p * 2]))
+    const sy = Math.min(H - 1.001, Math.max(0, map[p * 2 + 1]))
     const i = sx | 0
     const j = sy | 0
     const u = sx - i
@@ -599,8 +637,13 @@ function wobble(src, W, H, nudge) {
     const d = u * v * src[q + W * 4 + 7]
     const alpha = a + b + c + d
     if (alpha < 0.5) continue
-    for (let k = 0; k < 3; k++) out[o + k] = (a * src[q + k] + b * src[q + 4 + k] + c * src[q + W * 4 + k] + d * src[q + W * 4 + 4 + k]) / alpha
-    out[o + 3] = alpha
+    // Lay it over what is already there.
+    const under = out[o + 3] * (1 - alpha / 255)
+    for (let k = 0; k < 3; k++) {
+      const v = ((a * src[q + k] + b * src[q + 4 + k] + c * src[q + W * 4 + k] + d * src[q + W * 4 + 4 + k]) / alpha) * (dim ? 1 - dim * shade[k] : 1)
+      out[o + k] = (v * alpha + out[o + k] * under) / (alpha + under)
+    }
+    out[o + 3] = alpha + under
   }
   return out
 }
@@ -615,24 +658,45 @@ const save = (name, make) => jobs.push(async () => {
   await writeFile(file, await make())
   wrote++
 })
-const png = (inner) => async () => {
-  const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${DEFS}${inner}</svg>`)
-  const raw = await sharp(svg).ensureAlpha().raw().toBuffer()
-  return sharp(wobble(raw, W, H, figureNudge), { raw: { width: W, height: H, channels: 4 } }).png({ palette: true, quality: 95, effort: 6 }).toBuffer()
+let pose
+// How much darker the back leg is: red, green, blue.
+const CLOTH_SHADE = [0.17, 0.17, 0.17]
+const SKIN_SHADE = [0.07, 0.16, 0.2]
+// hide: whatever the front leg wears, which the back leg's piece passes behind.
+const png = (inner, legs = false, shade = CLOTH_SHADE, hide = '') => async () => {
+  pose ??= { rest: makePose(), front: makePose(1), back: makePose(-1), hangs: tube(ARM_LINE, HANGS, 1), bends: tube(ARM_LINE, BENDS, -1) }
+  const [w, h] = [Math.round(W * FINE), Math.round((H + TOP) * FINE)]
+  const out = Buffer.alloc(W * OUT_H * 4)
+  const lay = async (art, maps, out) => {
+    const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 ${-TOP} ${W} ${H + TOP}">${DEFS}${art}</svg>`)
+    const raw = await sharp(svg).ensureAlpha().raw().toBuffer()
+    for (const m of maps) bend(raw, w, h, pose[m], W, OUT_H, out, m === 'back' ? shade : 0)
+  }
+  const arm = inner.match(/<!--arms-->([^]*?)<!--\/arms-->/)?.[1]
+  if (arm) await lay(arm, ['hangs', 'bends'], out)
+  const rest = inner.replace(/<!--arms-->[^]*?<!--\/arms-->/, '')
+  if (hide) {
+    await lay(rest, ['back'], out)
+    const cover = Buffer.alloc(out.length)
+    await lay(hide, ['front'], cover)
+    for (let i = 3; i < out.length; i += 4) out[i] *= 1 - cover[i] / 255
+    await lay(rest, ['front'], out)
+  } else await lay(rest, legs ? ['back', 'front'] : ['rest'], out)
+  return sharp(out, { raw: { width: W, height: OUT_H, channels: 4 } }).png({ palette: true, quality: 95, effort: 4 }).toBuffer()
 }
+// Pieces with a leg each, which cross with the walk.
+const LEGGED = /jeans|trousers|pants|shorts|tights|sneakers|flats|loafers|heels|boots/
 
-for (const [who, c] of Object.entries(PEOPLE)) {
-  save(`avatar/${who}/hair-back.png`, png(HAIR_BACK[who](c)))
-  save(`avatar/${who}/body.png`, png(body(c)))
-  save(`avatar/${who}/head.png`, png(head(who)))
-}
+for (const [who, skin] of Object.entries(PEOPLE)) save(`avatar/${who}/body.png`, png(body(skin), true, SKIN_SHADE))
 // Where a tucked-in top is erased: below the waist, between the arms.
 save('avatar/tuck-mask.png', png(`<path d="${sym([[0, 708, 1], [94, 708, 1], [112, 698], [127, 682], [133, 664, 1], [138, 664, 1], [148, 730, 1], [184, 900, 1], [184, 1100, 1], [0, 1100, 1]])}" fill="#000"/>`))
 for (const [id, make] of Object.entries(ITEMS)) {
   const { main, detail, back } = make()
-  save(`items/${id}.png`, png(main))
-  if (detail) save(`items/${id}.detail.png`, png(detail))
-  if (back) save(`items/${id}.back.png`, png(back))
+  const legs = LEGGED.test(id)
+  const shin = /sneakers|flats|loafers|heels|boots/.test(id) ? both(`<path d="${curve([...LEG_OUT, ...LEG_IN].map(([x, y]) => [CX + x, y]), true)}"/>`) : ''
+  save(`items/${id}.png`, png(main, legs, CLOTH_SHADE, shin))
+  if (detail) save(`items/${id}.detail.png`, png(detail, legs, CLOTH_SHADE, legs ? shin + main : ''))
+  if (back) save(`items/${id}.back.png`, png(back, legs))
 }
 for (const [id, fn] of Object.entries(FABRICS)) save(`fabrics/${id}.png`, () => texture(fn))
 for (const [id, make] of Object.entries(PRINTS)) {

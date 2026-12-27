@@ -9,7 +9,7 @@ placeholder with the same name; no code changes are needed.
 
 | Slot | What it is |
 | --- | --- |
-| `avatar/<character>/body.png`, `head.png`, `hair-back.png` | One folder per character, in full color. The head, with any hair that falls in front, is separate so collars sit under the chin. |
+| `avatar/<character>/body.png`, `head.png` | One folder per character, in full color. The head, with any hair that falls in front, is cut off at the jaw; the neck belongs to the body, so collars sit under the chin. An optional `hair-back.png` goes behind the body: add `hairBack: true` in `catalog.js`. |
 | `avatar/tuck-mask.png` | Any solid shape. Tops are erased here when tucked in. Redraw it if your figure has a different pose. |
 | `items/<id>.png` | The clothing item, in greys. This is the part that gets tinted. |
 | `items/<id>.detail.png` | Optional. Buttons, soles, buckles: drawn on top in their own colors. |
@@ -20,8 +20,10 @@ placeholder with the same name; no code changes are needed.
 
 Rules for the drawings:
 
-- Draw everything on the same canvas, **1000 x 1800** or a multiple of it, with
+- Draw everything on the same canvas, **1000 x 2240** or a multiple of it, with
   the item placed where it sits on the figure. Do not crop.
+- The heads are finished pictures and the art script never touches them. If a new
+  head faces another way, set where its glasses and hats sit in `CHARACTERS`.
 - Paint tintable parts in greys. **Grey 220** becomes exactly the chosen color,
   darker greys become folds, lighter greys become highlights.
 
@@ -32,6 +34,12 @@ The closet is filled with every item that is not being worn, as things to drag.
 If your room has its rail or shelves elsewhere, move the positions in `ROOM` in
 `catalog.js`. The figure stands at x 900 with feet near y 2020; a phone shows
 roughly x 380 to 1420. `RACKS` says what can hang on the rail.
+
+The art script draws everything standing straight, then bends it all into one
+long-legged walking pose. `TALL`, `SLIM`, `SWAY` and `TIP` in the script control
+how exaggerated it is, `HANGS` and `BENDS` place the arms, and `FRONT_LEG` and
+`BACK_LEG` the walk. `PEOPLE` holds the skin colors. If your figure stands differently, update `FIGURE` in
+`catalog.js`.
 
 If you redraw the figure, `LEG_OUT` and `LEG_IN` in the art script show the leg
 outline that the placeholder trousers, tights and boots are cut to cover.
