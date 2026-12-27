@@ -29,7 +29,7 @@ export function createArc(el, { wrap, onPick }) {
     items.forEach((node, i) => {
       const d = gap(i)
       const a = (d * Math.PI) / 180
-      node.style.visibility = Math.abs(d) > 80 ? 'hidden' : ''
+      node.style.visibility = Math.abs(d) > 70 ? 'hidden' : ''
       node.style.transform = `translate(-50%, -50%) translate(${R * Math.sin(a)}px, ${R * (1 - Math.cos(a))}px)${tilt ? ` rotate(${d}deg)` : ''}`
       node.classList.toggle('on', i === index)
     })
