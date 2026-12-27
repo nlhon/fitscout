@@ -1,5 +1,5 @@
 // Loads the PNG slots and tints them. One grey drawing gives every color.
-import { CANVAS, DRAW_ORDER, FABRICS, ITEMS, PRINTS } from './catalog.js'
+import { CANVAS, DRAW_ORDER, FABRICS, ITEMS, PRINTS, ROOM } from './catalog.js'
 import { rgb } from './color.js'
 
 const ROOT = `${import.meta.env.BASE_URL}wardrobe/`
@@ -238,4 +238,73 @@ export async function drawFace(canvas, who) {
   ctx.setTransform(k, 0, 0, k, -300 * k, -10 * k)
   ctx.imageSmoothingQuality = 'high'
   for (const p of parts) if (p) put(ctx, p.canvas, p)
+}
+
+/** Draws an item into any scene. place() turns its size into {x, y, sx, sy}. */
+async function drawPiece(ctx, item, look, place) {
+  const layer = await dressed(item, look)
+  if (!layer) return
+  const { main, back, detail } = layer.art
+  const { x, y, sx, sy } = place(main)
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(sx, sy)
+  ctx.translate(-main.x - main.w / 2, -main.y)
+  if (back) put(ctx, layer.back, back)
+  put(ctx, layer.main, main)
+  if (detail) put(ctx, detail.canvas, detail)
+  ctx.restore()
+}
+
+/** Paints the closet, filled with the clothes that are not being worn. */
+export async function drawRoom(canvas, worn, lookOf, isCustom) {
+  const ctx = canvas.getContext('2d')
+  ctx.imageSmoothingQuality = 'high'
+  const room = await load(ROOM.image, (img) => {
+    const c = makeCanvas(img.width, img.height)
+    c.getContext('2d').putImageData(img, 0, 0)
+    return c
+  })
+  ctx.clearRect(0, 0, ROOM.w, ROOM.h)
+  if (room) ctx.drawImage(room, 0, 0, ROOM.w, ROOM.h)
+
+  // Pieces the player has restyled come first, then a spread of the others.
+  const pool = (...slots) => {
+    const free = [...ITEMS.values()].filter((it) => slots.includes(it.slot) && worn[it.slot] !== it.id)
+    const own = free.filter((it) => isCustom(it.id))
+    const rest = free.filter((it) => !isCustom(it.id)).map((it, i) => [(i * 5) % 7, i, it]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((r) => r[2])
+    return [...own, ...rest]
+  }
+  const { rail } = ROOM
+  const hung = pool('outer', 'top', 'dress')
+  // Own pieces go nearest the figure, where they show best.
+  const spots = [...rail.at].sort((a, b) => Math.abs(a - ROOM.w / 2) - Math.abs(b - ROOM.w / 2))
+  const pairs = spots.map((x, i) => [x, hung[i]]).filter((p) => p[1]).reverse()
+  for (const [x, it] of pairs) {
+    await drawPiece(ctx, it, lookOf(it.id), () => ({ x, y: rail.y + rail.drop, sx: rail.scale * rail.squash, sy: rail.scale }))
+    ctx.beginPath()
+    ctx.moveTo(x, rail.y + rail.drop + 8)
+    ctx.lineTo(x, rail.y + 14)
+    ctx.arc(x + 9, rail.y + 2, 13, Math.PI * 0.75, Math.PI * 2.1)
+    ctx.strokeStyle = '#2e2e2e'
+    ctx.lineWidth = 6
+    ctx.lineCap = 'round'
+    ctx.stroke()
+  }
+  for (const slot of ['hats', 'bags', 'shoes']) {
+    const list = pool({ hats: 'hat', bags: 'bag', shoes: 'shoes' }[slot])
+    for (const [i, [x, bottom, w, h]] of ROOM[slot].entries())
+      if (list[i]) await drawPiece(ctx, list[i], lookOf(list[i].id), (a) => { const k = Math.min(w / a.w, h / a.h); return { x, y: bottom - a.h * k, sx: k, sy: k } })
+  }
+
+  // The figure's shadow on the floor.
+  const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 190)
+  g.addColorStop(0, 'rgb(40 12 20 / 0.5)')
+  g.addColorStop(1, 'rgb(40 12 20 / 0)')
+  ctx.save()
+  ctx.translate(ROOM.origin.x + CANVAS.w / 2, ROOM.origin.y + 1716)
+  ctx.scale(1, 0.2)
+  ctx.fillStyle = g
+  ctx.fillRect(-190, -190, 380, 380)
+  ctx.restore()
 }

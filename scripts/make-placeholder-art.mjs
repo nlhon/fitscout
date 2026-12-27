@@ -448,26 +448,117 @@ const PRINTS = {
   }),
 }
 
+/* ---------- the closet behind a finished look, 1800 x 2400 ---------- */
+
+// The figure stands at x 900 with feet near y 2020. A phone shows about
+// x 360 to 1440, so the closet lives there and the walls fill wider screens.
+function closetRoom(w, h) {
+  const ink = `stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"`
+  const shape = (d, fill, more = '') => `<path d="${d}" fill="${fill}" ${ink} ${more}/>`
+  const box = (x, y, bw, bh, fill) => shape(`M${x} ${y}h${bw}v${bh}h${-bw}Z`, fill)
+  const thin = (d, c = INK, sw = 3, o = 0.6) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" opacity="${o}"/>`
+  const smooth = (...pts) => curve(pts, true)
+  let s = ''
+
+  // Papered wall
+  s += `<rect width="${w}" height="${h}" fill="#f0a7bd"/>`
+  for (let row = 0; row < 10; row++) for (let col = 0; col < 12; col++) {
+    const [x, y] = [col * 160 + (row % 2) * 80, row * 200 + 60]
+    if (x > 330 && x < 1470) continue
+    s += `<g transform="translate(${x} ${y}) rotate(${(row * 47 + col * 31) % 60 - 30})"><path d="M0 0q-20 60 10 120" fill="none" stroke="#2f7d6b" stroke-width="5"/><path d="M-4 50q-44 -6 -52 -38q40 0 52 38M2 78q42 -2 54 -36q-44 0 -54 36" fill="#3f9d84" stroke="#1f5d4f" stroke-width="3"/><circle r="26" fill="#e8415f" stroke="#8d1f38" stroke-width="4"/><path d="M-12 4q2 -18 16 -14q12 6 2 16q-10 6 -12 -4M-20 -6q12 -20 32 -10" fill="none" stroke="#ffd0d8" stroke-width="4" stroke-linecap="round"/></g>`
+  }
+
+  // Floorboards
+  s += `<rect y="1830" width="${w}" height="${h - 1830}" fill="#c9793f"/>`
+  for (let i = -14; i <= 14; i++) s += thin(`M${900 + i * 95} 1830L${900 + i * 190} ${h}`, '#6b3412', 4, 0.7)
+  for (const [x, y, l] of [[300, 1900, 90], [1330, 1950, 120], [620, 2290, 190], [1120, 2330, 180], [240, 2140, 150], [1480, 2160, 170], [820, 1865, 80]]) s += thin(`M${x} ${y}h${l}`, '#6b3412', 4, 0.6)
+
+  // Inside of the closet
+  s += '<rect x="400" y="110" width="1000" height="1720" fill="#7fbdb5"/>'
+  for (let x = 470; x < 1400; x += 72) s += thin(`M${x} 110V1830`, '#3d7f79', 4, 0.5)
+  s += '<path d="M400 110h1000v1720h-54V190H454v1640h-54Z" fill="#1e4a4b" opacity=".28"/>'
+
+  // Top shelf, with luggage, boxes and books. The gaps are for the hats.
+  s += '<rect x="400" y="326" width="1000" height="60" fill="#1e4a4b" opacity=".25"/>'
+  s += box(400, 298, 1000, 28, '#e7a64e')
+  s += box(638, 176, 176, 122, '#d8433f') + box(638, 212, 176, 14, '#f6d9a8') + thin('M690 176q0 -30 36 -30t36 30', INK, 9, 1)
+  s += shape(smooth([986, 298, 1], [986, 196, 1], [1150, 196, 1], [1150, 298, 1]), '#f5c93f') + shape('M976 170h184v34h-184Z', '#f7dd7d') + thin('M1030 204V298M1068 204V298M1106 204V298', '#b8791a', 8, 0.8) + shape('M1068 170q-44 -40 -40 -4q2 10 40 4q38 6 40 -4q4 -36 -40 4Z', '#e2568a')
+  for (const [i, c] of ['#3b6fc4', '#f3ead6', '#e0703a', '#7a4fa3'].entries()) s += box(836 + (i % 2) * 6, 274 - i * 24, 122 - i * 6, 24, c)
+
+  // Hanging rail
+  s += shape('M400 392h1000v18H400Z', '#b9642c') + thin('M410 397h980', '#f3c183', 4, 0.9)
+
+  // Left: drawers with a surface for bags
+  s += '<rect x="404" y="1352" width="262" height="478" fill="#1e4a4b" opacity=".3"/>'
+  s += box(404, 1352, 246, 478, '#e58a3c') + box(396, 1330, 264, 24, '#f2b565')
+  for (const y of [1374, 1528, 1682]) s += box(420, y, 214, 134, '#f0a04f') + shape(smooth([514, y + 66], [527, y + 53], [540, y + 66], [527, y + 79]), '#f6e3b8') + thin(`M436 ${y + 22}q80 8 170 0M440 ${y + 112}q90 -8 176 0`, '#a3541a', 3, 0.6)
+
+  // Right: shelves for shoes
+  s += box(1148, 1330, 248, 500, '#4d8f98') + '<rect x="1164" y="1354" width="216" height="462" fill="#2d6470"/>'
+  s += box(1140, 1318, 264, 24, '#f2b565') + box(1164, 1504, 216, 18, '#f2b565') + box(1164, 1662, 216, 18, '#f2b565')
+
+  // Frame, skirting and a string of lights
+  s += box(342, 60, 58, 1780, '#fbeacb') + box(1400, 60, 58, 1780, '#fbeacb') + box(322, 40, 1156, 70, '#fbeacb') + thin('M370 130V1820M1430 130V1820M350 76H1450', '#c79a5b', 4, 0.8)
+  s += box(-10, 1760, 352, 74, '#fbeacb') + box(1458, 1760, 352, 74, '#fbeacb')
+  s += thin('M400 116Q525 196 650 116Q775 196 900 116Q1025 196 1150 116Q1275 196 1400 116', INK, 4, 0.9)
+  for (let i = 0; i < 17; i++) {
+    const x = 416 + i * 60.5
+    const y = 118 + 38 * Math.abs(Math.sin(((x - 400) / 250) * Math.PI))
+    s += `<circle cx="${n(x)}" cy="${n(y + 12)}" r="24" fill="#fff3b0" opacity=".45"/>` + shape(smooth([x - 8, y], [x + 8, y], [x + 9, y + 18], [x, y + 28], [x - 9, y + 18]), ['#ffd64f', '#ff8a5c', '#ff9cc4', '#fff3c4'][i % 4])
+  }
+
+  // Rug
+  for (let i = 0; i <= 34; i++) for (const [y, d] of [[1900, -20], [2250, 24]]) { const x = (y < 2000 ? 510 : 410) + i * (y < 2000 ? 23 : 28.8); s += thin(`M${n(x)} ${y}l${i % 2 ? 4 : -4} ${d}`, '#f7e2b5', 7, 1) }
+  const rug = 'M506 1896H1294L1392 2254H408Z'
+  s += `<clipPath id="rug"><path d="${rug}"/></clipPath>` + shape(rug, '#d6336c') + '<g clip-path="url(#rug)">'
+  for (const [y, hh, fill, spot, dx] of [[1918, 46, '#f7b733', '#7a3fa0', 66], [1984, 66, '#2f8f9d', '#ffd9e6', 86], [2074, 72, '#f2703d', '#fff0c9', 98], [2170, 58, '#7a4fa3', '#f7b733', 80]]) {
+    s += `<path d="M380 ${y}h1040v${hh}H380Z" fill="${fill}" stroke="${INK}" stroke-width="4"/>`
+    for (let x = 400; x < 1420; x += dx) s += `<path d="M${x} ${y + hh / 2}l${dx * 0.32} ${-hh * 0.34}l${dx * 0.32} ${hh * 0.34}l${-dx * 0.32} ${hh * 0.34}Z" fill="${spot}" stroke="${INK}" stroke-width="3"/>`
+  }
+  s += '</g>'
+
+  // A cat, keeping an eye on things
+  const fur = '#6f7486'
+  s += '<ellipse cx="512" cy="2076" rx="104" ry="20" fill="#3a1d10" opacity=".35"/>'
+  s += `<path d="M570 2050q74 8 60 -50q-6 -26 -26 -16" fill="none" stroke="${INK}" stroke-width="32" stroke-linecap="round"/><path d="M570 2050q74 8 60 -50q-6 -26 -26 -16" fill="none" stroke="${fur}" stroke-width="22" stroke-linecap="round"/>`
+  s += shape(smooth([512, 1900], [562, 1950], [582, 2030], [566, 2074], [458, 2074], [442, 2030], [462, 1950]), fur)
+  s += shape(smooth([470, 2078], [474, 2050], [494, 2050], [500, 2078]), '#f3efe6') + shape(smooth([524, 2078], [530, 2050], [550, 2050], [554, 2078]), '#f3efe6')
+  s += shape('M452 1862L448 1800L488 1828Q512 1820 536 1828L576 1800L572 1862Q580 1926 512 1930Q444 1926 452 1862Z', fur)
+  s += '<path d="M458 1816l22 18l-20 14ZM566 1816l-22 18l20 14Z" fill="#f2a0b5"/>'
+  for (const x of [484, 540]) s += `<ellipse cx="${x}" cy="1872" rx="14" ry="15" fill="#f5d547" stroke="${INK}" stroke-width="3"/><ellipse cx="${x}" cy="1872" rx="5" ry="12" fill="#16120f"/><circle cx="${x + 3}" cy="1866" r="3" fill="#fff"/>`
+  s += '<path d="M504 1892h16l-8 9Z" fill="#f2a0b5"/>' + thin('M512 1901q-10 12 -20 4M512 1901q10 12 20 4M470 1896l-44 -8M470 1904l-42 6M554 1896l44 -8M554 1904l42 6', INK, 3, 0.9) + thin('M500 1830v18M512 1828v22M524 1830v18M452 1980q18 6 28 0M450 2006q18 6 28 0M572 1980q-18 6 -28 0M576 2006q-18 6 -28 0', '#3d404d', 6, 0.8)
+
+  // A plant, front right
+  s += '<ellipse cx="1352" cy="2110" rx="92" ry="18" fill="#3a1d10" opacity=".35"/>'
+  for (const [turn, len, c] of [[-58, 170, '#2f8a5b'], [56, 176, '#2f8a5b'], [-32, 226, '#48a86f'], [30, 232, '#48a86f'], [-8, 262, '#5fbf7f'], [12, 210, '#3a9a66']])
+    s += `<g transform="translate(1352 1976) rotate(${turn})">${shape(`M0 0Q-42 ${-len * 0.5} 0 ${-len}Q42 ${-len * 0.5} 0 0Z`, c)}${thin(`M0 -8V${-len + 20}`, '#1d5c3b', 4, 0.8)}</g>`
+  s += shape('M1290 1972h124l-16 138h-92Z', '#f06f4f') + box(1282, 1950, 140, 30, '#f58f6b') + thin('M1302 2030l14 -20l14 20l14 -20l14 20l14 -20l14 20l14 -20', '#fff0c9', 6, 1)
+  // One pass of pencil over the whole picture
+  return s + `<rect width="${w}" height="${h}" fill="url(#pencil)" opacity=".45"/>`
+}
+
 /* ---------- write files ---------- */
 
 // Hand-drawn wobble: every pixel is nudged by a smooth random amount. It
 // depends only on the place on the canvas, so separate layers still line up.
-const nudge = new Float32Array(W * H * 2)
-{
+function makeNudge(w, h) {
+  const nudge = new Float32Array(w * h * 2)
   const CELL = 42
-  const cols = Math.ceil(W / CELL) + 2
-  const grid = Array.from({ length: cols * (Math.ceil(H / CELL) + 2) * 2 }, () => rnd(-1, 1))
+  const cols = Math.ceil(w / CELL) + 2
+  const grid = Array.from({ length: cols * (Math.ceil(h / CELL) + 2) * 2 }, () => rnd(-1, 1))
   const ease = (t) => t * t * (3 - 2 * t)
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const [i, j] = [Math.floor(x / CELL), Math.floor(y / CELL)]
     const [u, v] = [ease(x / CELL - i), ease(y / CELL - j)]
     for (let k = 0; k < 2; k++) {
-      const g = (a, b) => grid[((j + b) * cols + i + a) * 2 + k]
-      nudge[(y * W + x) * 2 + k] = 2.8 * ((g(0, 0) * (1 - u) + g(1, 0) * u) * (1 - v) + (g(0, 1) * (1 - u) + g(1, 1) * u) * v)
+      const g = (p, q) => grid[((j + q) * cols + i + p) * 2 + k]
+      nudge[(y * w + x) * 2 + k] = 2.8 * ((g(0, 0) * (1 - u) + g(1, 0) * u) * (1 - v) + (g(0, 1) * (1 - u) + g(1, 1) * u) * v)
     }
   }
+  return nudge
 }
-function wobble(src) {
+const figureNudge = makeNudge(W, H)
+function wobble(src, W, H, nudge) {
   const out = Buffer.alloc(src.length)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const o = (y * W + x) * 4
@@ -504,7 +595,7 @@ const save = (name, make) => jobs.push(async () => {
 const png = (inner) => async () => {
   const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${DEFS}${inner}</svg>`)
   const raw = await sharp(svg).ensureAlpha().raw().toBuffer()
-  return sharp(wobble(raw), { raw: { width: W, height: H, channels: 4 } }).png({ palette: true, quality: 95, effort: 6 }).toBuffer()
+  return sharp(wobble(raw, W, H, figureNudge), { raw: { width: W, height: H, channels: 4 } }).png({ palette: true, quality: 95, effort: 6 }).toBuffer()
 }
 
 for (const [who, c] of Object.entries(PEOPLE)) {
@@ -525,5 +616,11 @@ for (const [id, make] of Object.entries(PRINTS)) {
   const art = make()
   save(`prints/${id}.png`, () => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${P}" height="${P}">${art}</svg>`)).png().toBuffer())
 }
+save('rooms/closet.png', async () => {
+  const [w, h] = [1800, 2400]
+  const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${DEFS}${closetRoom(w, h)}</svg>`)
+  const raw = await sharp(svg).ensureAlpha().raw().toBuffer()
+  return sharp(wobble(raw, w, h, makeNudge(w, h)), { raw: { width: w, height: h, channels: 4 } }).png({ palette: true, quality: 92, effort: 6 }).toBuffer()
+})
 await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await jobs.shift()() }))
 console.log(`Placeholder art: ${wrote} drawn, ${kept} existing files left alone.`)

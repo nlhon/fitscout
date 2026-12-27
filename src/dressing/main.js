@@ -1,7 +1,7 @@
 import '@fontsource-variable/instrument-sans'
 import './style.css'
-import { CANVAS, CHARACTERS, CLOSET, CONFLICTS, FABRICS, ITEMS, PRINTS, RAIL_ORDER, STARTER } from './catalog.js'
-import { drawAvatar, drawFace, drawThumb, itemAt, itemBox } from './art.js'
+import { CANVAS, CHARACTERS, CLOSET, CONFLICTS, FABRICS, ITEMS, PRINTS, RAIL_ORDER, ROOM, STARTER } from './catalog.js'
+import { drawAvatar, drawFace, drawRoom, drawThumb, itemAt, itemBox } from './art.js'
 import { colorName, css, isColor } from './color.js'
 import { createArc } from './arc.js'
 import { createPalette } from './palette.js'
@@ -56,8 +56,10 @@ function save() {
 
 const FIGURE = { x: 190, y: 16, w: 620, h: 1734 }
 let shot = 0
+let finale = false // showing the finished look
 async function aim() {
   const mine = ++shot
+  if (finale) return aimAtRoom()
   const id = editing
   const box = id ? await itemBox(ITEMS.get(id)) : null
   if (mine !== shot) return
@@ -73,6 +75,17 @@ async function aim() {
   const x = view.x + view.w / 2 - (t.x + t.w / 2) * k
   const y = view.y + view.h / 2 - (t.y + t.h / 2) * k
   avatar.style.transform = `translate(${x}px, ${y}px) scale(${k})`
+}
+
+// A wider view of the figure standing in the room, which must fill the screen.
+function aimAtRoom() {
+  const [W, H] = [room.clientWidth, room.clientHeight]
+  const k = Math.max(((H - 134) * 0.9) / FIGURE.h, W / ROOM.w, H / ROOM.h)
+  const feet = ROOM.origin.y + 1720
+  const x = W / 2 - (ROOM.w / 2) * k
+  const y = Math.min(0, Math.max(H - ROOM.h * k, H - 112 - feet * k))
+  $('scene').style.transform = `translate(${x}px, ${y}px) scale(${k})`
+  avatar.style.transform = `translate(${x + ROOM.origin.x * k}px, ${y + ROOM.origin.y * k}px) scale(${k})`
 }
 
 /* ---------- drawing the screen ---------- */
@@ -305,7 +318,39 @@ function layoutArcs() {
   fabrics.layout({ radius: R - 32, top: 32, space: 10 })
 }
 
+/* ---------- finish look: the stage opens like a pair of closet doors ---------- */
+
+let act = 0
+async function finish() {
+  const mine = ++act
+  closeEditor()
+  hideTip(false)
+  finale = true
+  room.classList.add('finishing')
+  for (const el of [rail, cast, closet, $('finish')]) el.inert = true
+  aim()
+  // Paint the closet while the doors draw themselves in.
+  const painted = drawRoom($('scene'), state.worn, lookOf, (id) => id in state.looks)
+  await Promise.all([painted, new Promise((done) => setTimeout(done, 550))])
+  if (mine !== act) return
+  room.classList.add('finished')
+  $('restyle').focus({ preventScroll: true })
+  say(`Look finished. ${avatar.getAttribute('aria-label')} in the closet`)
+}
+function backToDressing() {
+  if (!finale) return
+  act++
+  finale = false
+  room.classList.remove('finishing', 'finished')
+  for (const el of [rail, cast, closet, $('finish')]) el.inert = false
+  $('finish').focus({ preventScroll: true })
+  aim()
+}
+
 /* ---------- events ---------- */
+
+$('finish').addEventListener('click', finish)
+$('restyle').addEventListener('click', backToDressing)
 
 grid.addEventListener('click', (e) => {
   const tile = e.target.closest('.tile')
@@ -329,7 +374,7 @@ let swipe = null
 let swiped = false
 stage.addEventListener('pointerdown', (e) => {
   swiped = false
-  swipe = e.target.closest('#rail, #cast') || editing ? null : { x: e.clientX, y: e.clientY }
+  swipe = e.target.closest('#rail, #cast, button') || editing || finale ? null : { x: e.clientX, y: e.clientY }
 })
 stage.addEventListener('pointermove', (e) => {
   if (!swipe) return
@@ -342,7 +387,7 @@ stage.addEventListener('pointermove', (e) => {
 })
 for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, () => { swipe = null })
 stage.addEventListener('click', (e) => {
-  if (e.target.closest('#rail, #cast') || swiped) return
+  if (e.target.closest('#rail, #cast, button') || swiped || finale) return
   const id = itemAt(...onFigure(e))
   id ? openEditor(id, null) : closeEditor()
 })
@@ -390,11 +435,12 @@ $('off').addEventListener('click', () => {
   changed()
   say(`${it.name} off`)
 })
-addEventListener('keydown', (e) => e.key === 'Escape' && closeEditor())
+addEventListener('keydown', (e) => e.key === 'Escape' && (finale ? backToDressing() : closeEditor()))
 
 // The closet opens taller by tapping or dragging its handle.
 function stretch(tall) {
   closet.classList.toggle('tall', tall)
+  $('finish').hidden = tall
   grip.setAttribute('aria-expanded', tall)
   grip.setAttribute('aria-label', tall ? 'Shrink closet' : 'Expand closet')
   hideTip(false)

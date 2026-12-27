@@ -3,17 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <title>Dressing room</title>
-    <meta name="claude:search" content="A mobile fashion dress-up game screen. Tap clothes in the closet to put them on a drawn avatar, swipe the figure to mix and match, and mix colors on a painter's palette. Four characters, prints and fabrics on a white stage." />
+    <meta name="claude:search" content="A mobile fashion dress-up game screen. Tap clothes in the closet to put them on a drawn avatar, swipe the figure to mix and match, and mix colors on a painter's palette. Four characters, prints and fabrics. Finish look opens an illustrated closet." />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#ffffff" />
   </head>
   <body>
     <main id="room">
       <section id="stage" aria-label="Avatar">
+        <canvas id="scene" width="1800" height="2400" aria-hidden="true"></canvas>
+        <div id="doors" aria-hidden="true"><i></i><i></i></div>
         <canvas id="avatar" width="1000" height="1800" role="img" aria-label="Avatar"></canvas>
         <h1>Today’s look</h1>
         <ul id="rail" aria-label="Wearing now"></ul>
         <div id="cast" role="group" aria-label="Character"></div>
+        <button id="finish" type="button">Finish look</button>
+        <button id="restyle" type="button">Keep styling</button>
       </section>
 
       <section id="closet" aria-label="Closet">

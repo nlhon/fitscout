@@ -15,6 +15,7 @@ placeholder with the same name; no code changes are needed.
 | `items/<id>.detail.png` | Optional. Buttons, soles, buckles: drawn on top in their own colors. |
 | `items/<id>.back.png` | Optional, greys. The part behind the figure, such as a coat lining. |
 | `prints/<name>.png` | A repeating transparent tile in its own colors, laid over the tinted cloth. |
+| `rooms/closet.png` | The empty room behind a finished look, 1800 x 2400, in full color. |
 | `fabrics/<name>.png` | A small repeating grey texture. Mid grey (128) means no change. |
 
 Rules for the drawings:
@@ -26,6 +27,11 @@ Rules for the drawings:
 
 `npm run art` redraws only placeholders whose files are missing.
 `npm run art -- --force` overwrites everything, **including your own art**.
+
+The room is filled at the moment of the reveal with clothes that are not being
+worn, restyled ones first. If your room has its rail or shelves elsewhere, move
+the positions in `ROOM` in `catalog.js`. The figure stands at x 900 with feet
+near y 2020; a phone shows roughly x 360 to 1440.
 
 ## Adding an item
 
