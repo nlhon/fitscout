@@ -164,6 +164,7 @@ const PEOPLE = {
   bun: ['#c8805c', '#9c5638', '#3f1d10'],
   curls: ['#a65c4b', '#74392e', '#2c120c'],
   silver: ['#f4ab73', '#d98158', '#7a3a1e'],
+  raven: ['#f1ab7b', '#d5865a', '#7a3a1e'],
 }
 
 /* ---------- garment parts ---------- */

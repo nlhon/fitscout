@@ -1,5 +1,5 @@
 // Loads the PNG slots and tints them. One grey drawing gives every color.
-import { CANVAS, CHARACTERS, DECOR, DRAW_ORDER, FABRICS, FIGURE, HAIR_COLORS, HEAD_SPOTS, ITEMS, PRINTS, ROOM } from './catalog.js'
+import { CANVAS, CHARACTERS, DECOR, decorParts, DRAW_ORDER, FABRICS, FIGURE, HAIR, HAIR_COLORS, HEAD_SPOTS, ITEMS, PRINTS, ROOM } from './catalog.js'
 import { rgb } from './color.js'
 
 const ROOT = `${import.meta.env.BASE_URL}wardrobe/`
@@ -250,9 +250,12 @@ async function makeParts(who, hair, tone, size) {
     }
     return { 'avatar/body': body, 'avatar/head': head, ...(back !== undefined && { 'avatar/hair-back': back }) }
   }
-  const [face, front, back] = await Promise.all([of('face'), drawing(`hair/${hair}`), drawing(`hair/${hair}.back`)])
-  const wear = (art) => art && fitted(art, dye(art.data.data, art.data.width, art.data.height, color ?? c.color), c.hair, size)
-  return { 'avatar/body': body, 'avatar/head': face, 'avatar/hair': wear(front), 'avatar/hair-back': wear(back) }
+  const style = HAIR.find((h) => h.id === hair)
+  const [face, front, back, skin] = await Promise.all([of('face'), drawing(`hair/${hair}`), drawing(`hair/${hair}.back`), style.skin ? drawing(`hair/${hair}.skin`) : undefined])
+  const wear = (art, tint = color ?? c.color) => art && fitted(art, dye(art.data.data, art.data.width, art.data.height, tint), c.hair, size)
+  const behind = wear(back)
+  if (behind && c.profile && style.short) behind.canvas.getContext('2d').clearRect(c.hair[0] * size, 0, 1000, 1200)
+  return { 'avatar/body': body, 'avatar/head': face, 'avatar/hair': wear(front), 'avatar/hair-back': behind, 'avatar/parting': wear(skin, c.skin) }
 }
 
 /** The part of the 1000 x 2240 canvas an item covers on this character. */
@@ -434,16 +437,28 @@ function roomPicture(decor) {
   if (decorated.key !== key) decorated = { key, picture: paintRoom(decor) }
   return decorated.picture
 }
+// A picture in full color, ready for another one: its middle grey becomes the paint.
+function inGreys(art) {
+  const { width, height, data } = art.data
+  const out = new ImageData(new Uint8ClampedArray(data), width, height)
+  const counts = new Uint32Array(256)
+  let n = 0
+  for (let p = 0; p < data.length; p += 4) if (data[p + 3]) { counts[(out.data[p] = data[p] * 0.3 + data[p + 1] * 0.59 + data[p + 2] * 0.11)]++; n++ }
+  let middle = 0
+  for (let t = 0; t < n / 2; middle++) t += counts[middle]
+  for (let p = 0; p < data.length; p += 4) out.data[p] *= NEUTRAL / middle
+  return { ...art, data: out }
+}
 const coats = new Map() // the latest paint on each part
 async function paintRoom(decor) {
-  const layers = await Promise.all(DECOR.map(async ({ id, color, pick, options }) => {
+  const layers = await Promise.all(decorParts(decor).slice(1).map(async ({ id, file = id, color, pick, options, own }) => {
     const choice = decor[id] ?? color ?? pick
     if (choice === 'none' || choice === 'plain' || choice === 'off') return null
-    const art = await drawing(`rooms/${options ? `${id}-${choice}` : id}`)
-    if (!art || !color) return art
+    const art = await drawing(`rooms/${options ? `${file}-${choice}` : file}`)
+    if (!art || !color || choice === 'painted') return art
     if (coats.get(id)?.choice !== choice) {
       const [name, shade] = choice.split(' ')
-      coats.set(id, { choice, canvas: tint(art, { color: name, shade: +shade, fabric: 'cotton', print: 'plain' }, null) })
+      coats.set(id, { choice, canvas: tint(own ? inGreys(art) : art, { color: name, shade: +shade, fabric: 'cotton', print: 'plain' }, null) })
     }
     return { ...art, canvas: coats.get(id).canvas }
   }))

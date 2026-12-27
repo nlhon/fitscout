@@ -21,6 +21,7 @@ export const DRAW_ORDER = [
   'necklace',
   'outer',
   'scarf',
+  'avatar/parting',
   'avatar/head',
   'avatar/hair',
   'glasses',
@@ -35,17 +36,21 @@ export const DRAW_ORDER = [
 // The heads face different ways, so each says how things sit on it.
 // glasses, hat: [x and y of the middle of the eyes or brow, width, height, tilt].
 // hair: [x, y, width to the left and right of that, height, tilt].
-// color: her own hair color. scarf: she was painted wearing one.
+// color, skin: her own hair and skin color. scarf: she was painted wearing one.
 export const CHARACTERS = [
-  { id: 'copper', look: 'copper waves', glasses: [452, 296, 1.16, 1.16, -0.23], hat: [474, 196, 1.12, 1.04, -0.17], hair: [452, 303, 0.97, 1.03, 1.1, -0.23], color: [214, 84, 40] },
-  { id: 'fringe', look: 'green eyes and freckles', glasses: [508, 306, 1.28, 1.24, 0], hat: [504, 214, 1.24, 1.16, 0], hair: [508, 313, 1, 1, 1, 0], color: [92, 58, 54] },
-  { id: 'bun', look: 'big black curls and rose earrings', scarf: true, glasses: [505, 303, 0.88, 0.96, -0.06], hat: [478, 232, 1.16, 1.14, -0.04], hair: [505, 312, 0.76, 0.62, 0.97, -0.05], color: [52, 42, 36] },
-  { id: 'curls', look: 'big Afro and gold hoops', scarf: true, glasses: [570, 330, 0.62, 0.86, 0.12], hat: [508, 240, 1.2, 1.18, -0.2], hair: [566, 334, 1.1, 0.34, 0.84, 0.06], color: [62, 52, 38] },
-  { id: 'silver', look: 'silver hair and gold earrings', scarf: true, glasses: [516, 296, 1.12, 1.12, -0.03], hat: [490, 190, 1.3, 1.3, 0.04], hair: [516, 303, 1.12, 0.68, 1.07, -0.03], color: [226, 221, 214] },
+  { id: 'copper', look: 'copper waves', glasses: [452, 296, 1.16, 1.16, -0.23], hat: [474, 196, 1.12, 1.04, -0.17], hair: [452, 303, 0.97, 1.03, 1.1, -0.23], color: [214, 84, 40], skin: [239, 191, 164] },
+  { id: 'fringe', look: 'green eyes and freckles', glasses: [508, 306, 1.28, 1.24, 0], hat: [504, 214, 1.24, 1.16, 0], hair: [508, 313, 1, 1, 1, 0], color: [92, 58, 54], skin: [247, 220, 205] },
+  { id: 'bun', look: 'big black curls and rose earrings', scarf: true, glasses: [505, 303, 0.88, 0.96, -0.06], hat: [478, 232, 1.16, 1.14, -0.04], hair: [505, 312, 0.76, 0.62, 0.97, -0.05], color: [52, 42, 36], skin: [203, 123, 88] },
+  { id: 'curls', look: 'big Afro and gold hoops', scarf: true, profile: true, glasses: [570, 330, 0.62, 0.86, 0.12], hat: [508, 240, 1.2, 1.18, -0.2], hair: [566, 334, 1.1, 0.34, 0.94, 0.06], color: [62, 52, 38], skin: [186, 102, 80] },
+  { id: 'silver', look: 'silver hair and gold earrings', scarf: true, glasses: [516, 296, 1.12, 1.12, -0.03], hat: [490, 190, 1.3, 1.3, 0.04], hair: [516, 303, 1.12, 0.68, 1.07, -0.03], color: [226, 221, 214], skin: [242, 170, 118] },
+  { id: 'raven', look: 'long black hair and gold hoops', hairBack: true, glasses: [516, 293, 1.0, 1.04, 0.14], hat: [496, 190, 1.2, 1.12, 0.1], hair: [519, 300, 1.12, 0.78, 1.05, 0.12], color: [54, 44, 42], skin: [241, 168, 117] },
 ]
 // public/wardrobe/hair/<id>.png in front of the face, <id>.back.png behind the
 // body. In greys, for a head that faces forward with its eyes at 500, 300.
 // 'own' is the hair she was painted with, and 'scarf' the same under a scarf.
+// skin: <id>.skin.png is the skin that shows in the partings.
+// skin: there is also a picture of the partings. short: seen in profile, the
+// hair behind stops at her ear.
 export const HAIR = [
   { id: 'own', name: 'Her own' },
   { id: 'scarf', name: 'Head scarf' },
@@ -56,6 +61,15 @@ export const HAIR = [
   { id: 'sleek', name: 'Shoulder' },
   { id: 'fringe', name: 'Fringe' },
   { id: 'afro', name: 'Afro' },
+  { id: 'flow', name: 'Long waves' },
+  { id: 'silk', name: 'Long straight' },
+  { id: 'coils', name: 'Long curls' },
+  { id: 'braids', name: 'Box braids', skin: true },
+  { id: 'ringlets', name: 'Curly braids', skin: true },
+  { id: 'locs', name: 'Locs', skin: true },
+  { id: 'bob', name: 'Bob' },
+  { id: 'crop', name: 'Short curls', short: true },
+  { id: 'knots', name: 'Bantu knots', skin: true, short: true },
 ]
 export const HAIR_COLORS = [
   { id: 'black', name: 'Black', rgb: [46, 41, 42] },
@@ -88,7 +102,10 @@ export const ROOM = {
 
 // How the closet can be decorated: public/wardrobe/rooms/<part>.png, in this
 // order. Parts with colors are drawn in greys; the rest keep their own.
-export const DECOR = [
+// style: only in that style of closet. file: the picture, if not <part>.png.
+// own: painted in full color, which is the first choice. The two colors are for
+// its button.
+const COZY = [
   { id: 'wall', name: 'Wall', color: 'Pink 18' },
   { id: 'paper', name: 'Wallpaper', pick: 'roses', options: { plain: 'Plain', roses: 'Roses', stripes: 'Stripes', stars: 'Stars' } },
   { id: 'floor', name: 'Floor', color: 'mix:55,0.11,0.64 50' },
@@ -100,6 +117,22 @@ export const DECOR = [
   { id: 'cat', name: 'Cat', pick: 'on' },
   { id: 'plant', name: 'Plant', pick: 'on' },
 ]
+const painted = (style, wall, floor) => [
+  { id: `${style}-wall`, name: 'Wall', color: 'painted', own: wall },
+  { id: `${style}-floor`, name: 'Floor', color: 'painted', own: floor },
+  { id: `${style}-room` },
+  { id: `${style}-rug`, name: 'Rug', file: 'rug', pick: 'none', options: COZY.find((d) => d.id === 'rug').options },
+  { id: `${style}-cat`, name: 'Cat', file: 'cat', pick: 'off' },
+].map((d) => ({ ...d, style }))
+export const DECOR = [
+  { id: 'style', name: 'Style', pick: 'cozy', options: { cozy: 'Cozy', glass: 'Glass', gallery: 'Gallery', boutique: 'Boutique' } },
+  ...COZY.map((d) => ({ ...d, style: 'cozy' })),
+  ...painted('glass', ['#77a3a0', '#d9c8b2'], ['#fbf1e6', '#c9bcae']),
+  ...painted('gallery', ['#9fac98', '#e6c4aa'], ['#dbb79c', '#f7e9d8']),
+  ...painted('boutique', ['#e6dcc4', '#f6efe2'], ['#e4e7e3', '#fbf8f2']),
+]
+// The parts of a closet in its style. The first is the style itself.
+export const decorParts = ({ style }) => DECOR.filter((d) => !d.style || d.style === style)
 // Paint for the parts that take color: a color from color.js and a shade.
 export const ROOM_PAINTS = ['Grey 3', 'Grey 45', 'Grey 88', 'Sand 10', 'Camel 45', 'Cocoa 60', 'Rose 22', 'Pink 18', 'Magenta 45', 'Tomato 48', 'mix:55,0.11,0.64 50', 'Yellow 28', 'Sage 40', 'Emerald 58', 'mix:188,0.06,0.75 50', 'Azure 24', 'Cobalt 58', 'Violet 30']
 

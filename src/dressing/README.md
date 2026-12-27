@@ -19,6 +19,8 @@ placeholder with the same name; no code changes are needed.
 | `avatar/<character>/face.png` | The same face with no hair and a plain forehead, for wearing other hairstyles. |
 | `avatar/<character>/loose.png` | The head without its scarf, for characters with `scarf: true`. |
 | `hair/<style>.png`, `<style>.back.png` | A hairstyle in greys, in front of the face and behind the body. Drawn 1000 wide for a head facing forward, eyes at 500, 300. **Grey 190** becomes the hair color. |
+| `hair/<style>.skin.png` | The skin that shows in the partings, in greys, for styles with `skin: true`. |
+| `avatar/<character>/hair-back.png` | Her own hair behind the body, for characters with `hairBack: true`. |
 | `avatar/tuck-mask.png` | Any solid shape. Tops are erased here when tucked in. Redraw it if your figure has a different pose. |
 | `items/<id>.png` | The clothing item, in greys. This is the part that gets tinted. |
 | `items/<id>.detail.png` | Optional. Buttons, soles, buckles: drawn on top in their own colors. |
@@ -26,6 +28,7 @@ placeholder with the same name; no code changes are needed.
 | `items/<id>.pair.png`, `.pair.detail.png` | Shoes only: a pair seen from the side, for the closet shelf and the store. Any size. |
 | `prints/<name>.png` | A repeating transparent tile in its own colors, laid over the tinted cloth. |
 | `rooms/<part>.png` | The closet in see-through layers of the same size, 3:4. `wall`, `floor`, `inside` and `furniture` are in greys and take any color; the others keep theirs. `paper-*` and `rug-*` are choices. |
+| `rooms/<style>-wall.png`, `-floor.png`, `-room.png` | The other styles of closet, in full color, back to front. Choosing a paint recolors the wall or floor by its light and dark. Keep the rail, hat shelf, chest and shoe shelves where `ROOM` has them. |
 | `fabrics/<name>.png` | A small repeating grey texture. Mid grey (128) means no change. |
 
 Rules for the drawings:

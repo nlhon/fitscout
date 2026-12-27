@@ -1,6 +1,6 @@
 import '@fontsource-variable/instrument-sans'
 import './style.css'
-import { CANVAS, CHARACTERS, CLOSET, CONFLICTS, DECOR, FABRICS, FIGURE, FIRST_CLOSET, HAIR, HAIR_COLORS, ITEMS, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, STARTER } from './catalog.js'
+import { CANVAS, CHARACTERS, CLOSET, CONFLICTS, DECOR, decorParts, FABRICS, FIGURE, FIRST_CLOSET, HAIR, HAIR_COLORS, ITEMS, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, STARTER } from './catalog.js'
 import { drawAvatar, drawFace, drawThumb, itemAt, itemBox, plainDecor } from './art.js'
 import { colorName, css } from './color.js'
 import { createArc } from './arc.js'
@@ -64,9 +64,9 @@ function restore() {
   else state.owned = FIRST_CLOSET
   own(Object.values(state.worn))
   if (!Array.isArray(saved.owned)) own(Object.keys(state.looks))
-  for (const { id, color, options, pick } of DECOR) {
+  for (const { id, color, options, pick, own: painted } of DECOR) {
     const v = saved.decor?.[id]
-    if (color ? ROOM_PAINTS.includes(v) : options ? Object.hasOwn(options, v ?? '') : pick && (v === 'on' || v === 'off')) state.decor[id] = v
+    if (color ? ROOM_PAINTS.includes(v) || (painted && v === 'painted') : options ? Object.hasOwn(options, v ?? '') : pick && (v === 'on' || v === 'off')) state.decor[id] = v
   }
   state.tipSeen = !!saved.tipSeen
   state.swiped = !!saved.swiped
@@ -219,14 +219,17 @@ function restylePerson(patch, text) {
 
 /* ---------- decorating the closet ---------- */
 
+function renderParts() {
+  $('parts').innerHTML = decorParts(state.decor).filter((d) => d.color || d.pick).map((d) => `<button type="button" class="chip" data-part="${d.id}" aria-pressed="${d.id === part}">${d.name}</button>`).join('')
+}
 function renderDecor() {
-  $('parts').innerHTML = DECOR.filter((d) => d.color || d.pick).map((d) => `<button type="button" class="chip" data-part="${d.id}" aria-pressed="${d.id === part}">${d.name}</button>`).join('')
+  renderParts()
   const d = DECOR.find((p) => p.id === part)
   const now = state.decor[part]
   $('choices').className = d.color ? 'paints' : 'words'
   $('choices').setAttribute('aria-label', d.name)
   $('choices').innerHTML = d.color
-    ? ROOM_PAINTS.map((p) => { const [name, shade] = p.split(' '); return `<button type="button" class="paint" data-choice="${p}" aria-pressed="${p === now}" aria-label="${colorName(name)}, shade ${shade}" style="--paint:${css(name, +shade)}"></button>` }).join('')
+    ? (d.own ? `<button type="button" class="paint" data-choice="painted" aria-pressed="${now === 'painted'}" aria-label="As painted" style="--paint:linear-gradient(135deg, ${d.own[0]} 50%, ${d.own[1]} 50%)"></button>` : '') + ROOM_PAINTS.slice(d.own ? 1 : 0).map((p) => { const [name, shade] = p.split(' '); return `<button type="button" class="paint" data-choice="${p}" aria-pressed="${p === now}" aria-label="${colorName(name)}, shade ${shade}" style="--paint:${css(name, +shade)}"></button>` }).join('')
     : Object.entries(d.options ?? { on: 'Show', off: 'Hide' }).map(([id, name]) => `<button type="button" class="btn" data-choice="${id}" aria-pressed="${id === now}">${name}</button>`).join('')
 }
 
@@ -578,6 +581,7 @@ $('choices').addEventListener('click', (e) => {
   if (!b) return
   state.decor[part] = b.dataset.choice
   for (const o of $('choices').children) o.setAttribute('aria-pressed', o === b)
+  if (part === 'style') renderParts() // each style has its own parts
   closetRoom.render()
   decorateCards(state.decor)
   save()
