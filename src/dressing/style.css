@@ -270,6 +270,24 @@ canvas { display: block; }
 .flip > .back { border-radius: 5.4% / 3.9%; background: #111 radial-gradient(circle at 50% 50%, #fff 1.5px, #0000 2px) 50% 50% / 16px 16px; box-shadow: inset 0 0 0 7px #111, inset 0 0 0 8px #fff; }
 .flip.open > .back { transform: rotateY(-180deg); }
 .flip.open > .card { transform: none; }
+.table { align-items: start; }
+.solo, .held { position: relative; }
+.btn.lens { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; box-shadow: none; cursor: zoom-in; }
+.btn.lens[hidden] { display: none; }
+.lens svg { position: absolute; right: 6%; top: 8.5%; width: 34px; padding: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px var(--ink); fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; }
+.saver.quiet { flex: none; height: 44px; padding: 0; }
+.saver:disabled { opacity: 0.6; cursor: default; }
+.saver.quiet:disabled { text-decoration: none; }
+.later { visibility: hidden; }
+#deck-view .hint { font-size: 13px; color: #555; }
+.zoom { width: min(480px, 100%); max-width: none; height: 100%; max-height: none; margin: 0 auto; padding: 0; border: 0; background: #fff; color: var(--ink); overflow: hidden; }
+.zoom[open] { display: flex; flex-direction: column; animation: deck 0.25s var(--ease); }
+.zoom::backdrop { background: #fff; }
+.pane { flex: 1; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; container-type: size; }
+.pane .card { flex: none; width: calc(min(100cqw - 24px, (100cqh - 24px) * 0.714) * var(--zoom, 1)); height: max-content; margin: auto; cursor: zoom-in; }
+.zoom .row { flex: none; padding: 12px 16px 16px; border-top: 1px solid var(--line); }
+#deck .zoom .shut { position: absolute; right: 8px; top: 8px; width: 44px; height: 44px; padding: 10px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px var(--ink); }
+.shut svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .result { min-height: 44px; display: grid; place-items: center; font-weight: 600; }
 .picks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .stat { height: 66px; padding: 0; }

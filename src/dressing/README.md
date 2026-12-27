@@ -67,7 +67,8 @@ outline that the placeholder trousers, tights and boots are cut to cover.
 
 A card holds a character with her hair, an outfit and a name. It is shown in the
 closet of whoever is looking at it. Its points are worked out from
-the outfit in `points()` in `cards.js`, so they cannot be edited separately. The
+the outfit in `points()` in `cards.js`, so they cannot be edited separately. A rival's card
+can be kept too, and is marked Rival. The
 picture can be saved or shared from **Share or trade**. A trade code contains the whole look, which means trading makes a copy: there is
 no server, so nothing proves that a card is rare or who owns it. Codes use item
 ids and the positions of the name words, so do not rename ids or reorder names

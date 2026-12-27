@@ -124,7 +124,7 @@ export function houseCard() {
 export function loadCards() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY))
-    return saved.map(({ code, from }) => ({ ...decode(code), from: from === 'trade' ? 'trade' : 'me' })).filter((c) => c.who).slice(0, LIMIT)
+    return saved.map(({ code, from }) => ({ ...decode(code), from: ['trade', 'rival'].includes(from) ? from : 'me' })).filter((c) => c.who).slice(0, LIMIT)
   } catch {
     return []
   }
@@ -165,9 +165,13 @@ export function picture(card) {
   return pictures.get(code)
 }
 
-async function paint(card) {
-  const c = makeCanvas(CARD.w, CARD.h)
+/** The same card painted twice as large, for looking at it up close. */
+export const closeUp = (card) => paint(card, 2)
+
+async function paint(card, scale = 1) {
+  const c = makeCanvas(CARD.w * scale, CARD.h * scale)
   const ctx = c.getContext('2d')
+  ctx.scale(scale, scale)
   await document.fonts?.load(`600 40px ${FONT}`).catch(() => {})
   ctx.beginPath()
   ctx.roundRect(0, 0, CARD.w, CARD.h, 40)

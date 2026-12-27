@@ -1,5 +1,5 @@
 // The card collection: look at cards, trade them by code, play a quick game.
-import { STATS, decode, describe, encode, houseCard, isFull, loadCards, newName, picture, points, saveCards, title } from './cards.js'
+import { STATS, closeUp, decode, describe, encode, houseCard, isFull, loadCards, newName, picture, points, saveCards, title } from './cards.js'
 
 const ROUNDS = 3
 
@@ -55,6 +55,84 @@ export function createDeck(dialog, hooks) {
     }, () => d.classList.add('failed'))
     return d
   }
+  const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5M10.5 8v5"/></svg>'
+  // Laid over a card, so that tapping it brings it up close.
+  function lens(open, name) {
+    const b = button('', open, 'lens')
+    b.innerHTML = ICON
+    b.setAttribute('aria-label', name)
+    return b
+  }
+
+  /** Saves a rival's card, or says that it is already here. */
+  function saver(card, cls = '') {
+    const b = button('Save this card', () => {
+      if (find(card) < 0) {
+        if (isFull(cards)) return void (b.textContent = 'Collection is full')
+        cards.unshift({ ...card, from: 'rival' })
+        if (!store()) say('This browser is not storing data, so the card will be gone when you close the page.', true)
+        else say(`Card saved: ${title(card)}`)
+      }
+      for (const other of document.querySelectorAll('.saver')) other.refresh()
+    }, `saver ${cls}`)
+    b.refresh = () => {
+      const had = find(card) >= 0
+      b.textContent = had ? 'In your cards' : 'Save this card'
+      b.disabled = had
+    }
+    b.refresh()
+    return b
+  }
+
+  /* ---------- up close ---------- */
+
+  // A dialog on top, so the match or card underneath stays as it was.
+  function zoom(card, ...actions) {
+    const box = document.createElement('dialog')
+    box.className = 'zoom'
+    box.setAttribute('aria-label', title(card))
+    const pane = div('pane', face(card))
+    const sheet = pane.firstChild
+    let level = 1
+    // Keeps the point at x, y (within the pane) where it is.
+    const to = (next, x = pane.clientWidth / 2, y = pane.clientHeight / 2) => {
+      const from = sheet.getBoundingClientRect()
+      const at = pane.getBoundingClientRect()
+      const [u, v] = [(at.left + x - from.left) / from.width, (at.top + y - from.top) / from.height]
+      level = Math.min(4, Math.max(1, next))
+      sheet.style.setProperty('--zoom', level)
+      const now = sheet.getBoundingClientRect()
+      pane.scrollLeft += now.left + u * now.width - at.left - x
+      pane.scrollTop += now.top + v * now.height - at.top - y
+      flip.textContent = level > 1 ? 'Zoom out' : 'Zoom in'
+    }
+    const flip = button('Zoom in', () => (level > 1 ? to(1) : to(2.4, pane.clientWidth / 2, pane.clientHeight * 0.3)))
+    pane.addEventListener('click', (e) => {
+      const at = pane.getBoundingClientRect()
+      to(level > 1 ? 1 : 2.4, e.clientX - at.left, e.clientY - at.top)
+    })
+    // Two fingers.
+    const spread = ([a, b]) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+    let pinch = null
+    pane.addEventListener('touchstart', (e) => { pinch = e.touches.length === 2 ? { gap: spread(e.touches), level } : null }, { passive: true })
+    pane.addEventListener('touchmove', (e) => {
+      if (!pinch || e.touches.length !== 2) return
+      e.preventDefault()
+      const at = pane.getBoundingClientRect()
+      const [a, b] = e.touches
+      to((pinch.level * spread(e.touches)) / pinch.gap, (a.clientX + b.clientX) / 2 - at.left, (a.clientY + b.clientY) / 2 - at.top)
+    }, { passive: false })
+    const close = button('', () => box.close(), 'shut')
+    close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+    close.setAttribute('aria-label', 'Close')
+    box.append(pane, close, div('row', flip, ...actions))
+    box.addEventListener('close', () => box.remove())
+    dialog.append(box)
+    box.showModal()
+    // The sharp picture replaces the small one when it is ready.
+    picture(card).then(() => closeUp(card)).then((c) => box.open && sheet.replaceChildren(c)).catch(() => {})
+  }
+
   function show(name, from, ...kids) {
     heading.textContent = name
     say('')
@@ -75,7 +153,7 @@ export function createDeck(dialog, hooks) {
     for (const card of cards) {
       const b = button('', () => one(card), 'pick')
       b.append(face(card))
-      if (card.from === 'trade') b.append(Object.assign(document.createElement('span'), { className: 'tag', textContent: 'Traded' }))
+      if (card.from !== 'me') b.append(Object.assign(document.createElement('span'), { className: 'tag', textContent: card.from === 'trade' ? 'Traded' : 'Rival' }))
       b.setAttribute('aria-label', describe(card))
       grid.append(b)
     }
@@ -88,7 +166,7 @@ export function createDeck(dialog, hooks) {
 
   function one(card, note) {
     current = card
-    const mine = card.from !== 'trade'
+    const mine = card.from === 'me'
     const remove = button('Remove', () => {
       if (remove.dataset.sure) {
         cards.splice(find(card), 1)
@@ -113,9 +191,10 @@ export function createDeck(dialog, hooks) {
     const why = document.createElement('details')
     why.innerHTML = `<summary>How points work</summary><dl>${STATS.map((s) => `<dt>${s.name}</dt><dd>${s.why}</dd>`).join('')}</dl>`
     show(note ?? title(card), list,
-      div('solo', face(card)),
+      div('solo', face(card), lens(() => zoom(card), 'Look closer')),
       div('row', button('Share or trade', () => trade(card)), button('Play', () => play(card), 'main')),
       div('row', button('Wear it', () => { dialog.close(); hooks.wear(card) }, 'quiet'), ...(mine ? [rename] : []), remove),
+      text('Wear it turns your avatar into this look, hair and all, and adds its clothes to your closet.', 'hint'),
       why)
   }
 
@@ -234,8 +313,15 @@ export function createDeck(dialog, hooks) {
       return btn
     }))
     const next = div('row')
+    const closer = lens(() => zoom(theirs, saver(theirs, 'main')), "Look closer at the rival's card")
+    const save = saver(theirs, 'quiet')
+    closer.hidden = true
+    save.classList.add('later')
+    save.inert = true
     show(score(), () => one(mine),
-      div('table', div('side', face(mine), text('You')), div('side', hidden, text('Rival'))),
+      div('table',
+        div('side', div('held', face(mine), lens(() => zoom(mine), 'Look closer at your card')), text('You')),
+        div('side', div('held', hidden, closer), text('Rival'), save)),
       result, picks, next)
     view.classList.add('mid')
     say('Pick your strongest number')
@@ -243,6 +329,9 @@ export function createDeck(dialog, hooks) {
     function reveal(s, btn) {
       const [x, y] = [a[s.id], b[s.id]]
       hidden.classList.add('open')
+      closer.hidden = false
+      save.inert = false
+      save.classList.remove('later')
       hidden.querySelector('[role=img]').removeAttribute('aria-hidden')
       for (const p of picks.children) p.disabled = true
       btn.classList.add('chosen')
