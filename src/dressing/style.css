@@ -1,0 +1,124 @@
+/* Black, white and grey only: the clothes carry the color. */
+:root {
+  color-scheme: light;
+  --ink: #111;
+  --line: #dcdcdc;
+  --tile: #f3f3f3;
+  --panel: #0b0b0b;
+  --ease: cubic-bezier(0.22, 0.8, 0.26, 1);
+}
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+body { background: #e9e9e9; color: var(--ink); font: 500 14px/1.3 'Instrument Sans Variable', system-ui, sans-serif; }
+button, input { font: inherit; color: inherit; touch-action: manipulation; }
+button { margin: 0; padding: 0; border: 0; background: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+
+#room { position: relative; width: 100%; max-width: 480px; height: 100%; margin: auto; overflow: clip; background: #fff; }
+
+/* Stage */
+#stage { position: absolute; inset: 0; background: #fff; }
+#stage::after { content: ''; position: absolute; inset: 0 0 auto; height: 64px; background: linear-gradient(#fff 60%, #fff0); pointer-events: none; }
+#stage h1 { position: absolute; z-index: 1; inset: 14px 0 auto; margin: 0; text-align: center; font-size: 17px; font-weight: 450; letter-spacing: 0.02em; text-transform: uppercase; pointer-events: none; }
+#avatar { position: absolute; left: 0; top: 0; width: 1000px; height: 1800px; transform-origin: 0 0; opacity: 0; }
+.ready #avatar { opacity: 1; transition: transform 0.55s var(--ease), opacity 0.2s; }
+#rail {
+  position: absolute; z-index: 1; left: 8px; top: 50px; width: 82px; max-height: calc(55% - 54px); margin: 0; padding: 0;
+  display: grid; gap: 4px; list-style: none; overflow-y: auto; scrollbar-width: none;
+}
+#rail::-webkit-scrollbar, #tabs::-webkit-scrollbar, #chips::-webkit-scrollbar { display: none; }
+#rail button { display: block; width: 82px; padding: 7px 4px 6px; text-align: center; border: 1px solid transparent; background: rgb(255 255 255 / 0.82); }
+#rail .on { border-color: var(--ink); background: #fff; }
+#rail .pic { display: block; width: 46px; height: 46px; margin: 0 auto 4px; background: var(--tile); }
+#rail .name { display: block; font-size: 11px; line-height: 1.15; letter-spacing: 0.02em; text-transform: uppercase; }
+#rail :focus-visible { outline-offset: -3px; }
+/* Keep the rail clear of the edit panel on short screens. */
+.editing #rail { max-height: min(calc(55% - 54px), calc(100% - 400px)); }
+canvas { display: block; }
+.pic canvas { width: 100%; height: 100%; }
+.pic.empty { outline: 1px dashed #999; outline-offset: -4px; }
+
+/* Closet */
+#closet {
+  position: absolute; z-index: 2; inset: auto 0 0; height: 45%; display: flex; flex-direction: column;
+  background: #fff; border-top: 1px solid var(--line);
+  transition: height 0.4s var(--ease), transform 0.4s var(--ease);
+}
+#closet.tall { height: 76%; }
+.editing #closet { transform: translateY(105%); }
+#grip { flex: none; height: 28px; width: 100%; touch-action: none; }
+#grip::before { content: ''; display: block; width: 32px; height: 3px; margin: auto; border-radius: 2px; background: #cfcfcf; }
+#tabs, #chips { flex: none; display: flex; overflow-x: auto; scrollbar-width: none; mask: linear-gradient(90deg, #000 calc(100% - 36px), #0000); }
+#tabs { gap: 20px; padding: 0 36px 0 16px; }
+#tabs button { flex: none; height: 38px; font-size: 16px; color: #858585; }
+#tabs button[aria-selected='true'] { color: var(--ink); background: linear-gradient(var(--ink), var(--ink)) 0 calc(100% - 5px) / 100% 1px no-repeat; }
+#tabs :focus-visible, #grip:focus-visible { outline-offset: -3px; }
+#chips { gap: 8px; padding: 8px 36px 10px 16px; }
+.chip { flex: none; height: 36px; padding: 0 16px; border-radius: 18px; background: var(--tile); }
+.chip[aria-pressed='true'] { background: var(--ink); color: #fff; }
+#grid {
+  flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 2px 16px 24px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; align-content: start;
+}
+.tile { text-align: left; }
+.tile .pic { position: relative; display: block; aspect-ratio: 1; background: var(--tile); }
+.tile.on .pic { background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink); }
+.tile .name { display: block; padding-top: 5px; font-size: 13px; }
+.edit { display: none; position: absolute; right: 6px; top: 6px; width: 26px; height: 26px; background: var(--ink); place-items: center; }
+.on .edit { display: grid; }
+.edit svg { width: 15px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+
+/* Edit panel: the top of a very large circle, with everything on arcs */
+#editor {
+  position: absolute; z-index: 2; inset: auto 0 0; color: #fff; padding-top: 130px;
+  transform: translateY(110%); visibility: hidden; pointer-events: none;
+  transition: transform 0.45s var(--ease), visibility 0s 0.45s;
+}
+.editing #editor { transform: none; visibility: visible; transition: transform 0.45s var(--ease); }
+.dome { position: absolute; left: 50%; top: 0; width: calc(var(--R) * 2); height: calc(var(--R) * 2); margin-left: calc(var(--R) * -1); border-radius: 50%; background: var(--panel); box-shadow: 0 0 44px rgb(0 0 0 / 0.28); pointer-events: auto; }
+#wheel, #fabrics { position: absolute; left: 0; right: 0; touch-action: none; cursor: grab; outline: none; }
+#wheel { top: 60px; height: 200px; pointer-events: auto; overflow: hidden; }
+#fabrics { top: 0; height: 64px; }
+#wheel > *, #fabrics > * { position: absolute; left: 50%; top: var(--top); }
+.dot { width: 40px; height: 40px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.22); }
+.dot.on { box-shadow: 0 0 0 4px var(--panel), 0 0 0 5.5px #fff; }
+#wheel:focus-visible .on { box-shadow: 0 0 0 4px var(--panel), 0 0 0 8px #fff; }
+.pill { padding: 0 15px; font-size: 13px; line-height: 32px; letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; border-radius: 17px; box-shadow: inset 0 0 0 1px #5a5a5a; pointer-events: auto; user-select: none; -webkit-user-select: none; }
+.pill.on { background: #fff; color: #111; }
+#fabrics:focus-visible .on { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px #fff; }
+.controls { position: relative; display: grid; justify-items: center; gap: 14px; padding-bottom: 20px; font-size: 13px; letter-spacing: 0.03em; text-transform: uppercase; pointer-events: none; }
+.controls p { margin: 0; }
+.controls button, #shade { pointer-events: auto; }
+#shade-arc { position: relative; width: 220px; }
+#shade-arc svg { display: block; width: 220px; height: 44px; overflow: visible; }
+#shade-arc path { fill: none; stroke-linecap: round; stroke-width: 5; }
+#shade-arc .rim { stroke: #777; stroke-width: 7; }
+#shade-arc circle { fill: #fff; }
+#shade { position: absolute; left: 0; top: -6px; width: 220px; height: 50px; margin: 0; opacity: 0; cursor: pointer; touch-action: none; }
+#shade-arc:has(:focus-visible) circle { stroke: #fff; stroke-width: 4; stroke-opacity: 0.45; }
+#shade-arc p { display: flex; justify-content: space-between; margin: 0 -34px; color: #a8a8a8; }
+#shade-arc b { font-weight: 500; margin-top: -10px; }
+#shade-arc i { font-style: normal; color: #fff; }
+#tuck { display: flex; gap: 8px; }
+#tuck button { height: 36px; padding: 0 16px; border-radius: 18px; border: 1px solid #5a5a5a; letter-spacing: inherit; text-transform: inherit; }
+#tuck button[aria-pressed='true'] { background: #3a3a3a; border-color: #fff; }
+#tuck button:disabled { opacity: 0.4; cursor: default; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 66%; }
+.actions button { height: 46px; border: 1px solid #8a8a8a; letter-spacing: inherit; text-transform: inherit; }
+#done { background: #fff; border-color: #fff; color: #111; }
+
+/* First-time tip */
+#tip { position: absolute; z-index: 3; padding: 11px 14px; background: #000; color: #fff; transform: translateY(-50%); cursor: pointer; animation: tip 0.3s var(--ease); }
+#tip::before { content: ''; position: absolute; right: 100%; top: 50%; margin-top: -7px; border: 7px solid transparent; border-left: 0; border-right-color: #000; }
+@keyframes tip { from { opacity: 0; translate: -8px 0; } }
+
+/* Short screens: tighten the panel so the clothes stay in view */
+@media (max-height: 700px) {
+  .controls { gap: 9px; padding-bottom: 12px; }
+  .actions button { height: 42px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before { transition-duration: 0.01s !important; animation: none !important; }
+}

@@ -9,6 +9,10 @@ npm install
 npm run dev
 ```
 
+## Dressing room
+
+A mobile dress-up screen at `/dressing.html`. See [src/dressing/README.md](src/dressing/README.md) for how to add your own art.
+
 ## Build
 
 ```bash

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Dressing room</title>
+    <meta name="claude:search" content="A mobile fashion dress-up game screen. Tap clothes in the closet to put them on a drawn avatar, then change fabric, color and shade in an edit panel. White stage, black and white interface." />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+  </head>
+  <body>
+    <main id="room">
+      <section id="stage" aria-label="Avatar">
+        <canvas id="avatar" width="1000" height="1800" role="img" aria-label="Avatar"></canvas>
+        <h1>Today’s look</h1>
+        <ul id="rail" aria-label="Wearing now"></ul>
+      </section>
+
+      <section id="closet" aria-label="Closet">
+        <button id="grip" type="button" aria-expanded="false" aria-label="Expand closet"></button>
+        <div id="tabs" role="tablist" aria-label="Category"></div>
+        <div id="chips" role="group" aria-label="Filter"></div>
+        <div id="grid" role="tabpanel" aria-label="Items"></div>
+      </section>
+
+      <section id="editor" role="dialog" aria-labelledby="ed-name" inert>
+        <div class="dome"></div>
+        <h2 id="ed-name" class="sr" tabindex="-1"></h2>
+        <div id="wheel" role="slider" tabindex="0" aria-label="Color"></div>
+        <div id="fabrics" role="slider" tabindex="0" aria-label="Fabric"></div>
+        <div class="controls">
+          <p id="ed-color" aria-hidden="true"></p>
+          <div id="shade-arc">
+            <svg viewBox="0 0 220 44" aria-hidden="true">
+              <defs><linearGradient id="shades" gradientUnits="userSpaceOnUse" x1="14" x2="206" y1="0" y2="0"></linearGradient></defs>
+              <path class="rim" /><path class="track" stroke="url(#shades)" /><circle r="11" />
+            </svg>
+            <input id="shade" type="range" min="0" max="100" aria-label="Shade, lighter to darker" />
+            <p><span>Lighter</span><b>Shade <i id="shade-name"></i></b><span>Darker</span></p>
+          </div>
+          <div id="tuck" role="group" aria-label="How the top sits">
+            <button type="button" data-over="0">Tuck in</button>
+            <button type="button" data-over="1">Wear over</button>
+          </div>
+          <div class="actions">
+            <button id="off" type="button">Take off</button>
+            <button id="done" type="button">Done</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="tip" role="status" hidden></div>
+      <p id="say" class="sr" aria-live="polite"></p>
+    </main>
+    <script type="module" src="/src/dressing/main.js"></script>
+  </body>
+</html>
