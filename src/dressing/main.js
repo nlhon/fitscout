@@ -1,10 +1,13 @@
 import '@fontsource-variable/instrument-sans'
 import './style.css'
 import { CANVAS, CHARACTERS, CLOSET, CONFLICTS, FABRICS, ITEMS, PRINTS, RAIL_ORDER, ROOM, STARTER } from './catalog.js'
-import { drawAvatar, drawFace, drawRoom, drawThumb, itemAt, itemBox } from './art.js'
-import { colorName, css, isColor } from './color.js'
+import { drawAvatar, drawFace, drawThumb, itemAt, itemBox } from './art.js'
+import { colorName, css } from './color.js'
 import { createArc } from './arc.js'
 import { createPalette } from './palette.js'
+import { createClosetRoom } from './closet-room.js'
+import { createDeck } from './deck.js'
+import { cleanLook, defaultLook, makeCard } from './cards.js'
 
 const $ = (id) => document.getElementById(id)
 const [room, stage, avatar, rail, cast, closet, grip, tabs, chips, grid, editor, tip] =
@@ -13,17 +16,14 @@ const [room, stage, avatar, rail, cast, closet, grip, tabs, chips, grid, editor,
 /* ---------- state: character and outfit only, kept in this browser ---------- */
 
 const KEY = 'dressing-room-v1'
-const state = { who: CHARACTERS[0].id, worn: {}, looks: {}, tipSeen: false, swiped: false }
+const state = { who: CHARACTERS[0].id, worn: {}, looks: {}, tipSeen: false, swiped: false, dragged: false }
 let tab = 0
 let group = null // null = all
 let editing = null // item id
 let mode = 'color' // or 'print'
 let opener = null // what to focus again when the panel closes
 
-const lookOf = (id) => {
-  const it = ITEMS.get(id)
-  return { color: it.color, shade: it.shade, fabric: it.fabrics[0], print: it.print ?? 'plain', over: false, ...state.looks[id] }
-}
+const lookOf = (id) => ({ ...defaultLook(id), ...state.looks[id] })
 const isWorn = (id) => state.worn[ITEMS.get(id).slot] === id
 
 function restore() {
@@ -36,13 +36,13 @@ function restore() {
   // Keep only what the catalog still knows.
   for (const id of Object.values(saved.worn)) if (ITEMS.has(id)) state.worn[ITEMS.get(id).slot] = id
   for (const [id, look] of Object.entries(saved.looks ?? {})) {
-    const it = ITEMS.get(id)
-    if (it?.fabrics.includes(look?.fabric) && isColor(look.color) && look.shade >= 0 && look.shade <= 100)
-      state.looks[id] = { color: look.color, shade: +look.shade, fabric: look.fabric, print: it.printable && look.print in PRINTS ? look.print : 'plain', over: !!look.over }
+    const clean = cleanLook(id, look)
+    if (clean) state.looks[id] = clean
   }
   if (CHARACTERS.some((c) => c.id === saved.who)) state.who = saved.who
   state.tipSeen = !!saved.tipSeen
   state.swiped = !!saved.swiped
+  state.dragged = !!saved.dragged
 }
 let saveTimer
 function save() {
@@ -77,14 +77,15 @@ async function aim() {
   avatar.style.transform = `translate(${x}px, ${y}px) scale(${k})`
 }
 
-// A wider view of the figure standing in the room, which must fill the screen.
+// A wider view of the figure in the room, which must fill the screen above the bar.
 function aimAtRoom() {
-  const [W, H] = [room.clientWidth, room.clientHeight]
-  const k = Math.max(((H - 134) * 0.9) / FIGURE.h, W / ROOM.w, H / ROOM.h)
+  const [W, H] = [room.clientWidth, room.clientHeight - $('bar').offsetHeight + 2]
+  const k = Math.max(((H - 40) * 0.92) / FIGURE.h, W / ROOM.w, H / ROOM.h)
   const feet = ROOM.origin.y + 1720
   const x = W / 2 - (ROOM.w / 2) * k
-  const y = Math.min(0, Math.max(H - ROOM.h * k, H - 112 - feet * k))
-  $('scene').style.transform = `translate(${x}px, ${y}px) scale(${k})`
+  const y = Math.min(0, Math.max(H - ROOM.h * k, H - 12 - feet * k))
+  $('pieces').style.setProperty('--unit', 1 / k)
+  $('scene').style.transform = $('pieces').style.transform = `translate(${x}px, ${y}px) scale(${k})`
   avatar.style.transform = `translate(${x + ROOM.origin.x * k}px, ${y + ROOM.origin.y * k}px) scale(${k})`
 }
 
@@ -146,10 +147,16 @@ const say = (text) => { $('say').textContent = text }
 
 /* ---------- dressing ---------- */
 
+// An outfit with one more item, less whatever that replaces.
+function withItem(worn, id) {
+  const { slot } = ITEMS.get(id)
+  const next = { ...worn, [slot]: id }
+  for (const other of CONFLICTS[slot] ?? []) delete next[other]
+  return next
+}
 function putOn(id, teach = true) {
   const it = ITEMS.get(id)
-  for (const other of CONFLICTS[it.slot] ?? []) delete state.worn[other]
-  state.worn[it.slot] = id
+  state.worn = withItem(state.worn, id)
   changed()
   say(`${it.name} on`)
   rail.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' })
@@ -206,6 +213,13 @@ function showSwipeTip() {
   tip.hidden = false
   tip.style.left = '50%'
   tip.style.top = 'calc(55% - 52px)'
+}
+function showDragTip() {
+  tip.className = 'low'
+  tip.textContent = 'Drag clothes onto her, or tap them.'
+  tip.hidden = false
+  tip.style.left = '50%'
+  tip.style.top = 'calc(100% - 146px)'
 }
 function hideTip(learned) {
   tip.hidden = true
@@ -328,24 +342,70 @@ async function finish() {
   finale = true
   room.classList.add('finishing')
   for (const el of [rail, cast, closet, $('finish')]) el.inert = true
+  $('bar').inert = $('pieces').inert = false
   aim()
   // Paint the closet while the doors draw themselves in.
-  const painted = drawRoom($('scene'), state.worn, lookOf, (id) => id in state.looks)
+  const painted = closetRoom.render()
   await Promise.all([painted, new Promise((done) => setTimeout(done, 550))])
   if (mine !== act) return
   room.classList.add('finished')
-  $('restyle').focus({ preventScroll: true })
+  $('keep').focus({ preventScroll: true })
+  if (!state.dragged) setTimeout(() => mine === act && !state.dragged && !deck.open && showDragTip(), 1100)
   say(`Look finished. ${avatar.getAttribute('aria-label')} in the closet`)
 }
 function backToDressing() {
   if (!finale) return
   act++
+  closetRoom.pick.cancel()
+  hideTip(false)
   finale = false
+  $('bar').inert = $('pieces').inert = true
   room.classList.remove('finishing', 'finished')
   for (const el of [rail, cast, closet, $('finish')]) el.inert = false
   $('finish').focus({ preventScroll: true })
   aim()
 }
+
+const closetRoom = createClosetRoom({ stage, scene: $('scene'), avatar, layer: $('pieces'), racks: $('racks') }, {
+  worn: () => state.worn,
+  lookOf,
+  putOn: withItem,
+  lift: () => hideTip(false),
+  wear(worn) {
+    state.worn = worn
+    paintAvatar()
+  },
+  keep(id) {
+    state.dragged = true
+    hideTip(false)
+    changed()
+    say(`${ITEMS.get(id).name} ${isWorn(id) ? 'on' : 'off'}`)
+  },
+})
+
+/* ---------- cards ---------- */
+
+const deck = createDeck($('deck'), {
+  wear(card) {
+    state.who = card.who
+    state.worn = { ...card.worn }
+    Object.assign(state.looks, structuredClone(card.looks))
+    markCast()
+    renderGrid()
+    changed()
+    if (finale) closetRoom.render()
+    say('Wearing the look from this card')
+  },
+  count(n) {
+    $('cards-open').textContent = n ? `Cards ${n}` : 'Cards'
+  },
+})
+$('cards-open').addEventListener('click', () => { hideTip(false); deck.list() })
+$('keep').addEventListener('click', () => {
+  hideTip(false)
+  if (!Object.keys(state.worn).length) return say('Put something on her first')
+  deck.keep(makeCard(state.who, state.worn, lookOf))
+})
 
 /* ---------- events ---------- */
 
@@ -374,9 +434,11 @@ let swipe = null
 let swiped = false
 stage.addEventListener('pointerdown', (e) => {
   swiped = false
+  if (finale) return room.classList.contains('finished') && closetRoom.pick.down(e)
   swipe = e.target.closest('#rail, #cast, button') || editing || finale ? null : { x: e.clientX, y: e.clientY }
 })
 stage.addEventListener('pointermove', (e) => {
+  if (finale) return closetRoom.pick.move(e)
   if (!swipe) return
   const [dx, dy] = [e.clientX - swipe.x, e.clientY - swipe.y]
   if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy) * 1.4) return
@@ -385,7 +447,10 @@ stage.addEventListener('pointermove', (e) => {
   swiped = true
   flick(y, itemAt(x, y), dx < 0 ? 1 : -1)
 })
-for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, () => { swipe = null })
+for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, (e) => {
+  swipe = null
+  type === 'pointerup' ? closetRoom.pick.up(e) : closetRoom.pick.cancel()
+})
 stage.addEventListener('click', (e) => {
   if (e.target.closest('#rail, #cast, button') || swiped || finale) return
   const id = itemAt(...onFigure(e))
@@ -435,7 +500,7 @@ $('off').addEventListener('click', () => {
   changed()
   say(`${it.name} off`)
 })
-addEventListener('keydown', (e) => e.key === 'Escape' && (finale ? backToDressing() : closeEditor()))
+addEventListener('keydown', (e) => e.key === 'Escape' && !deck.open && (finale ? backToDressing() : closeEditor()))
 
 // The closet opens taller by tapping or dragging its handle.
 function stretch(tall) {
@@ -485,3 +550,4 @@ renderCast()
 resized.observe(room)
 paintAvatar().then(() => room.classList.add('ready'))
 if (!state.swiped) showSwipeTip()
+$('bar').inert = $('pieces').inert = true

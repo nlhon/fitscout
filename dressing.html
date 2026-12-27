@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <title>Dressing room</title>
-    <meta name="claude:search" content="A mobile fashion dress-up game screen. Tap clothes in the closet to put them on a drawn avatar, swipe the figure to mix and match, and mix colors on a painter's palette. Four characters, prints and fabrics. Finish look opens an illustrated closet." />
+    <meta name="claude:search" content="A mobile fashion dress-up game screen. Tap clothes in the closet to put them on a drawn avatar, swipe the figure to mix and match, and mix colors on a painter's palette. Four characters, prints and fabrics. Finish look opens an illustrated closet where clothes can be dragged on and off her. Looks can be saved as cards with points, traded by code and played." />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#ffffff" />
   </head>
@@ -11,13 +11,18 @@
     <main id="room">
       <section id="stage" aria-label="Avatar">
         <canvas id="scene" width="1800" height="2400" aria-hidden="true"></canvas>
+        <div id="pieces" role="group" aria-label="In the closet"></div>
         <div id="doors" aria-hidden="true"><i></i><i></i></div>
         <canvas id="avatar" width="1000" height="1800" role="img" aria-label="Avatar"></canvas>
         <h1>Today’s look</h1>
         <ul id="rail" aria-label="Wearing now"></ul>
         <div id="cast" role="group" aria-label="Character"></div>
         <button id="finish" type="button">Finish look</button>
-        <button id="restyle" type="button">Keep styling</button>
+        <button id="cards-open" type="button"></button>
+        <div id="bar">
+          <div id="racks" role="group" aria-label="On the rail"></div>
+          <div class="pair"><button id="restyle" type="button">Keep styling</button><button id="keep" type="button">Save card</button></div>
+        </div>
       </section>
 
       <section id="closet" aria-label="Closet">
@@ -68,6 +73,15 @@
       </section>
 
       <div id="tip" role="status" hidden></div>
+      <dialog id="deck" aria-labelledby="deck-title">
+        <header>
+          <button id="deck-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <h2 id="deck-title" tabindex="-1"></h2>
+          <button id="deck-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </header>
+        <div id="deck-view"></div>
+        <p id="deck-say" aria-live="polite"></p>
+      </dialog>
       <p id="say" class="sr" aria-live="polite"></p>
     </main>
     <script type="module" src="/src/dressing/main.js"></script>

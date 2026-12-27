@@ -28,10 +28,22 @@ Rules for the drawings:
 `npm run art` redraws only placeholders whose files are missing.
 `npm run art -- --force` overwrites everything, **including your own art**.
 
-The room is filled at the moment of the reveal with clothes that are not being
-worn, restyled ones first. If your room has its rail or shelves elsewhere, move
-the positions in `ROOM` in `catalog.js`. The figure stands at x 900 with feet
-near y 2020; a phone shows roughly x 360 to 1440.
+The closet is filled with every item that is not being worn, as things to drag.
+If your room has its rail or shelves elsewhere, move the positions in `ROOM` in
+`catalog.js`. The figure stands at x 900 with feet near y 2020; a phone shows
+roughly x 380 to 1420. `RACKS` says what can hang on the rail.
+
+If you redraw the figure, `LEG_OUT` and `LEG_IN` in the art script show the leg
+outline that the placeholder trousers, tights and boots are cut to cover.
+
+## Cards
+
+A card holds a character, an outfit and a name. Its points are worked out from
+the outfit in `points()` in `cards.js`, so they cannot be edited separately. A
+trade code contains the whole look, which means trading makes a copy: there is
+no server, so nothing proves that a card is rare or who owns it. Codes use item
+ids and the positions of the name words, so do not rename ids or reorder names
+once people have cards.
 
 ## Adding an item
 
@@ -50,3 +62,4 @@ The stacking order is `DRAW_ORDER` in `catalog.js`.
 
 No account and no network calls beyond the page's own files. The character,
 the outfit and which tips were seen are kept in this browser's local storage.
+So are saved cards. Card names are picked from a list, never typed.

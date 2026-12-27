@@ -34,17 +34,17 @@ export const CHARACTERS = [
 ]
 
 // The scene behind a finished look: public/wardrobe/rooms/closet.png.
-// Positions are in the room picture's own pixels. The player's clothes are
-// drawn into it, so an empty room works best.
+// Positions are in the room picture's own pixels. The clothes are hung in it
+// as things to drag, so an empty room works best.
 export const ROOM = {
   image: 'rooms/closet',
   w: 1800,
   h: 2400,
   origin: { x: 400, y: 300 }, // where the figure's canvas starts
-  rail: { y: 402, drop: 44, scale: 0.68, squash: 0.44, at: [442, 494, 546, 598, 1358, 1306, 1254, 1202] },
+  rail: { y: 402, drop: 44, scale: 0.68, squash: 0.48, step: 92, at: [452, 544, 636, 1164, 1256, 1348] },
   // Boxes to fit things into: centre x, bottom y, width, height.
-  hats: [[520, 300, 190, 130], [1272, 300, 190, 130]],
-  bags: [[528, 1332, 190, 210]],
+  hats: [[520, 300, 190, 130], [1272, 300, 190, 130], [1272, 1320, 180, 120]],
+  bags: [[466, 1332, 110, 190], [590, 1332, 110, 190]],
   shoes: [[1272, 1506, 170, 122], [1272, 1664, 170, 122], [1272, 1816, 170, 118]],
 }
 
@@ -217,3 +217,12 @@ for (const cat of CLOSET)
     for (const it of group.items) ITEMS.set(it.id, Object.assign(it, { slot: group.slot, printable: !it.fabrics.includes('enamel') }))
 
 export const STARTER = ['wool-coat', 'turtleneck', 'straight-jeans', 'ankle-boots']
+
+// What can hang on the closet rail, one name at a time.
+export const RACKS = [
+  { name: 'Tops', slots: ['top'] },
+  { name: 'Bottoms', slots: ['bottom'] },
+  { name: 'Dresses', slots: ['dress'] },
+  { name: 'Coats', slots: ['outer'] },
+  { name: 'Extras', slots: ['scarf', 'belt', 'necklace', 'glasses', 'legwear'] },
+]

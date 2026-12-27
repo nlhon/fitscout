@@ -139,11 +139,8 @@ export async function itemBox(item) {
   return { x, y, w, h }
 }
 
-/** Draws the whole figure. Stale calls are dropped so the last look wins. */
-let ticket = 0
-let shown = [] // front to back, for finding what was tapped
-export async function drawAvatar(canvas, who, worn, lookOf) {
-  const mine = ++ticket
+// Everything the figure needs, ready to paint in one go.
+async function figure(who, worn, lookOf) {
   const layers = {}
   await Promise.all([
     ...Object.entries(worn).map(async ([slot, id]) => {
@@ -154,8 +151,11 @@ export async function drawAvatar(canvas, who, worn, lookOf) {
     }),
     drawing('avatar/tuck-mask').then((m) => { layers['avatar/tuck-mask'] = m }),
   ])
-  if (mine !== ticket) return
-  const ctx = canvas.getContext('2d')
+  return layers
+}
+
+// Paints the figure and lists its clothes front to back.
+function paintFigure(ctx, layers, worn, lookOf) {
   ctx.clearRect(0, 0, CANVAS.w, CANVAS.h)
   const hits = []
   const tuck = worn.top && worn.bottom && !lookOf(worn.top).over
@@ -194,7 +194,17 @@ export async function drawAvatar(canvas, who, worn, lookOf) {
     }
     hits.unshift({ id: worn[slot], art: layer.art.main })
   }
-  shown = hits
+  return hits
+}
+
+/** Draws the whole figure. Stale calls are dropped so the last look wins. */
+let ticket = 0
+let shown = [] // front to back, for finding what was tapped
+export async function drawAvatar(canvas, who, worn, lookOf) {
+  const mine = ++ticket
+  const [now, look] = [{ ...worn }, (id) => lookOf(id)]
+  const layers = await figure(who, now, look)
+  if (mine === ticket) shown = paintFigure(canvas.getContext('2d'), layers, now, look)
 }
 
 /** Which worn item is painted at this point of the canvas, if any. */
@@ -240,12 +250,9 @@ export async function drawFace(canvas, who) {
   for (const p of parts) if (p) put(ctx, p.canvas, p)
 }
 
-/** Draws an item into any scene. place() turns its size into {x, y, sx, sy}. */
-async function drawPiece(ctx, item, look, place) {
-  const layer = await dressed(item, look)
-  if (!layer) return
+// Draws an item so that its top centre is at x, y.
+function putPiece(ctx, layer, x, y, sx, sy = sx) {
   const { main, back, detail } = layer.art
-  const { x, y, sx, sy } = place(main)
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(sx, sy)
@@ -256,48 +263,63 @@ async function drawPiece(ctx, item, look, place) {
   ctx.restore()
 }
 
-/** Paints the closet, filled with the clothes that are not being worn. */
-export async function drawRoom(canvas, worn, lookOf, isCustom) {
-  const ctx = canvas.getContext('2d')
+/** A canvas holding one item at a scale, or null. Used in the closet and while dragging. */
+export async function pieceCanvas(item, look, sx, sy = sx) {
+  const layer = await dressed(item, look)
+  if (!layer) return null
+  const { main } = layer.art
+  const pad = 12 // room for details that stick out
+  const c = makeCanvas(main.w * sx + pad * 2, main.h * sy + pad * 2)
+  const ctx = c.getContext('2d')
   ctx.imageSmoothingQuality = 'high'
-  const room = await load(ROOM.image, (img) => {
-    const c = makeCanvas(img.width, img.height)
-    c.getContext('2d').putImageData(img, 0, 0)
-    return c
-  })
-  ctx.clearRect(0, 0, ROOM.w, ROOM.h)
-  if (room) ctx.drawImage(room, 0, 0, ROOM.w, ROOM.h)
+  putPiece(ctx, layer, c.width / 2, pad, sx, sy)
+  c.pad = pad
+  return c
+}
 
-  // Pieces the player has restyled come first, then a spread of the others.
-  const pool = (...slots) => {
-    const free = [...ITEMS.values()].filter((it) => slots.includes(it.slot) && worn[it.slot] !== it.id)
-    const own = free.filter((it) => isCustom(it.id))
-    const rest = free.filter((it) => !isCustom(it.id)).map((it, i) => [(i * 5) % 7, i, it]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((r) => r[2])
-    return [...own, ...rest]
-  }
-  const { rail } = ROOM
-  const hung = pool('outer', 'top', 'dress')
-  // Own pieces go nearest the figure, where they show best.
-  const spots = [...rail.at].sort((a, b) => Math.abs(a - ROOM.w / 2) - Math.abs(b - ROOM.w / 2))
-  const pairs = spots.map((x, i) => [x, hung[i]]).filter((p) => p[1]).reverse()
-  for (const [x, it] of pairs) {
-    await drawPiece(ctx, it, lookOf(it.id), () => ({ x, y: rail.y + rail.drop, sx: rail.scale * rail.squash, sy: rail.scale }))
+const HANGS = new Set(['top', 'bottom', 'dress', 'outer', 'legwear'])
+/** How big an item is on the closet rail. */
+export async function railSize(item) {
+  const { scale, squash, step } = ROOM.rail
+  if (HANGS.has(item.slot)) return [scale * squash, scale]
+  const box = await itemBox(item)
+  const k = box ? Math.min((step * 1.15) / box.w, 260 / box.h, 1.1) : 1
+  return [k, k]
+}
+
+const roomPicture = () => load(ROOM.image, (img) => {
+  const c = makeCanvas(img.width, img.height)
+  c.getContext('2d').putImageData(img, 0, 0)
+  return c
+})
+
+/** Paints the empty room, with bare hangers at these places and her shadow. */
+export async function drawRoom(ctx, hangers) {
+  const picture = await roomPicture()
+  ctx.imageSmoothingQuality = 'high'
+  ctx.clearRect(0, 0, ROOM.w, ROOM.h)
+  if (picture) ctx.drawImage(picture, 0, 0, ROOM.w, ROOM.h)
+  const { y } = ROOM.rail
+  ctx.lineCap = ctx.lineJoin = 'round'
+  for (const x of hangers) {
+    for (const [color, width] of [['#2e2e2e', 13], ['#d9a05a', 6]]) {
+      ctx.beginPath()
+      ctx.moveTo(x, y + 46)
+      ctx.lineTo(x + 38, y + 72)
+      ctx.lineTo(x - 38, y + 72)
+      ctx.closePath()
+      ctx.strokeStyle = color
+      ctx.lineWidth = width
+      ctx.stroke()
+    }
     ctx.beginPath()
-    ctx.moveTo(x, rail.y + rail.drop + 8)
-    ctx.lineTo(x, rail.y + 14)
-    ctx.arc(x + 9, rail.y + 2, 13, Math.PI * 0.75, Math.PI * 2.1)
+    ctx.moveTo(x, y + 46)
+    ctx.lineTo(x, y + 14)
+    ctx.arc(x + 9, y + 2, 13, Math.PI * 0.75, Math.PI * 2.1)
     ctx.strokeStyle = '#2e2e2e'
     ctx.lineWidth = 6
-    ctx.lineCap = 'round'
     ctx.stroke()
   }
-  for (const slot of ['hats', 'bags', 'shoes']) {
-    const list = pool({ hats: 'hat', bags: 'bag', shoes: 'shoes' }[slot])
-    for (const [i, [x, bottom, w, h]] of ROOM[slot].entries())
-      if (list[i]) await drawPiece(ctx, list[i], lookOf(list[i].id), (a) => { const k = Math.min(w / a.w, h / a.h); return { x, y: bottom - a.h * k, sx: k, sy: k } })
-  }
-
-  // The figure's shadow on the floor.
   const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 190)
   g.addColorStop(0, 'rgb(40 12 20 / 0.5)')
   g.addColorStop(1, 'rgb(40 12 20 / 0)')
@@ -307,4 +329,40 @@ export async function drawRoom(canvas, worn, lookOf, isCustom) {
   ctx.fillStyle = g
   ctx.fillRect(-190, -190, 380, 380)
   ctx.restore()
+}
+
+// The closet as it appears on every card: the same clothes, in their own colors.
+let backdrop
+const ON_CARD = ['tiered-maxi', 'shirt-dress', 'crew-sweater', 'wrap-blouse', 'slip-midi', 'blazer']
+function cardRoom(lookOf) {
+  return (backdrop ??= (async () => {
+    const c = makeCanvas(ROOM.w, ROOM.h)
+    const ctx = c.getContext('2d')
+    await drawRoom(ctx, ROOM.rail.at)
+    const { rail } = ROOM
+    for (const [i, id] of ON_CARD.entries()) {
+      const layer = await dressed(ITEMS.get(id), lookOf(id))
+      if (layer) putPiece(ctx, layer, rail.at[i], rail.y + rail.drop, ...(await railSize(ITEMS.get(id))))
+    }
+    for (const [places, ids] of [[ROOM.hats, ['beret', 'ball-cap', 'bucket-hat']], [ROOM.bags, ['canvas-tote', 'shoulder-bag']], [ROOM.shoes, ['low-sneakers', 'loafers', 'pointed-heels']]])
+      for (const [i, [x, bottom, w, h]] of places.entries()) {
+        const layer = await dressed(ITEMS.get(ids[i]), lookOf(ids[i]))
+        if (!layer) continue
+        const k = Math.min(w / layer.art.main.w, h / layer.art.main.h)
+        putPiece(ctx, layer, x, bottom - layer.art.main.h * k, k)
+      }
+    return c
+  })())
+}
+
+/** Paints the figure in the closet into a rectangle, for a card. */
+export async function drawPortrait(ctx, { x, y, w, h }, who, worn, lookOf, defaultLook) {
+  const [scene, layers] = await Promise.all([cardRoom(defaultLook), figure(who, worn, lookOf)])
+  const doll = makeCanvas(CANVAS.w, CANVAS.h)
+  paintFigure(doll.getContext('2d'), layers, worn, lookOf)
+  const k = h / 1850
+  const [left, top] = [ROOM.w / 2 - w / k / 2, ROOM.origin.y - 40]
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(scene, left, top, w / k, h / k, x, y, w, h)
+  ctx.drawImage(doll, x + (ROOM.origin.x - left) * k, y + (ROOM.origin.y - top) * k, CANVAS.w * k, CANVAS.h * k)
 }
