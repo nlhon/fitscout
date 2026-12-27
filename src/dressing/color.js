@@ -1,4 +1,4 @@
-// The color wheel: soft neutrals, dusty tones, then a full turn of brights.
+// Named colors: soft neutrals, dusty tones, then a full turn of brights.
 // h and c are OKLCH hue and chroma; mid is the lightness at the middle of the
 // shade slider, so yellow is yellow there and not mustard.
 const bright = 'Pink Blush Red Tomato Orange Amber Gold Yellow Lime Leaf Green Emerald Teal Turquoise Cyan Sky Azure Blue Cobalt Indigo Violet Purple Orchid Magenta'.split(' ')
@@ -23,7 +23,35 @@ export const SWATCHES = [
   }),
 ]
 
-export const swatch = (name) => SWATCHES.find((s) => s.name === name) ?? SWATCHES[0]
+// The dabs set out on the palette. Everything else comes from mixing.
+export const PAINTS = ['Grey', 'Sand', 'Camel', 'Cocoa', 'Olive', 'Green', 'Teal', 'Azure', 'Cobalt', 'Violet', 'Pink', 'Red', 'Orange', 'Yellow']
+
+// A color is a name from the list, or a mix written as "mix:hue,chroma,mid".
+const MIX = /^mix:(\d+(?:\.\d+)?),(0?\.\d+|0),(0?\.\d+)$/
+export function swatch(color) {
+  const m = MIX.exec(color)
+  if (m) return { h: +m[1] % 360, c: Math.min(0.25, +m[2]), mid: Math.min(0.9, Math.max(0.3, +m[3])) }
+  return SWATCHES.find((s) => s.name === color) ?? SWATCHES[0]
+}
+export const isColor = (color) => typeof color === 'string' && (MIX.test(color) || SWATCHES.some((s) => s.name === color))
+
+const flat = ({ h, c, mid }) => [mid, c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)]
+
+/** Stirs some of paint b into paint a. Like real paint, it dulls a little. */
+export function mix(a, b, share = 0.4) {
+  const [p, q] = [flat(swatch(a)), flat(swatch(b))]
+  const [mid, x, y] = p.map((v, i) => v + (q[i] - v) * share)
+  const h = (Math.atan2(y, x) * 180) / Math.PI
+  return `mix:${((h + 360) % 360).toFixed(1)},${Math.hypot(x, y).toFixed(3)},${mid.toFixed(3)}`
+}
+
+/** What to call a color: its name, or the nearest one for a mix. */
+export function colorName(color) {
+  if (!MIX.test(color)) return color
+  const p = flat(swatch(color))
+  const off = (s) => flat(s).reduce((t, v, i) => t + ((v - p[i]) * (i ? 1 : 0.4)) ** 2, 0)
+  return `${SWATCHES.reduce((best, s) => (off(s) < off(best) ? s : best)).name} mix`
+}
 
 function linearRgb(L, c, h) {
   const a = c * Math.cos((h * Math.PI) / 180)
@@ -38,7 +66,7 @@ function linearRgb(L, c, h) {
   ]
 }
 
-/** [r, g, b] for a swatch name at a shade from 0 (lightest) to 100 (darkest). */
+/** [r, g, b] for a color at a shade from 0 (lightest) to 100 (darkest). */
 export function rgb(name, shade) {
   const { h, c, mid } = swatch(name)
   const s = shade / 50 - 1

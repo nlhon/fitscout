@@ -25,6 +25,26 @@ export const DRAW_ORDER = [
   'bag',
 ]
 
+// Folders in public/wardrobe/avatar, each with body, head and hair-back PNGs.
+export const CHARACTERS = [
+  { id: 'copper', look: 'long copper waves' },
+  { id: 'fringe', look: 'dark bob with a fringe' },
+  { id: 'bun', look: 'high bun and gold hoops' },
+  { id: 'curls', look: 'big brown curls' },
+]
+
+// Repeating tiles in public/wardrobe/prints, drawn in their own colors.
+// flip: turn white marks dark when the cloth itself is pale.
+export const PRINTS = {
+  plain: { name: 'Plain' },
+  leopard: { name: 'Leopard' },
+  dots: { name: 'Dots', flip: true },
+  stripes: { name: 'Stripes', flip: true },
+  check: { name: 'Check', flip: true },
+  floral: { name: 'Floral' },
+  brush: { name: 'Brushstroke' },
+}
+
 // Head to toe, for the rail of worn items.
 export const RAIL_ORDER = ['hat', 'glasses', 'necklace', 'scarf', 'outer', 'top', 'dress', 'belt', 'bottom', 'legwear', 'shoes', 'bag']
 
@@ -54,7 +74,8 @@ const SHOE = ['leather', 'cotton', 'silk', 'denim']
 const METAL = ['metal', 'enamel']
 
 // Each item: id, name, fabrics (first is the default), color, shade 0-100,
-// then flags. detail / back say that the extra PNG exists.
+// then flags. detail / back say that the extra PNG exists; print is the print
+// it starts with.
 const item = (id, name, fabrics, color, shade, flags = {}) => ({ id, name, fabrics, color, shade, ...flags })
 const D = { detail: true }
 const B = { back: true }
@@ -68,7 +89,7 @@ export const CLOSET = [
     ] },
     { name: 'Shirts', slot: 'top', items: [
       item('button-shirt', 'Button shirt', CLOTH, 'Sky', 22, { ...D, ...T }),
-      item('wrap-blouse', 'Wrap blouse', ['silk', 'linen', 'cotton'], 'Emerald', 70, T),
+      item('wrap-blouse', 'Wrap blouse', ['silk', 'linen', 'cotton'], 'Emerald', 70, { ...T, print: 'dots' }),
     ] },
     { name: 'Knits', slot: 'top', items: [
       item('crew-sweater', 'Crew sweater', WARM, 'Tomato', 48, T),
@@ -86,7 +107,7 @@ export const CLOSET = [
     ] },
     { name: 'Trousers', slot: 'bottom', items: [
       item('pleated-trousers', 'Pleated trousers', ['wool', 'linen', 'cotton', 'silk'], 'Camel', 45),
-      item('slim-pants', 'Slim pants', ['cotton', 'wool', 'leather', 'silk'], 'Grey', 92),
+      item('slim-pants', 'Slim pants', ['cotton', 'wool', 'leather', 'silk'], 'Pink', 40, { print: 'leopard' }),
     ] },
     { name: 'Skirts', slot: 'bottom', items: [
       item('mini-skirt', 'Mini skirt', ['denim', 'leather', 'wool', 'cotton'], 'Red', 55),
@@ -100,7 +121,7 @@ export const CLOSET = [
   { name: 'Dresses', groups: [
     { name: 'Mini', slot: 'dress', items: [
       item('shift-mini', 'Shift mini', CLOTH, 'Amber', 44),
-      item('skater-dress', 'Skater dress', CLOTH, 'Pink', 46),
+      item('skater-dress', 'Skater dress', CLOTH, 'Pink', 46, { print: 'floral' }),
     ] },
     { name: 'Midi', slot: 'dress', items: [
       item('slip-midi', 'Slip midi', ['silk', 'linen', 'cotton'], 'Violet', 34),
@@ -121,7 +142,7 @@ export const CLOSET = [
     ] },
     { name: 'Coats', slot: 'outer', items: [
       item('trench', 'Trench coat', ['cotton', 'leather', 'wool'], 'Sand', 44, { ...D, ...B }),
-      item('wool-coat', 'Wool coat', COAT, 'Cobalt', 62, B),
+      item('wool-coat', 'Wool coat', COAT, 'Amber', 50, { ...B, print: 'leopard' }),
     ] },
     { name: 'Cardigans', slot: 'outer', items: [
       item('cardigan', 'Cardigan', WARM, 'Mauve', 40, { ...D, ...B }),
@@ -166,7 +187,7 @@ export const CLOSET = [
       item('slim-belt', 'Slim belt', ['leather', 'cotton', 'silk'], 'Cocoa', 74, D),
     ] },
     { name: 'Legwear', slot: 'legwear', items: [
-      item('tights', 'Tights', ['sheer', 'opaque', 'knit'], 'Grey', 88),
+      item('tights', 'Tights', ['opaque', 'sheer', 'knit'], 'Grey', 88, { print: 'dots' }),
     ] },
     { name: 'Bags', slot: 'bag', items: [
       item('canvas-tote', 'Canvas tote', ['cotton', 'leather', 'denim'], 'Sand', 18),
@@ -178,6 +199,6 @@ export const CLOSET = [
 export const ITEMS = new Map()
 for (const cat of CLOSET)
   for (const group of cat.groups)
-    for (const it of group.items) ITEMS.set(it.id, Object.assign(it, { slot: group.slot }))
+    for (const it of group.items) ITEMS.set(it.id, Object.assign(it, { slot: group.slot, printable: !it.fabrics.includes('enamel') }))
 
-export const STARTER = ['boxy-tee', 'straight-jeans', 'low-sneakers']
+export const STARTER = ['wool-coat', 'turtleneck', 'straight-jeans', 'ankle-boots']

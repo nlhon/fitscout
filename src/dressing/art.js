@@ -1,5 +1,5 @@
 // Loads the PNG slots and tints them. One grey drawing gives every color.
-import { CANVAS, DRAW_ORDER, FABRICS, ITEMS } from './catalog.js'
+import { CANVAS, DRAW_ORDER, FABRICS, ITEMS, PRINTS } from './catalog.js'
 import { rgb } from './color.js'
 
 const ROOT = `${import.meta.env.BASE_URL}wardrobe/`
@@ -68,7 +68,7 @@ export async function itemArt(item) {
   return main && { main, detail, back }
 }
 
-function tint(art, look, texture) {
+function tint(art, look, texture, print) {
   const fabric = FABRICS[look.fabric]
   const color = rgb(look.color, look.shade)
   const dark = 1 - (color[0] * 0.3 + color[1] * 0.59 + color[2] * 0.11) / 255
@@ -79,9 +79,11 @@ function tint(art, look, texture) {
     for (let i = 0; i < 3; i++) {
       const lit = t <= 1 ? color[i] * t : color[i] + (255 - color[i]) * Math.min(1, (t - 1) * 1.6 * fabric.gloss)
       // A little sheen keeps folds visible on near-black clothes.
-      lut[v * 3 + i] = lit + 34 * dark ** 3 * t ** 3
+      lut[v * 3 + i] = lit + 46 * dark ** 3 * t ** 3
     }
   }
+  // White marks would vanish on pale cloth, so those prints turn dark there.
+  const swap = print && PRINTS[look.print].flip && dark < 0.3
   const { width, height, data } = art.data
   const out = new ImageData(width, height)
   const grain = texture ? fabric.grain * 0.7 : 0
@@ -95,6 +97,13 @@ function tint(art, look, texture) {
       out.data[p] = lut[o]
       out.data[p + 1] = lut[o + 1]
       out.data[p + 2] = lut[o + 2]
+      if (print) {
+        const q = ((y % print.height) * print.width + (x % print.width)) * 4
+        const a = print.data[q + 3] / 255
+        // The print takes the garment's folds and outlines too.
+        const t = Math.min(1, Math.max(0, 1 + (v / NEUTRAL - 1) * fabric.contrast))
+        if (a) for (let i = 0; i < 3; i++) out.data[p + i] += ((swap ? 45 : print.data[q + i]) * t - out.data[p + i]) * a
+      }
       out.data[p + 3] = data[p + 3] * (fabric.alpha ?? 1)
     }
   }
@@ -108,12 +117,13 @@ const tinted = new Map()
 async function dressed(item, look) {
   const art = await itemArt(item)
   if (!art) return null
-  const key = `${look.color}|${look.shade}|${look.fabric}`
+  const key = `${look.color}|${look.shade}|${look.fabric}|${look.print}`
   let hit = tinted.get(item.id)
   if (hit?.key !== key) {
     const { texture } = FABRICS[look.fabric]
     const tex = texture ? await load(`fabrics/${texture}`, (t) => t) : null
-    hit = { key, art, main: tint(art.main, look, tex), back: art.back && tint(art.back, look, null) }
+    const print = look.print === 'plain' ? null : await load(`prints/${look.print}`, (t) => t)
+    hit = { key, art, main: tint(art.main, look, tex, print), back: art.back && tint(art.back, look, null) }
     tinted.set(item.id, hit)
   }
   return hit
@@ -132,16 +142,17 @@ export async function itemBox(item) {
 /** Draws the whole figure. Stale calls are dropped so the last look wins. */
 let ticket = 0
 let shown = [] // front to back, for finding what was tapped
-export async function drawAvatar(canvas, worn, lookOf) {
+export async function drawAvatar(canvas, who, worn, lookOf) {
   const mine = ++ticket
   const layers = {}
   await Promise.all([
     ...Object.entries(worn).map(async ([slot, id]) => {
       layers[slot] = await dressed(ITEMS.get(id), lookOf(id))
     }),
-    ...['hair-back', 'body', 'head', 'tuck-mask'].map(async (f) => {
-      layers[`avatar/${f}`] = await drawing(`avatar/${f}`)
+    ...['hair-back', 'body', 'head'].map(async (f) => {
+      layers[`avatar/${f}`] = await drawing(`avatar/${who}/${f}`)
     }),
+    drawing('avatar/tuck-mask').then((m) => { layers['avatar/tuck-mask'] = m }),
   ])
   if (mine !== ticket) return
   const ctx = canvas.getContext('2d')
@@ -197,7 +208,7 @@ export function itemAt(x, y) {
 
 /** Draws one item, centred, into a thumbnail canvas. */
 export async function drawThumb(canvas, item, look) {
-  const key = (canvas.dataset.key = `${item.id}|${look.color}|${look.shade}|${look.fabric}`)
+  const key = (canvas.dataset.key = `${item.id}|${look.color}|${look.shade}|${look.fabric}|${look.print}`)
   const layer = await dressed(item, look)
   if (canvas.dataset.key !== key) return
   canvas.parentElement?.classList.toggle('empty', !layer)
@@ -217,4 +228,14 @@ export async function drawThumb(canvas, item, look) {
   if (back) put(ctx, layer.back, back)
   put(ctx, layer.main, main)
   if (detail) put(ctx, detail.canvas, detail)
+}
+
+/** Draws a character's face into a small round button. */
+export async function drawFace(canvas, who) {
+  const parts = await Promise.all(['hair-back', 'body', 'head'].map((f) => drawing(`avatar/${who}/${f}`)))
+  const ctx = canvas.getContext('2d')
+  const k = canvas.width / 400
+  ctx.setTransform(k, 0, 0, k, -300 * k, -10 * k)
+  ctx.imageSmoothingQuality = 'high'
+  for (const p of parts) if (p) put(ctx, p.canvas, p)
 }

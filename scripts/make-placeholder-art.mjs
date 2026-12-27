@@ -20,6 +20,7 @@ const CX = 500
 
 const n = (v) => Math.round(v * 10) / 10
 let uid = 0
+const INK = '#2e2e2e'
 
 // Smooth line through points; a truthy third value makes that point a corner.
 function curve(pts, closed = false) {
@@ -55,7 +56,7 @@ function limb(pts) {
 
 const mirror = (s) => `<g transform="matrix(-1 0 0 1 ${W} 0)">${s}</g>`
 const both = (s) => s + mirror(s)
-const line = (pts, w = 5, c = '#9c9c9c', o = 0.75) =>
+const line = (pts, w = 5, c = '#6a6a6a', o = 0.8) =>
   `<path d="${curve(pts.map(([x, y, k]) => [CX + x, y, k]))}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${o}"/>`
 const lines = (list, ...a) => list.map((p) => line(p, ...a)).join('')
 const dot = (x, y, r, fill, extra = '') => `<circle cx="${CX + x}" cy="${y}" r="${r}" fill="${fill}" ${extra}/>`
@@ -63,15 +64,26 @@ const dot = (x, y, r, fill, extra = '') => `<circle cx="${CX + x}" cy="${y}" r="
 // A shaded piece of cloth. 220 grey is "exactly the chosen colour" once tinted.
 function cloth(d, inside = '', fill = 'url(#cloth)') {
   const id = `c${uid++}`
-  return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${fill}"/><g clip-path="url(#${id})">${inside}</g><path d="${d}" fill="none" stroke="#777" stroke-width="3.5" stroke-linejoin="round"/>`
+  return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${fill}"/><path d="${d}" fill="url(#pencil)"/><g clip-path="url(#${id})">${inside}</g><path d="${d}" fill="none" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>`
 }
 
+// Repeatable random numbers, so the art is the same on every run.
+let seed = 7
+const rnd = (a = 0, b = 1) => {
+  seed = (seed * 16807) % 2147483647
+  return a + (seed / 2147483647) * (b - a)
+}
+// Colored-pencil strokes, repeated over every filled shape.
+const strokes = Array.from({ length: 420 }, (_, i) => {
+  const [x, y, l] = [rnd(-20, 360), rnd(-20, 360), rnd(30, 90)]
+  return `<path d="M${n(x)} ${n(y)}l${n(l * 0.55)} ${n(-l)}" stroke="${i % 2 ? '#fff' : '#000'}" stroke-width="${n(rnd(1.2, 3.2))}" opacity="${n(rnd(0.5, 1) * (i % 2 ? 0.34 : 0.13) * 100) / 100}"/>`
+}).join('')
+
 const DEFS = `<defs>
-<linearGradient id="cloth"><stop offset="0" stop-color="#ececec"/><stop offset=".3" stop-color="#dedede"/><stop offset=".68" stop-color="#d4d4d4"/><stop offset="1" stop-color="#ababab"/></linearGradient>
+<pattern id="pencil" width="340" height="340" patternUnits="userSpaceOnUse">${strokes}</pattern>
+<linearGradient id="cloth"><stop offset="0" stop-color="#ececec"/><stop offset=".3" stop-color="#e0e0e0"/><stop offset=".68" stop-color="#d4d4d4"/><stop offset="1" stop-color="#a8a8a8"/></linearGradient>
 <linearGradient id="inner" x2="0" y2="1"><stop offset="0" stop-color="#777"/><stop offset="1" stop-color="#959595"/></linearGradient>
-<linearGradient id="skin"><stop offset="0" stop-color="#c98f6d"/><stop offset=".55" stop-color="#bd8060"/><stop offset="1" stop-color="#a0664b"/></linearGradient>
 <linearGradient id="base"><stop offset="0" stop-color="#efefed"/><stop offset="1" stop-color="#d2d1ce"/></linearGradient>
-<linearGradient id="hair" x2=".7" y2="1"><stop offset="0" stop-color="#4b3a35"/><stop offset="1" stop-color="#231a19"/></linearGradient>
 </defs>`
 
 /* ---------- the figure ---------- */
@@ -85,9 +97,9 @@ function armAt(t) {
   return [0, 1].map((j) => ARM[i][j] + (ARM[i + 1][j] - ARM[i][j]) * k)
 }
 
-function body() {
-  const skin = 'url(#skin)'
-  const edge = 'stroke="#7f4c37" stroke-width="3" stroke-linejoin="round"'
+function body(c) {
+  const [skin, mid, dark] = c.skin
+  const edge = `stroke="${c.edge}" stroke-width="4" stroke-linejoin="round"`
   const hand = curve([[718, 872], [742, 868], [757, 905], [762, 945], [756, 985], [746, 1002], [736, 996], [728, 960], [714, 948], [710, 930], [716, 905]], true)
   const foot = curve([[533, 1570, 1], [578, 1570, 1], [584, 1640], [596, 1690], [582, 1712], [553, 1712], [540, 1692], [538, 1640]], true)
   const torso = sym([
@@ -100,41 +112,96 @@ function body() {
   ])
   const arm = limb([[104, 424, 14], [112, 432, 26], ...ARM.slice(1)])
   // Outlines first, fills on top, so no seams show where limbs join the torso.
-  const parts = (paint) => both(paint(arm, skin) + paint(hand, '#b0745a') + paint(foot, '#b57a5c')) + paint(torso, skin)
+  const parts = (paint) => both(paint(arm, skin) + paint(hand, mid) + paint(foot, mid)) + paint(torso, skin)
   return (
-    parts((d) => `<path d="${d}" fill="none" ${edge.replace('"3"', '"6"')}/>`) +
-    parts((d, fill) => `<path d="${d}" fill="${fill}"/>`) +
-    `<path d="${lineNeck()}" fill="#a96f53"/>` +
-    both(line([[24, 408], [60, 414], [96, 420]], 4, '#8d5840', 0.6) + line([[50, 1228], [64, 1240], [80, 1230]], 4, '#8d5840', 0.5)) +
-    `<path d="${base}" fill="url(#base)" stroke="#a9a7a3" stroke-width="3"/>` +
+    parts((d) => `<path d="${d}" fill="none" ${edge.replace('"4"', '"8"')}/>`) +
+    parts((d, fill) => `<path d="${d}" fill="${fill}"/><path d="${d}" fill="url(#pencil)" opacity=".35"/>`) +
+    `<path d="${lineNeck()}" fill="${mid}"/>` +
+    both(line([[24, 408], [60, 414], [96, 420]], 4, dark, 0.6) + line([[50, 1228], [64, 1240], [80, 1230]], 4, dark, 0.5)) +
+    `<path d="${base}" fill="url(#base)" stroke="#8f8d89" stroke-width="4"/>` +
     lines([[[-40, 604], [-60, 612]], [[40, 604], [60, 612]]], 3, '#a9a7a3')
   )
 }
 const lineNeck = () => sym([[0, 300], [30, 300, 1], [30, 372, 1], [40, 390], [0, 396]])
 
-function head() {
-  const face = sym([[0, 118], [58, 132], [81, 190], [79, 242], [61, 290], [28, 322], [0, 329]])
-  const eye = (s) => {
-    const x = CX + s * 36
-    return `<path d="M${x - 19} 226Q${x} 205 ${x + 19} 226Q${x} 238 ${x - 19} 226Z" fill="#fff"/><circle cx="${x}" cy="223" r="9.5" fill="#33241f"/><circle cx="${x - 3}" cy="219" r="3" fill="#fff"/><path d="M${x - 21} 227Q${x} 202 ${x + 21} 226l${s * 6} -7" fill="none" stroke="#271b18" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`
-  }
-  const cap = curve([[500, 74], [566, 88], [606, 140], [612, 215], [604, 285], [590, 330], [566, 336], [578, 280], [578, 215], [560, 168], [520, 140], [468, 122], [456, 160], [432, 190], [421, 232], [424, 290], [436, 336], [410, 330], [396, 285], [388, 215], [394, 140], [434, 88]], true)
-  return (
-    both(`<ellipse cx="581" cy="238" rx="11" ry="20" fill="#a96f53" stroke="#7f4c37" stroke-width="3"/>`) +
-    `<path d="${sym([[0, 296], [30, 300, 1], [28, 352], [0, 366]])}" fill="#8d5840" opacity=".55"/>` +
-    `<path d="${face}" fill="url(#skin)" stroke="#7f4c37" stroke-width="3"/>` +
-    both('<ellipse cx="546" cy="262" rx="17" ry="11" fill="#c4634f" opacity=".32"/>') +
-    eye(-1) + eye(1) +
-    `<path d="M444 196q18 -13 38 -5M518 191q20 -8 38 5" fill="none" stroke="#33241f" stroke-width="7" stroke-linecap="round"/>` +
-    `<path d="M503 236q8 20 3 25q-5 4 -11 0" fill="none" stroke="#8d5840" stroke-width="4" stroke-linecap="round"/>` +
-    `<path d="M477 288q12 -9 23 -4q11 -5 23 4q-23 20 -46 0Z" fill="#8f3d38"/><path d="M477 288q23 7 46 0" fill="none" stroke="#65272a" stroke-width="3" stroke-linecap="round"/>` +
-    `<path d="${cap}" fill="url(#hair)" stroke="#1b1413" stroke-width="3"/>` +
-    lines([[[-28, 118], [20, 104], [72, 146], [92, 220]], [[-40, 118], [-76, 146], [-92, 230]], [[-20, 100], [40, 92], [88, 140]]], 4, '#7a6158', 0.55)
-  )
+
+/* ---------- the characters: one body, four people ---------- */
+
+const PEOPLE = {
+  copper: { skin: ['#fbe1d2', '#f4cbb6', '#d99a80'], edge: '#7a3f2c', hair: ['#e4642a', '#a03510', '#ff9d5c'], iris: '#3d8c58', lip: '#c93f49', brow: '#a5431c', blush: 0.5, freckles: true },
+  fringe: { skin: ['#fae6da', '#f0cebc', '#d3a18a'], edge: '#5b382c', hair: ['#28252d', '#0c0b0f', '#6a6778'], iris: '#5a3d2c', lip: '#dc1f2b', brow: '#1b1716', blush: 0.35 },
+  bun: { skin: ['#7d4b36', '#6b3e2b', '#46261a'], edge: '#26110a', hair: ['#2a1f1d', '#0e0908', '#5d4943'], iris: '#24130d', lip: '#b03a55', brow: '#160c09', blush: 0.3, hoops: true },
+  curls: { skin: ['#cb9168', '#b97d54', '#8b5636'], edge: '#4d2a18', hair: ['#5e311c', '#2c1409', '#a0623a'], iris: '#6b4a22', lip: '#c4525c', brow: '#33190e', blush: 0.4 },
 }
 
-const hairBack = () =>
-  `<path d="${sym([[0, 90], [96, 130], [116, 220], [118, 320], [100, 384], [60, 398], [0, 392]])}" fill="#1f1716" stroke="#1b1413" stroke-width="3"/>`
+// One lock of hair: matching points down its outer and inner edge.
+function lock(outer, inner, c, ways = 6) {
+  let s = `<path d="${curve([...outer.map((p, i) => (i ? p : [...p, 1])), ...[...inner].reverse()], true)}" fill="${c.hair[0]}" stroke="${c.hair[1]}" stroke-width="5" stroke-linejoin="round"/>`
+  for (let i = 1; i < ways; i++) {
+    const k = i / ways
+    const path = outer.map(([x, y], j) => [x + (inner[j][0] - x) * k + Math.sin(j * 2 + i) * 3, y + (inner[j][1] - y) * k])
+    s += `<path d="${curve(path)}" fill="none" stroke="${i % 3 === 1 ? c.hair[2] : c.hair[1]}" stroke-width="${i % 3 === 1 ? 4 : 2.6}" stroke-linecap="round" opacity=".7"/>`
+  }
+  return s
+}
+const flip = (pts) => pts.map(([x, y]) => [W - x, y])
+// A cloud of curls: outlines first, then fills, then a coil in each.
+function curlsAt(list, c) {
+  const ring = (f) => list.map(([x, y, r]) => f(CX + x, y, r)).join('')
+  return ring((x, y, r) => `<circle cx="${x}" cy="${y}" r="${r + 4}" fill="${c.hair[1]}"/>`) + ring((x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.hair[0]}"/>`) +
+    ring((x, y, r) => `<path d="M${n(x - r * 0.6)} ${n(y + r * 0.2)}a${n(r * 0.6)} ${n(r * 0.6)} 0 1 1 ${n(r * 0.9)} ${n(r * 0.4)}a${n(r * 0.36)} ${n(r * 0.36)} 0 1 1 ${n(-r * 0.3)} ${n(-r * 0.6)}" fill="none" stroke="${c.hair[(x + y) % 3 < 1 ? 2 : 1]}" stroke-width="3" stroke-linecap="round" opacity=".75"/>`)
+}
+
+const HAIR_BACK = {
+  copper: (c) => `<path d="${sym([[0, 70], [92, 100], [130, 190], [146, 300], [136, 380], [158, 450], [120, 500], [0, 470]])}" fill="${c.hair[1]}" stroke="${c.hair[1]}" stroke-width="5"/>`,
+  fringe: (c) => `<path d="${sym([[0, 80], [96, 120], [124, 220], [130, 330], [104, 382], [60, 372], [0, 380]])}" fill="${c.hair[1]}" stroke="#000" stroke-width="5"/>`,
+  bun: (c) => `<circle cx="500" cy="64" r="46" fill="${c.hair[0]}" stroke="${c.hair[1]}" stroke-width="5"/>` + lines([[[-34, 50], [0, 34], [36, 56]], [[-36, 68], [0, 52], [34, 76]], [[-26, 88], [2, 74], [24, 92]]], 4, c.hair[2], 0.7),
+  curls: (c) => curlsAt([[0, 78, 52], [-62, 92, 48], [64, 90, 50], [-112, 140, 48], [114, 138, 46], [-136, 200, 46], [138, 202, 48], [-136, 264, 44], [138, 266, 42], [-112, 318, 42], [112, 320, 44], [-78, 356, 34], [80, 354, 34], [0, 200, 110]], c),
+}
+const HAIR_FRONT = {
+  copper: (c) => {
+    const outer = [[506, 76], [420, 90], [376, 160], [362, 250], [342, 335], [360, 420], [334, 500], [356, 585], [384, 660]]
+    const inner = [[506, 108], [452, 146], [424, 205], [414, 270], [424, 345], [442, 425], [414, 500], [424, 575], [384, 660]]
+    const right = flip(outer).map(([x, y], i) => [x + (i ? [0, 4, 2, 0, 8, -10, 10, -6, 4][i] : 0), y + (i > 4 ? -24 : 0)])
+    return lock(outer, inner, c, 8) + lock(right, flip(inner).map(([x, y], i) => [i ? x : 494, y + (i > 4 ? -24 : 0)]), c, 8)
+  },
+  fringe: (c) => {
+    const side = [[500, 72], [424, 90], [382, 160], [374, 260], [388, 350]]
+    const inside = [[500, 120], [440, 150], [420, 215], [416, 280], [430, 346]]
+    const bangs = curve([[500, 74, 1], [440, 92], [410, 150], [414, 214, 1], [432, 204], [450, 212, 1], [474, 200], [492, 210, 1], [514, 199], [534, 211, 1], [556, 201], [586, 214, 1], [590, 150], [560, 92]], true)
+    return lock(side, inside, c, 6) + lock(flip(side), flip(inside), c, 6) + `<path d="${bangs}" fill="${c.hair[0]}" stroke="${c.hair[1]}" stroke-width="5"/>` +
+      lines([[[-6, 82], [-44, 130], [-62, 198]], [[0, 82], [-20, 130], [-30, 194]], [[4, 82], [12, 140], [10, 196]], [[8, 82], [44, 130], [58, 196]]], 4, c.hair[2], 0.6)
+  },
+  bun: (c) => `<path d="${curve([[500, 84], [566, 98], [600, 158], [592, 222, 1], [576, 178], [548, 144], [500, 130], [452, 144], [424, 178], [408, 222, 1], [400, 158], [434, 98]], true)}" fill="${c.hair[0]}" stroke="${c.hair[1]}" stroke-width="5"/>` + both(lines([[[84, 180], [58, 116], [8, 92]], [[66, 154], [40, 122], [4, 104]], [[44, 138], [24, 124], [2, 116]]], 3.5, c.hair[2], 0.7)),
+  curls: (c) => curlsAt([[-88, 178, 24], [-74, 142, 27], [-40, 120, 28], [-2, 112, 29], [38, 118, 28], [72, 140, 28], [88, 178, 25], [-94, 218, 19], [94, 220, 20]], c),
+}
+
+function head(who) {
+  const c = PEOPLE[who]
+  const [skin, mid, dark] = c.skin
+  const face = sym([[0, 112], [58, 126], [82, 190], [79, 242], [58, 292], [26, 322], [0, 330]])
+  const eye = (s) => `
+    <path d="M517 229Q524 208 545 209Q564 210 571 222Q560 240 541 240Q525 239 517 229Z" fill="#fff" stroke="${c.edge}" stroke-width="2"/>
+    <circle cx="543" cy="222" r="15.5" fill="${c.iris}"/><circle cx="543" cy="222" r="8" fill="#120b09"/><circle cx="${543 - s * 5}" cy="217" r="4" fill="#fff"/>
+    <path d="M515 229Q523 206 545 207Q565 208 573 221M562 207l11 -9M568 213l12 -6M553 204l6 -9" fill="none" stroke="#17100e" stroke-width="5" stroke-linecap="round"/>`
+  const brow = '<path d="M514 190Q540 170 572 187" fill="none" stroke="' + c.brow + '" stroke-width="7.5" stroke-linecap="round"/>'
+  let dots = ''
+  if (c.freckles) for (let i = 0; i < 46; i++) {
+    const [x, y] = [rnd(-60, 60), rnd(238, 276)]
+    if (Math.abs(x) > 9 || y < 250) dots += dot(n(x), n(y), n(rnd(1.4, 2.9)), '#c4683f', 'opacity=".75"')
+  }
+  return (
+    both(`<ellipse cx="582" cy="238" rx="12" ry="21" fill="${mid}" stroke="${c.edge}" stroke-width="4"/>`) +
+    `<path d="${sym([[0, 296], [30, 302, 1], [28, 350], [0, 364]])}" fill="${dark}" opacity=".6"/>` +
+    `<path d="${face}" fill="${skin}" stroke="${c.edge}" stroke-width="4"/><path d="${face}" fill="url(#pencil)" opacity=".3"/>` +
+    both(`<ellipse cx="549" cy="260" rx="22" ry="14" fill="${c.lip}" opacity="${c.blush * 0.6}"/>`) + dots +
+    eye(1) + mirror(eye(-1)) + both(brow) +
+    `<path d="M494 258q6 7 13 0M489 254q-3 4 1 7M511 254q3 4 -1 7" fill="none" stroke="${c.edge}" stroke-width="3" stroke-linecap="round"/>` +
+    `<path d="M474 289q14 -12 26 -5q12 -7 26 5q-10 20 -26 20q-16 0 -26 -20Z" fill="${c.lip}"/><path d="M474 289q26 8 52 0" fill="none" stroke="${c.edge}" stroke-width="3" stroke-linecap="round"/><path d="M490 299q10 4 18 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/>` +
+    (c.hoops ? both('<circle cx="586" cy="282" r="20" fill="none" stroke="#6d4a12" stroke-width="9"/><circle cx="586" cy="282" r="20" fill="none" stroke="#e8b64c" stroke-width="5"/>') : '') +
+    HAIR_FRONT[who](c)
+  )
+}
 
 /* ---------- garment parts ---------- */
 
@@ -201,7 +268,7 @@ const pleats = (count, y0, y1, w0, w1, w = 5) => {
 }
 const dressTop = (neck, sh, mid, hemW, hemY, waist = 6, dip = 14) =>
   sym([...neck, [sh, sh < 90 ? 398 : 411, 1], [sh < 110 ? 98 : sh + 2, 455], [118, 508, 1], [114, 555], [99 + waist, 625], [87 + waist, 695], ...mid, [hemW, hemY, 1], [hemW * 0.5, hemY + dip], [0, hemY + dip + 4]])
-const strap = (x0, x1, y1, w = 9) => both(line([[x0, 402], [x1, y1]], w + 4, '#777', 1) + line([[x0, 402], [x1, y1]], w, '#dcdcdc', 1))
+const strap = (x0, x1, y1, w = 9) => both(line([[x0, 402], [x1, y1]], w + 4, '#2e2e2e', 1) + line([[x0, 402], [x1, y1]], w, '#dcdcdc', 1))
 
 /* ---------- shoes ---------- */
 
@@ -281,25 +348,25 @@ const ITEMS = {
 
   'low-sneakers': () => ({ main: both(cloth(shoe(1590, 34, 0), lines([[[36, 1700], [60, 1664], [84, 1700]], [[42, 1600], [44, 1664]], [[78, 1600], [76, 1664]]], 4))), detail: sole(37, 1706, 20) + laces([1616, 1634, 1652]) }),
   'chunky-sneakers': () => ({ main: both(cloth(shoe(1576, 42, 0, 1716, 4), lines([[[26, 1690], [60, 1650], [94, 1690]], [[38, 1590], [40, 1656]], [[82, 1590], [80, 1656]], [[22, 1666], [44, 1640]], [[98, 1666], [76, 1640]]], 5))), detail: sole(49, 1694, 40) + laces([1602, 1622, 1642]) + both(line([[14, 1718], [106, 1718]], 4, '#aaa69c', 1)) }),
-  'ballet-flats': () => ({ main: both(cloth(curve([[526, 1650, 1], [540, 1676], [560, 1684], [580, 1676], [594, 1650, 1], [600, 1694], [584, 1722], [560, 1727], [536, 1722], [521, 1694]], true)) + `<path d="M560 1690q-22 -14 -20 2q2 10 20 0q18 10 20 0q2 -16 -20 -2Z" fill="#c8c8c8" stroke="#777" stroke-width="3"/>`) }),
+  'ballet-flats': () => ({ main: both(cloth(curve([[526, 1650, 1], [540, 1676], [560, 1684], [580, 1676], [594, 1650, 1], [600, 1694], [584, 1722], [560, 1727], [536, 1722], [521, 1694]], true)) + `<path d="M560 1690q-22 -14 -20 2q2 10 20 0q18 10 20 0q2 -16 -20 -2Z" fill="#c8c8c8" stroke="${INK}" stroke-width="3"/>`) }),
   loafers: () => ({ main: both(cloth(curve([[524, 1624, 1], [545, 1640], [574, 1640], [594, 1624, 1], [602, 1690], [588, 1724, 1], [532, 1724, 1], [518, 1690]], true), lines([[[24, 1690], [40, 1658], [80, 1658], [96, 1690]]], 5)) + cloth(curve([[528, 1656, 1], [592, 1656, 1], [595, 1676, 1], [525, 1676, 1]], true))), detail: both(`<rect x="546" y="1660" width="28" height="12" rx="6" fill="none" stroke="#cfa75c" stroke-width="5"/>`) + sole(35, 1716, 13, '#2a2827') }),
   'pointed-heels': () => ({ main: both(`<path d="M552 1690h16l-3 62h-10Z" fill="#8a8a8a"/>` + cloth(curve([[527, 1640, 1], [538, 1668], [560, 1680], [582, 1668], [593, 1640, 1], [596, 1690], [578, 1728], [560, 1752, 1], [542, 1728], [524, 1690]], true))) }),
-  'strappy-heels': () => ({ main: both(`<path d="M526 1712q34 30 68 0l-10 28q-24 14 -48 0Z" fill="#a8a8a8" stroke="#777" stroke-width="3"/>` + cloth(curve([[524, 1676, 1], [596, 1676, 1], [598, 1698, 1], [522, 1698, 1]], true)) + cloth(curve([[530, 1588, 1], [582, 1588, 1], [583, 1604, 1], [531, 1604, 1]], true)) + line([[56, 1604], [58, 1676]], 9, '#c4c4c4', 1)) }),
+  'strappy-heels': () => ({ main: both(`<path d="M526 1712q34 30 68 0l-10 28q-24 14 -48 0Z" fill="#a8a8a8" stroke="${INK}" stroke-width="3"/>` + cloth(curve([[524, 1676, 1], [596, 1676, 1], [598, 1698, 1], [522, 1698, 1]], true)) + cloth(curve([[530, 1588, 1], [582, 1588, 1], [583, 1604, 1], [531, 1604, 1]], true)) + line([[56, 1604], [58, 1676]], 9, '#c4c4c4', 1)) }),
   'ankle-boots': () => ({ main: both(cloth(shoe(1490, 40, 6, 1722), lines([[[30, 1590], [56, 1600], [84, 1590]], [[34, 1612], [56, 1618]]], 5) + `<path d="M572 1490h22v84l-16 14Z" fill="#8f8f8f"/>`)), detail: sole(38, 1716, 18, '#2a2827') }),
   'knee-boots': () => ({ main: both(cloth(curve([[528, 1268, 1], [608, 1262, 1], [606, 1360], [588, 1560], [594, 1650], [600, 1696], [588, 1724, 1], [532, 1724, 1], [519, 1696], [530, 1650], [532, 1560], [522, 1360]], true), lines([[[34, 1580], [60, 1594], [86, 1580]], [[36, 1604], [58, 1612]], [[92, 1270], [90, 1400], [76, 1580]]], 5))), detail: sole(37, 1716, 18, '#2a2827') }),
 
   beret: () => ({ main: cloth(curve([[398, 150, 1], [376, 110], [402, 62], [480, 34], [570, 40], [632, 84], [636, 132], [604, 156, 1], [500, 124]], true), lines([[[-90, 120], [-20, 86], [80, 92], [124, 126]], [[-60, 70], [10, 56], [70, 66]]], 5)) + cloth(curve([[498, 36, 1], [502, 14], [512, 14], [510, 38, 1]], true)) }),
   'bucket-hat': () => ({ main: cloth(sym([[0, 38], [66, 42], [88, 66], [104, 142, 1], [0, 130]]), lines([[[-84, 70], [0, 80], [84, 70]]], 4)) + cloth(sym([[0, 122], [102, 134, 1], [146, 196], [136, 210], [70, 178], [0, 170]]), lines([[[-124, 176], [-50, 146], [0, 140], [50, 146], [124, 176]], [[-134, 192], [-50, 160], [0, 154], [50, 160], [134, 192]]], 3)) }),
-  'ball-cap': () => ({ main: cloth(sym([[0, 44], [72, 60], [106, 118], [110, 164, 1], [0, 146]]), lines([[[0, 46], [0, 150]], [[-56, 56], [-68, 150]], [[56, 56], [68, 150]]], 4)) + cloth(sym([[0, 138], [84, 146, 1], [112, 176], [84, 190], [0, 178]]), lines([[[-88, 172], [0, 160], [88, 172]]], 4)) + dot(0, 44, 8, '#c8c8c8', 'stroke="#777" stroke-width="3"') }),
+  'ball-cap': () => ({ main: cloth(sym([[0, 44], [72, 60], [106, 118], [110, 164, 1], [0, 146]]), lines([[[0, 46], [0, 150]], [[-56, 56], [-68, 150]], [[56, 56], [68, 150]]], 4)) + cloth(sym([[0, 138], [84, 146, 1], [112, 176], [84, 190], [0, 178]]), lines([[[-88, 172], [0, 160], [88, 172]]], 4)) + dot(0, 44, 8, '#c8c8c8', 'stroke="#2e2e2e" stroke-width="3"') }),
   'round-glasses': () => ({ main: both(dot(38, 226, 31, 'none', 'stroke="#d8d8d8" stroke-width="8"') + line([[69, 220], [88, 216]], 7, '#c4c4c4', 1)) + line([[-8, 220], [0, 214], [8, 220]], 7, '#d8d8d8', 1), detail: both(dot(38, 226, 27, '#dfe6ea', 'opacity=".28"')) + both(line([[24, 218], [34, 208]], 4, '#fff', 0.8)) }),
   'cat-sunglasses': () => ({ main: both(`<path d="${curve([[506, 212, 1], [550, 200], [588, 188, 1], [582, 236], [550, 254], [518, 244]], true)}" fill="#d4d4d4" stroke="#8a8a8a" stroke-width="3"/>`) + line([[-8, 214], [8, 214]], 9, '#d0d0d0', 1), detail: both(`<path d="${curve([[516, 218, 1], [550, 209], [576, 201, 1], [572, 232], [549, 245], [523, 237]], true)}" fill="#1c1c1e" opacity=".92"/>` + line([[28, 220], [44, 214]], 4, '#fff', 0.5)) }),
-  'canvas-tote': () => ({ main: `<path d="${curve([[706, 1110, 1], [722, 1010], [748, 975], [776, 1010], [796, 1110, 1]])}" fill="none" stroke="#777" stroke-width="19"/><path d="${curve([[706, 1110, 1], [722, 1010], [748, 975], [776, 1010], [796, 1110, 1]])}" fill="none" stroke="#cfcfcf" stroke-width="13"/>` + cloth(curve([[656, 1100, 1], [846, 1100, 1], [860, 1320, 1], [642, 1320, 1]], true), lines([[[150, 1122], [352, 1122]], [[200, 1330], [212, 1250]], [[320, 1330], [306, 1270]]], 4)) }),
-  'shoulder-bag': () => ({ main: `<path d="M622 414Q690 640 716 720" fill="none" stroke="#777" stroke-width="17"/><path d="M622 414Q690 640 716 720" fill="none" stroke="#d0d0d0" stroke-width="11"/>` + cloth(curve([[644, 716, 1], [786, 716, 1], [802, 800], [778, 842], [652, 842], [630, 800]], true)) + cloth(curve([[640, 712, 1], [790, 712, 1], [786, 768], [715, 792], [644, 768]], true)), detail: dot(215, 784, 10, '#d0a85c', 'stroke="#7d5c26" stroke-width="3"') }),
+  'canvas-tote': () => ({ main: `<path d="${curve([[706, 1110, 1], [722, 1010], [748, 975], [776, 1010], [796, 1110, 1]])}" fill="none" stroke="${INK}" stroke-width="19"/><path d="${curve([[706, 1110, 1], [722, 1010], [748, 975], [776, 1010], [796, 1110, 1]])}" fill="none" stroke="#cfcfcf" stroke-width="13"/>` + cloth(curve([[656, 1100, 1], [846, 1100, 1], [860, 1320, 1], [642, 1320, 1]], true), lines([[[150, 1122], [352, 1122]], [[200, 1330], [212, 1250]], [[320, 1330], [306, 1270]]], 4)) }),
+  'shoulder-bag': () => ({ main: `<path d="M622 414Q690 640 716 720" fill="none" stroke="${INK}" stroke-width="17"/><path d="M622 414Q690 640 716 720" fill="none" stroke="#d0d0d0" stroke-width="11"/>` + cloth(curve([[644, 716, 1], [786, 716, 1], [802, 800], [778, 842], [652, 842], [630, 800]], true)) + cloth(curve([[640, 712, 1], [790, 712, 1], [786, 768], [715, 792], [644, 768]], true)), detail: dot(215, 784, 10, '#d0a85c', 'stroke="#7d5c26" stroke-width="3"') }),
   'pearl-necklace': () => ({ main: Array.from({ length: 19 }, (_, i) => { const a = (i / 18) * Math.PI; const x = -Math.cos(a) * 47; const y = 386 + Math.sin(a) * 62; return dot(x, y, 8, '#d9d9d9', 'stroke="#8a8a8a" stroke-width="2"') + dot(x - 2.5, y - 2.5, 2.6, '#fff') }).join('') }),
-  pendant: () => ({ main: line([[-42, 390], [-24, 452], [0, 492], [24, 452], [42, 390]], 5, '#c9c9c9', 1) + `<path d="M500 488l17 22l-17 30l-17 -30Z" fill="#dedede" stroke="#777" stroke-width="3"/><path d="M500 488l17 22h-34Z" fill="#f8f8f8"/>` }),
+  pendant: () => ({ main: line([[-42, 390], [-24, 452], [0, 492], [24, 452], [42, 390]], 5, '#c9c9c9', 1) + `<path d="M500 488l17 22l-17 30l-17 -30Z" fill="#dedede" stroke="${INK}" stroke-width="3"/><path d="M500 488l17 22h-34Z" fill="#f8f8f8"/>` }),
   'neck-scarf': () => ({ main: cloth(curve([[508, 420, 1], [560, 470], [588, 580], [548, 600], [512, 500]], true), lines([[[20, 440], [54, 590]]], 4)) + cloth(curve([[498, 420, 1], [470, 480], [458, 570], [500, 584], [516, 480]], true), lines([[[4, 440], [-18, 574]]], 4)) + cloth(sym([[0, 350], [44, 340, 1], [66, 380], [54, 414], [0, 432]]), lines([[[-56, 372], [0, 392], [56, 366]], [[-54, 394], [0, 412], [50, 392]]], 5)) + cloth(curve([[484, 402], [518, 398], [526, 428], [490, 436]], true)) }),
   'slim-belt': () => ({ main: cloth(sym([[0, 688], [94, 684, 1], [97, 710, 1], [0, 716]])), detail: '<rect x="480" y="680" width="40" height="42" rx="6" fill="none" stroke="#d0a85c" stroke-width="8"/><path d="M500 701h20" stroke="#d0a85c" stroke-width="6"/>' }),
-  tights: () => ({ main: `<g opacity=".86">${both(`<path d="${curve([[504, 930, 1], [540, 880], [628, 868, 1], [625, 980], [598, 1220], [600, 1330], [576, 1580], [584, 1640], [596, 1690], [582, 1713], [553, 1713], [540, 1692], [540, 1580], [531, 1340], [535, 1225], [514, 1000]], true)}" fill="url(#cloth)" stroke="#777" stroke-width="3"/>`)}</g>` }),
+  tights: () => ({ main: `<g opacity=".86">${both(`<path d="${curve([[504, 930, 1], [540, 880], [628, 868, 1], [625, 980], [598, 1220], [600, 1330], [576, 1580], [584, 1640], [596, 1690], [582, 1713], [553, 1713], [540, 1692], [540, 1580], [531, 1340], [535, 1225], [514, 1000]], true)}" fill="url(#cloth)" stroke="${INK}" stroke-width="3"/>`)}</g>` }),
 }
 
 /* ---------- fabric textures: 128 px repeating greys, 128 = no change ---------- */
@@ -332,30 +399,131 @@ const FABRICS = {
   leather: (x, y) => Math.abs(soft(x, y, 8)) * 0.9 - 0.3 + soft(x, y, 4) * 0.25,
 }
 
+/* ---------- prints: 280 px repeating tiles in their own colors ---------- */
+
+const P = 280
+// Scatter spots that keep their distance, also across the tile's edges.
+function scatter(gapSize, tries = 1500) {
+  const out = []
+  for (let i = 0; i < tries; i++) {
+    const [x, y] = [rnd(0, P), rnd(0, P)]
+    const far = ([a, b]) => Math.hypot(Math.min(Math.abs(a - x), P - Math.abs(a - x)), Math.min(Math.abs(b - y), P - Math.abs(b - y))) > gapSize
+    if (out.every(far)) out.push([x, y])
+  }
+  return out
+}
+// Draw a motif at each spot, and again wherever it crosses an edge.
+const tiled = (spots, motif) =>
+  spots.map(([x, y], i) => {
+    const m = motif(i)
+    return [-P, 0, P].flatMap((dx) => [-P, 0, P].map((dy) => (x + dx > -50 && x + dx < P + 50 && y + dy > -50 && y + dy < P + 50 ? `<g transform="translate(${n(x + dx)} ${n(y + dy)})">${m}</g>` : ''))).join('')
+  }).join('')
+const blob = (r, wob = 0.3, k = 7) => curve(Array.from({ length: k }, (_, i) => { const a = (i / k) * Math.PI * 2; const q = r * rnd(1 - wob, 1 + wob); return [Math.cos(a) * q, Math.sin(a) * q] }), true)
+
+const PRINTS = {
+  leopard: () => tiled(scatter(37), (i) => {
+    if (i % 5 === 4) return `<path d="${blob(6.5)}" fill="#1a1210"/>`
+    // A rosette: a broken, uneven ring round a warm middle.
+    const [R, squash] = [rnd(10, 13), rnd(0.72, 1)]
+    let from = rnd(0, 360)
+    const ring = Array.from({ length: i % 2 ? 2 : 3 }, (_, k) => {
+      const sweep = rnd(68, 104) * (i % 2 ? 1.4 : 1)
+      const pts = [0, 0.33, 0.66, 1].map((t) => { const g = ((from + sweep * t) * Math.PI) / 180; const q = R * rnd(0.88, 1.12); return [Math.cos(g) * q, Math.sin(g) * q * squash] })
+      from += sweep + rnd(26, 44)
+      return `<path d="${curve(pts)}" fill="none" stroke="#1a1210" stroke-width="${n(rnd(6, 8.5))}" stroke-linecap="round"/>`
+    }).join('')
+    return `<path d="${blob(R * 0.8)}" fill="#7a2e0c" opacity=".45"/>${ring}`
+  }),
+  dots: () => tiled([0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [0, 1, 2, 3].map((j) => [i * 35 + 17, j * 70 + (i % 2 ? 52 : 17)])), () => `<path d="${blob(9, 0.08)}" fill="#fff"/>`),
+  stripes: () => Array.from({ length: 7 }, (_, i) => `<path d="M0 ${i * 40 + 20}q70 -4 140 0t140 0" stroke="#fff" stroke-width="15" fill="none"/>`).join(''),
+  check: () => Array.from({ length: 4 }, (_, i) => `<path d="M${i * 70 + 24} 0v280M0 ${i * 70 + 24}h280" stroke="#fff" stroke-width="22" opacity=".34"/><path d="M${i * 70 + 54} 0v280M0 ${i * 70 + 54}h280" stroke="#fff" stroke-width="3.5" opacity=".75"/>`).join(''),
+  floral: () => tiled(scatter(54), (i) => {
+    const [petal, heart] = [['#f2557f', '#ffd24a'], ['#fff3e2', '#f08a24'], ['#ffb52e', '#b3341f'], ['#6fb7e8', '#fff3e2']][i % 4]
+    const petals = [0, 72, 144, 216, 288].map((a) => `<ellipse cx="0" cy="-10" rx="7.5" ry="10" transform="rotate(${a})" fill="${petal}" stroke="#2a1b1b" stroke-width="1.6"/>`).join('')
+    return `<g transform="rotate(${n(rnd(0, 72))})"><path d="M8 10q16 2 20 16q-16 0 -20 -16M-8 10q-16 2 -20 16q16 0 20 -16" fill="#2f7d57" stroke="#2a1b1b" stroke-width="1.6"/>${petals}<circle r="5" fill="${heart}" stroke="#2a1b1b" stroke-width="1.6"/></g>`
+  }),
+  brush: () => tiled(scatter(46), (i) => {
+    const c = ['#ff5a36', '#ffd23c', '#2f7de1', '#17b59a', '#ff7fb6', '#ffffff'][i % 6]
+    return `<g transform="rotate(${n(rnd(-60, 30))})">${[-8, -3, 2, 7].map((y) => `<path d="M${n(rnd(-26, -18))} ${y}q20 ${n(rnd(-6, 6))} ${n(rnd(38, 52))} 0" stroke="${c}" stroke-width="6" stroke-linecap="round" fill="none"/>`).join('')}</g>`
+  }),
+}
+
 /* ---------- write files ---------- */
+
+// Hand-drawn wobble: every pixel is nudged by a smooth random amount. It
+// depends only on the place on the canvas, so separate layers still line up.
+const nudge = new Float32Array(W * H * 2)
+{
+  const CELL = 42
+  const cols = Math.ceil(W / CELL) + 2
+  const grid = Array.from({ length: cols * (Math.ceil(H / CELL) + 2) * 2 }, () => rnd(-1, 1))
+  const ease = (t) => t * t * (3 - 2 * t)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const [i, j] = [Math.floor(x / CELL), Math.floor(y / CELL)]
+    const [u, v] = [ease(x / CELL - i), ease(y / CELL - j)]
+    for (let k = 0; k < 2; k++) {
+      const g = (a, b) => grid[((j + b) * cols + i + a) * 2 + k]
+      nudge[(y * W + x) * 2 + k] = 2.8 * ((g(0, 0) * (1 - u) + g(1, 0) * u) * (1 - v) + (g(0, 1) * (1 - u) + g(1, 1) * u) * v)
+    }
+  }
+}
+function wobble(src) {
+  const out = Buffer.alloc(src.length)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const o = (y * W + x) * 4
+    const sx = Math.min(W - 1.001, Math.max(0, x + nudge[o / 2]))
+    const sy = Math.min(H - 1.001, Math.max(0, y + nudge[o / 2 + 1]))
+    const i = sx | 0
+    const j = sy | 0
+    const u = sx - i
+    const v = sy - j
+    const q = (j * W + i) * 4
+    // Weight colors by alpha so edges do not pick up black.
+    const a = (1 - u) * (1 - v) * src[q + 3]
+    const b = u * (1 - v) * src[q + 7]
+    const c = (1 - u) * v * src[q + W * 4 + 3]
+    const d = u * v * src[q + W * 4 + 7]
+    const alpha = a + b + c + d
+    if (alpha < 0.5) continue
+    for (let k = 0; k < 3; k++) out[o + k] = (a * src[q + k] + b * src[q + 4 + k] + c * src[q + W * 4 + k] + d * src[q + W * 4 + 4 + k]) / alpha
+    out[o + 3] = alpha
+  }
+  return out
+}
 
 let wrote = 0
 let kept = 0
-async function save(name, make) {
+const jobs = []
+const save = (name, make) => jobs.push(async () => {
   const file = join(OUT, name)
   if (!FORCE && (await access(file).then(() => true, () => false))) return void kept++
   await mkdir(dirname(file), { recursive: true })
   await writeFile(file, await make())
   wrote++
+})
+const png = (inner) => async () => {
+  const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${DEFS}${inner}</svg>`)
+  const raw = await sharp(svg).ensureAlpha().raw().toBuffer()
+  return sharp(wobble(raw), { raw: { width: W, height: H, channels: 4 } }).png({ palette: true, quality: 95, effort: 6 }).toBuffer()
 }
-const png = (inner) => () =>
-  sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${DEFS}${inner}</svg>`)).png({ compressionLevel: 9 }).toBuffer()
 
-await save('avatar/hair-back.png', png(hairBack()))
-await save('avatar/body.png', png(body()))
-await save('avatar/head.png', png(head()))
+for (const [who, c] of Object.entries(PEOPLE)) {
+  save(`avatar/${who}/hair-back.png`, png(HAIR_BACK[who](c)))
+  save(`avatar/${who}/body.png`, png(body(c)))
+  save(`avatar/${who}/head.png`, png(head(who)))
+}
 // Where a tucked-in top is erased: below the waist, between the arms.
-await save('avatar/tuck-mask.png', png(`<path d="${sym([[0, 708, 1], [94, 708, 1], [112, 698], [127, 682], [133, 664, 1], [138, 664, 1], [148, 730, 1], [184, 900, 1], [184, 1100, 1], [0, 1100, 1]])}" fill="#000"/>`))
+save('avatar/tuck-mask.png', png(`<path d="${sym([[0, 708, 1], [94, 708, 1], [112, 698], [127, 682], [133, 664, 1], [138, 664, 1], [148, 730, 1], [184, 900, 1], [184, 1100, 1], [0, 1100, 1]])}" fill="#000"/>`))
 for (const [id, make] of Object.entries(ITEMS)) {
   const { main, detail, back } = make()
-  await save(`items/${id}.png`, png(main))
-  if (detail) await save(`items/${id}.detail.png`, png(detail))
-  if (back) await save(`items/${id}.back.png`, png(back))
+  save(`items/${id}.png`, png(main))
+  if (detail) save(`items/${id}.detail.png`, png(detail))
+  if (back) save(`items/${id}.back.png`, png(back))
 }
-for (const [id, fn] of Object.entries(FABRICS)) await save(`fabrics/${id}.png`, () => texture(fn))
+for (const [id, fn] of Object.entries(FABRICS)) save(`fabrics/${id}.png`, () => texture(fn))
+for (const [id, make] of Object.entries(PRINTS)) {
+  const art = make()
+  save(`prints/${id}.png`, () => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${P}" height="${P}">${art}</svg>`)).png().toBuffer())
+}
+await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await jobs.shift()() }))
 console.log(`Placeholder art: ${wrote} drawn, ${kept} existing files left alone.`)

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <title>Dressing room</title>
-    <meta name="claude:search" content="A mobile fashion dress-up game screen. Tap clothes in the closet to put them on a drawn avatar, then change fabric, color and shade in an edit panel. White stage, black and white interface." />
+    <meta name="claude:search" content="A mobile fashion dress-up game screen. Tap clothes in the closet to put them on a drawn avatar, swipe the figure to mix and match, and mix colors on a painter's palette. Four characters, prints and fabrics on a white stage." />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#ffffff" />
   </head>
@@ -13,6 +13,7 @@
         <canvas id="avatar" width="1000" height="1800" role="img" aria-label="Avatar"></canvas>
         <h1>Today’s look</h1>
         <ul id="rail" aria-label="Wearing now"></ul>
+        <div id="cast" role="group" aria-label="Character"></div>
       </section>
 
       <section id="closet" aria-label="Closet">
@@ -25,10 +26,24 @@
       <section id="editor" role="dialog" aria-labelledby="ed-name" inert>
         <div class="dome"></div>
         <h2 id="ed-name" class="sr" tabindex="-1"></h2>
-        <div id="wheel" role="slider" tabindex="0" aria-label="Color"></div>
         <div id="fabrics" role="slider" tabindex="0" aria-label="Fabric"></div>
         <div class="controls">
-          <p id="ed-color" aria-hidden="true"></p>
+          <div id="modes" role="group" aria-label="What to change">
+            <button type="button" data-mode="color">Color</button>
+            <button type="button" data-mode="print">Print</button>
+          </div>
+          <div id="palette" role="group" aria-label="Paint palette">
+            <svg class="plate" viewBox="0 0 340 158" aria-hidden="true">
+              <path d="M172 4C78 0 8 30 6 82C4 132 72 156 158 155C206 154 214 136 238 134C262 132 270 150 296 142C324 133 336 106 334 78C330 28 260 7 172 4Z" />
+              <ellipse cx="270" cy="113" rx="19" ry="13" transform="rotate(-18 270 113)" />
+            </svg>
+            <div id="puddle">
+              <svg viewBox="0 0 130 58" aria-hidden="true"><path class="wet" d="M20 14C40 0 88 2 108 12C132 24 130 44 102 51C74 60 30 58 13 45C-3 33 4 24 20 14Z" /><path class="stir" d="M34 30c10 -14 44 -14 58 -3c10 12 -20 20 -38 14c-14 -6 2 -16 18 -12" /></svg>
+            </div>
+            <div id="dabs"></div>
+          </div>
+          <div id="prints" role="group" aria-label="Print" hidden></div>
+          <p id="ed-color" aria-live="polite"></p>
           <div id="shade-arc">
             <svg viewBox="0 0 220 44" aria-hidden="true">
               <defs><linearGradient id="shades" gradientUnits="userSpaceOnUse" x1="14" x2="206" y1="0" y2="0"></linearGradient></defs>

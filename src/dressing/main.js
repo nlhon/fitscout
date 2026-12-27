@@ -1,26 +1,28 @@
 import '@fontsource-variable/instrument-sans'
 import './style.css'
-import { CANVAS, CLOSET, CONFLICTS, FABRICS, ITEMS, RAIL_ORDER, STARTER } from './catalog.js'
-import { drawAvatar, drawThumb, itemAt, itemBox } from './art.js'
-import { SWATCHES, css } from './color.js'
+import { CANVAS, CHARACTERS, CLOSET, CONFLICTS, FABRICS, ITEMS, PRINTS, RAIL_ORDER, STARTER } from './catalog.js'
+import { drawAvatar, drawFace, drawThumb, itemAt, itemBox } from './art.js'
+import { colorName, css, isColor } from './color.js'
 import { createArc } from './arc.js'
+import { createPalette } from './palette.js'
 
 const $ = (id) => document.getElementById(id)
-const [room, stage, avatar, rail, closet, grip, tabs, chips, grid, editor, tip] =
-  ['room', 'stage', 'avatar', 'rail', 'closet', 'grip', 'tabs', 'chips', 'grid', 'editor', 'tip'].map($)
+const [room, stage, avatar, rail, cast, closet, grip, tabs, chips, grid, editor, tip] =
+  ['room', 'stage', 'avatar', 'rail', 'cast', 'closet', 'grip', 'tabs', 'chips', 'grid', 'editor', 'tip'].map($)
 
-/* ---------- state: the outfit only, kept in this browser ---------- */
+/* ---------- state: character and outfit only, kept in this browser ---------- */
 
 const KEY = 'dressing-room-v1'
-const state = { worn: {}, looks: {}, tipSeen: false }
+const state = { who: CHARACTERS[0].id, worn: {}, looks: {}, tipSeen: false, swiped: false }
 let tab = 0
 let group = null // null = all
 let editing = null // item id
+let mode = 'color' // or 'print'
 let opener = null // what to focus again when the panel closes
 
 const lookOf = (id) => {
   const it = ITEMS.get(id)
-  return { color: it.color, shade: it.shade, fabric: it.fabrics[0], over: false, ...state.looks[id] }
+  return { color: it.color, shade: it.shade, fabric: it.fabrics[0], print: it.print ?? 'plain', over: false, ...state.looks[id] }
 }
 const isWorn = (id) => state.worn[ITEMS.get(id).slot] === id
 
@@ -35,10 +37,12 @@ function restore() {
   for (const id of Object.values(saved.worn)) if (ITEMS.has(id)) state.worn[ITEMS.get(id).slot] = id
   for (const [id, look] of Object.entries(saved.looks ?? {})) {
     const it = ITEMS.get(id)
-    if (it?.fabrics.includes(look?.fabric) && SWATCHES.some((s) => s.name === look.color) && look.shade >= 0 && look.shade <= 100)
-      state.looks[id] = { color: look.color, shade: +look.shade, fabric: look.fabric, over: !!look.over }
+    if (it?.fabrics.includes(look?.fabric) && isColor(look.color) && look.shade >= 0 && look.shade <= 100)
+      state.looks[id] = { color: look.color, shade: +look.shade, fabric: look.fabric, print: it.printable && look.print in PRINTS ? look.print : 'plain', over: !!look.over }
   }
+  if (CHARACTERS.some((c) => c.id === saved.who)) state.who = saved.who
   state.tipSeen = !!saved.tipSeen
+  state.swiped = !!saved.swiped
 }
 let saveTimer
 function save() {
@@ -50,7 +54,7 @@ function save() {
 
 /* ---------- camera ---------- */
 
-const FIGURE = { x: 190, y: 60, w: 620, h: 1690 }
+const FIGURE = { x: 190, y: 16, w: 620, h: 1734 }
 let shot = 0
 async function aim() {
   const mine = ++shot
@@ -78,7 +82,7 @@ const PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4.2
 function paintAvatar() {
   const names = RAIL_ORDER.filter((s) => state.worn[s]).map((s) => ITEMS.get(state.worn[s]).name)
   avatar.setAttribute('aria-label', names.length ? `Avatar wearing ${names.join(', ')}` : 'Avatar in a plain base layer')
-  return drawAvatar(avatar, state.worn, lookOf)
+  return drawAvatar(avatar, state.who, state.worn, lookOf)
 }
 
 function renderRail() {
@@ -119,18 +123,24 @@ function markTiles() {
     tile.setAttribute('aria-label', on ? `${name}, wearing. Edit` : `Put on ${name}`)
   }
 }
+function renderCast() {
+  cast.innerHTML = CHARACTERS.map((c) => `<button type="button" data-who="${c.id}" aria-label="${c.look}"><canvas width="132" height="132"></canvas></button>`).join('')
+  for (const b of cast.children) drawFace(b.firstChild, b.dataset.who)
+  markCast()
+}
+const markCast = () => { for (const b of cast.children) b.setAttribute('aria-pressed', b.dataset.who === state.who) }
 const say = (text) => { $('say').textContent = text }
 
 /* ---------- dressing ---------- */
 
-function putOn(id) {
+function putOn(id, teach = true) {
   const it = ITEMS.get(id)
   for (const other of CONFLICTS[it.slot] ?? []) delete state.worn[other]
   state.worn[it.slot] = id
   changed()
   say(`${it.name} on`)
   rail.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' })
-  if (!state.tipSeen) showTip(id)
+  if (teach && !state.tipSeen) showTip(id)
 }
 function changed() {
   paintAvatar()
@@ -139,11 +149,37 @@ function changed() {
   save()
 }
 
-/* ---------- first-time tip ---------- */
+function become(who) {
+  state.who = who
+  markCast()
+  paintAvatar()
+  save()
+  say(CHARACTERS.find((c) => c.id === who).look)
+}
+
+/* ---------- swipe the figure to mix and match ---------- */
+
+// Swiping changes whatever was touched: the character by the head, otherwise
+// the garment under the finger, or the usual one for that height.
+function flick(y, id, by) {
+  hideTip(false)
+  state.swiped = true
+  if (y < 330) {
+    const i = CHARACTERS.findIndex((c) => c.id === state.who)
+    return become(CHARACTERS[(i + by + CHARACTERS.length) % CHARACTERS.length].id)
+  }
+  const slot = id ? ITEMS.get(id).slot : y < 700 ? 'top' : y < 1500 ? 'bottom' : 'shoes'
+  const all = [...ITEMS.values()].filter((it) => it.slot === slot).map((it) => it.id)
+  const at = all.indexOf(state.worn[slot])
+  putOn(all[at < 0 ? 0 : (at + by + all.length) % all.length], false)
+}
+
+/* ---------- first-time tips ---------- */
 
 function showTip(id) {
   const thumb = rail.querySelector(`[data-id="${id}"] .pic`)
   if (!thumb) return
+  tip.className = ''
   tip.textContent = 'Tap it to change its color.'
   tip.hidden = false
   const a = room.getBoundingClientRect()
@@ -151,9 +187,16 @@ function showTip(id) {
   tip.style.left = `${b.right - a.left + 12}px`
   tip.style.top = `${b.top - a.top + b.height / 2}px`
 }
+function showSwipeTip() {
+  tip.className = 'low'
+  tip.textContent = 'Swipe the figure to mix and match.'
+  tip.hidden = false
+  tip.style.left = '50%'
+  tip.style.top = 'calc(55% - 52px)'
+}
 function hideTip(learned) {
   tip.hidden = true
-  if (learned && !state.tipSeen) {
+  if (learned && !state.tipSeen && tip.className !== 'low') {
     state.tipSeen = true
     save()
   }
@@ -161,9 +204,9 @@ function hideTip(learned) {
 
 /* ---------- edit panel ---------- */
 
-const wheel = createArc($('wheel'), { wrap: true, onPick: (i) => restyle({ color: SWATCHES[i].name }) })
-const fabrics = createArc($('fabrics'), { wrap: false, onPick: (i) => restyle({ fabric: ITEMS.get(editing).fabrics[i] }) })
-$('wheel').innerHTML = SWATCHES.map((s) => `<span class="dot" data-name="${s.name}"></span>`).join('')
+const palette = createPalette($('palette'), (color) => restyle({ color }))
+const fabrics = createArc($('fabrics'), { onPick: (i) => restyle({ fabric: ITEMS.get(editing).fabrics[i] }) })
+$('prints').innerHTML = Object.entries(PRINTS).map(([id, p]) => `<button type="button" data-print="${id}"><i style="${id === 'plain' ? '' : `background-image:url(${import.meta.env.BASE_URL}wardrobe/prints/${id}.png)`}"></i><span>${p.name}</span></button>`).join('')
 const SHADES = ['lightest', 'light', 'medium', 'dark', 'darkest']
 // The shade slider rides a shallow arc: height of the curve at 0..1 across.
 const arcY = (t) => 12 + 22 * (2 * t - 1) ** 2
@@ -199,11 +242,17 @@ function refreshEditor() {
   const it = ITEMS.get(editing)
   const look = lookOf(editing)
   $('ed-name').textContent = it.name
-  $('ed-color').textContent = look.color
-  // Swatches preview the current shade, but never so dark or pale that they
-  // all look alike.
-  const preview = Math.min(72, Math.max(22, look.shade))
-  for (const d of $('wheel').children) d.style.background = css(d.dataset.name, d.dataset.name === look.color ? look.shade : preview)
+  const show = it.printable ? mode : 'color'
+  $('ed-color').textContent = colorName(look.color)
+  $('ed-color').hidden = show !== 'color'
+  palette.set(look.color, look.shade)
+  $('palette').hidden = show !== 'color'
+  $('prints').hidden = show !== 'print'
+  $('modes').hidden = !it.printable
+  for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.mode === show)
+  // Print samples sit on the garment's own color.
+  $('prints').style.setProperty('--cloth', css(look.color, look.shade))
+  for (const b of $('prints').children) b.setAttribute('aria-pressed', b.dataset.print === look.print)
   shade.value = look.shade
   const word = SHADES[Math.min(4, Math.floor(look.shade / 20))]
   shade.setAttribute('aria-valuetext', word)
@@ -226,7 +275,6 @@ function openEditor(id, from) {
   $('fabrics').innerHTML = ITEMS.get(id).fabrics.map((f) => `<span class="pill" data-name="${FABRICS[f].name}">${FABRICS[f].name}</span>`).join('')
   layoutArcs()
   refreshEditor()
-  wheel.set(SWATCHES.findIndex((s) => s.name === lookOf(id).color))
   fabrics.set(ITEMS.get(id).fabrics.indexOf(lookOf(id).fabric))
   room.classList.add('editing')
   editor.inert = false
@@ -254,8 +302,7 @@ function layoutArcs() {
   const W = room.clientWidth
   const R = Math.round(W * 0.95)
   editor.style.setProperty('--R', `${R}px`)
-  fabrics.layout({ radius: R - 32, top: 32, space: 10, tilted: true })
-  wheel.layout({ radius: W * 0.53, top: 30, step: 15.5 })
+  fabrics.layout({ radius: R - 32, top: 32, space: 10 })
 }
 
 /* ---------- events ---------- */
@@ -270,10 +317,33 @@ rail.addEventListener('click', (e) => {
   if (b) openEditor(b.dataset.id, b)
 })
 rail.addEventListener('scroll', () => hideTip(false))
-stage.addEventListener('click', (e) => {
-  if (e.target.closest('#rail')) return
+cast.addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (b) become(b.dataset.who)
+})
+const onFigure = (e) => {
   const box = avatar.getBoundingClientRect()
-  const id = itemAt(((e.clientX - box.left) / box.width) * CANVAS.w, ((e.clientY - box.top) / box.height) * CANVAS.h)
+  return [((e.clientX - box.left) / box.width) * CANVAS.w, ((e.clientY - box.top) / box.height) * CANVAS.h]
+}
+let swipe = null
+let swiped = false
+stage.addEventListener('pointerdown', (e) => {
+  swiped = false
+  swipe = e.target.closest('#rail, #cast') || editing ? null : { x: e.clientX, y: e.clientY }
+})
+stage.addEventListener('pointermove', (e) => {
+  if (!swipe) return
+  const [dx, dy] = [e.clientX - swipe.x, e.clientY - swipe.y]
+  if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy) * 1.4) return
+  const [x, y] = onFigure({ clientX: swipe.x, clientY: swipe.y })
+  swipe = null
+  swiped = true
+  flick(y, itemAt(x, y), dx < 0 ? 1 : -1)
+})
+for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, () => { swipe = null })
+stage.addEventListener('click', (e) => {
+  if (e.target.closest('#rail, #cast') || swiped) return
+  const id = itemAt(...onFigure(e))
   id ? openEditor(id, null) : closeEditor()
 })
 tip.addEventListener('click', () => hideTip(true))
@@ -301,6 +371,15 @@ chips.addEventListener('click', (e) => {
   renderGrid()
 })
 
+$('modes').addEventListener('click', (e) => {
+  if (!e.target.dataset.mode) return
+  mode = e.target.dataset.mode
+  refreshEditor()
+})
+$('prints').addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (b) restyle({ print: b.dataset.print })
+})
 shade.addEventListener('input', () => restyle({ shade: +shade.value }))
 $('tuck').addEventListener('click', (e) => e.target.dataset.over && restyle({ over: e.target.dataset.over === '1' }))
 $('done').addEventListener('click', closeEditor)
@@ -343,9 +422,11 @@ grip.addEventListener('click', () => {
 
 /* ---------- start ---------- */
 
+let settled = false
 const resized = new ResizeObserver(() => {
   layoutArcs()
-  hideTip(false)
+  if (settled) hideTip(false)
+  settled = true
   aim()
 })
 
@@ -354,5 +435,7 @@ renderTabs()
 renderChips()
 renderGrid()
 renderRail()
+renderCast()
 resized.observe(room)
 paintAvatar().then(() => room.classList.add('ready'))
+if (!state.swiped) showSwipeTip()

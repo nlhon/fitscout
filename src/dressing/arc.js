@@ -4,25 +4,18 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 /**
  * el     positioned box; its top centre is the top of the arc
- * wrap   true makes an endless wheel
  * onPick called with the index, live while dragging
  */
-export function createArc(el, { wrap, onPick }) {
+export function createArc(el, { onPick }) {
   let items = []
   let at = [] // each item's place on the arc, in degrees
   let R = 1
-  let tilt = false
   let pos = 0
   let index = 0
   let drag = null
   let frame = 0
 
-  const span = () => at[at.length - 1] + (at[1] ?? 0) // one full turn when wrapping
-  // Shortest signed distance from the middle, going round if we can.
-  const gap = (i) => {
-    const d = at[i] - pos
-    return wrap ? d - Math.round(d / span()) * span() : d
-  }
+  const gap = (i) => at[i] - pos
   const nearest = () => at.reduce((best, _, i) => (Math.abs(gap(i)) < Math.abs(gap(best)) ? i : best), 0)
 
   function place() {
@@ -30,7 +23,7 @@ export function createArc(el, { wrap, onPick }) {
       const d = gap(i)
       const a = (d * Math.PI) / 180
       node.style.visibility = Math.abs(d) > 70 ? 'hidden' : ''
-      node.style.transform = `translate(-50%, -50%) translate(${R * Math.sin(a)}px, ${R * (1 - Math.cos(a))}px)${tilt ? ` rotate(${d}deg)` : ''}`
+      node.style.transform = `translate(-50%, -50%) translate(${R * Math.sin(a)}px, ${R * (1 - Math.cos(a))}px) rotate(${d}deg)`
       node.classList.toggle('on', i === index)
     })
     el.setAttribute('aria-valuenow', index)
@@ -70,7 +63,7 @@ export function createArc(el, { wrap, onPick }) {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true
     if (!drag.moved) return
     pos = drag.pos - (bearing(e) - drag.from)
-    if (!wrap) pos = Math.min(at[at.length - 1], Math.max(0, pos))
+    pos = Math.min(at[at.length - 1], Math.max(0, pos))
     const i = nearest()
     if (i !== index) {
       index = i
@@ -90,22 +83,18 @@ export function createArc(el, { wrap, onPick }) {
     const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]
     if (!by) return
     e.preventDefault()
-    const i = index + by
-    if (wrap) choose((i + items.length) % items.length)
-    else if (items[i]) choose(i)
+    if (items[index + by]) choose(index + by)
   })
 
   return {
-    /** step: degrees between items, or a pixel gap when items vary in width. */
-    layout({ radius, top, step, space, tilted = false }) {
+    /** space: pixels between neighbors, whatever their widths. */
+    layout({ radius, top, space }) {
       R = radius
-      tilt = tilted
       el.arcTop = top
       el.style.setProperty('--top', `${top}px`)
       items = [...el.children]
       let edge = 0
       at = items.map((node, i) => {
-        if (step) return i * step
         const w = node.offsetWidth
         const mid = i ? edge + space + w / 2 : 0
         edge = mid + w / 2
