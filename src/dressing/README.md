@@ -2,6 +2,12 @@
 
 Run `npm run dev` and open `/dressing.html`.
 
+It opens in her closet. The racks and shelves hold only what she owns
+(`FIRST_CLOSET` in `catalog.js` on a first visit). **Store** is the white view
+with every item: tap to try on, `+` to add to the closet, **Wear it** to keep
+what is being tried on. **Decorate** changes the room, and the round picture
+opens characters, hairstyles and hair colors.
+
 ## Replacing the placeholder art
 
 Every picture is a transparent PNG in `public/wardrobe`. Save yours over the
@@ -10,12 +16,16 @@ placeholder with the same name; no code changes are needed.
 | Slot | What it is |
 | --- | --- |
 | `avatar/<character>/body.png`, `head.png` | One folder per character, in full color. The head, with any hair that falls in front, is cut off at the jaw; the neck belongs to the body, so collars sit under the chin. An optional `hair-back.png` goes behind the body: add `hairBack: true` in `catalog.js`. |
+| `avatar/<character>/face.png` | The same face with no hair and a plain forehead, for wearing other hairstyles. |
+| `avatar/<character>/loose.png` | The head without its scarf, for characters with `scarf: true`. |
+| `hair/<style>.png`, `<style>.back.png` | A hairstyle in greys, in front of the face and behind the body. Drawn 1000 wide for a head facing forward, eyes at 500, 300. **Grey 190** becomes the hair color. |
 | `avatar/tuck-mask.png` | Any solid shape. Tops are erased here when tucked in. Redraw it if your figure has a different pose. |
 | `items/<id>.png` | The clothing item, in greys. This is the part that gets tinted. |
 | `items/<id>.detail.png` | Optional. Buttons, soles, buckles: drawn on top in their own colors. |
 | `items/<id>.back.png` | Optional, greys. The part behind the figure, such as a coat lining. |
+| `items/<id>.pair.png`, `.pair.detail.png` | Shoes only: a pair seen from the side, for the closet shelf and the store. Any size. |
 | `prints/<name>.png` | A repeating transparent tile in its own colors, laid over the tinted cloth. |
-| `rooms/closet.png` | The empty room behind a finished look, 1800 x 2400, in full color. |
+| `rooms/<part>.png` | The closet in see-through layers of the same size, 3:4. `wall`, `floor`, `inside` and `furniture` are in greys and take any color; the others keep theirs. `paper-*` and `rug-*` are choices. |
 | `fabrics/<name>.png` | A small repeating grey texture. Mid grey (128) means no change. |
 
 Rules for the drawings:
@@ -23,14 +33,17 @@ Rules for the drawings:
 - Draw everything on the same canvas, **1000 x 2240** or a multiple of it, with
   the item placed where it sits on the figure. Do not crop.
 - The heads are finished pictures and the art script never touches them. If a new
-  head faces another way, set where its glasses and hats sit in `CHARACTERS`.
+  head faces another way, set where its glasses, hats and hair sit in `CHARACTERS`.
+- The hairstyles are cut from the same illustrations as the heads, so that they
+  match. The script never draws hair.
 - Paint tintable parts in greys. **Grey 220** becomes exactly the chosen color,
   darker greys become folds, lighter greys become highlights.
 
 `npm run art` redraws only placeholders whose files are missing.
 `npm run art -- --force` overwrites everything, **including your own art**.
 
-The closet is filled with every item that is not being worn, as things to drag.
+The closet shows every item she owns that is not being worn, as things to drag.
+`DECOR` lists the parts that can be decorated and `ROOM_PAINTS` their colors.
 If your room has its rail or shelves elsewhere, move the positions in `ROOM` in
 `catalog.js`. The figure stands at x 900 with feet near y 2020; a phone shows
 roughly x 380 to 1420. `RACKS` says what can hang on the rail.
@@ -46,7 +59,8 @@ outline that the placeholder trousers, tights and boots are cut to cover.
 
 ## Cards
 
-A card holds a character, an outfit and a name. Its points are worked out from
+A card holds a character with her hair, an outfit and a name. It is shown in the
+closet of whoever is looking at it. Its points are worked out from
 the outfit in `points()` in `cards.js`, so they cannot be edited separately. A
 trade code contains the whole look, which means trading makes a copy: there is
 no server, so nothing proves that a card is rare or who owns it. Codes use item
@@ -69,5 +83,5 @@ The stacking order is `DRAW_ORDER` in `catalog.js`.
 ## Data
 
 No account and no network calls beyond the page's own files. The character,
-the outfit and which tips were seen are kept in this browser's local storage.
+the clothes, the closet and which tips were seen are kept in this browser's local storage.
 So are saved cards. Card names are picked from a list, never typed.

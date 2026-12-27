@@ -1,7 +1,7 @@
 // A finished look as a card: its name, points, trade code and picture.
-import { CHARACTERS, CONFLICTS, ITEMS, PRINTS } from './catalog.js'
+import { CHARACTERS, CONFLICTS, HAIR, HAIR_COLORS, ITEMS, PRINTS } from './catalog.js'
 import { PAINTS, isColor, swatch } from './color.js'
-import { drawPortrait, makeCanvas } from './art.js'
+import { drawPortrait, makeCanvas, plainDecor } from './art.js'
 
 export const CARD = { w: 750, h: 1050 }
 const LIMIT = 60
@@ -34,9 +34,16 @@ export function cleanLook(id, look) {
   return { color: look.color, shade: Math.round(look.shade), fabric: look.fabric, print: it.printable && Object.hasOwn(PRINTS, look.print) ? look.print : 'plain', over: !!look.over }
 }
 
-export function makeCard(who, worn, lookOf, name = newName()) {
+/** Someone's hair, tidied: only what the lists know, and no scarf on those who never had one. */
+export function cleanPerson({ who, hair, dye }) {
+  const c = CHARACTERS.find((p) => p.id === who) ?? CHARACTERS[0]
+  const style = HAIR.some((h) => h.id === hair) && (hair !== 'scarf' || c.scarf) ? hair : 'own'
+  return { who: c.id, hair: style, dye: style !== 'scarf' && HAIR_COLORS.some((h) => h.id === dye) ? dye : null }
+}
+
+export function makeCard(person, worn, lookOf, name = newName()) {
   const looks = Object.fromEntries(Object.values(worn).map((id) => [id, cleanLook(id, lookOf(id))]))
-  return { who, worn: { ...worn }, looks, name }
+  return { ...cleanPerson(person), worn: { ...worn }, looks, name }
 }
 
 /* ---------- trade codes ---------- */
@@ -46,12 +53,15 @@ const sum = (text) => {
   for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
   return (h >>> 0).toString(36).slice(-4).padStart(4, '0')
 }
+// Codes from before hairstyles have no hair in them: she is as she was painted.
+const asPainted = (who) => (CHARACTERS.find((c) => c.id === who).scarf ? 'scarf' : 'own')
+const hairCode = ({ who, hair, dye }) => (hair === asPainted(who) && !dye ? [] : [hair, dye])
 export function encode(card) {
   const items = Object.values(card.worn).sort().map((id) => {
     const l = card.looks[id]
     return [id, l.color, l.shade, l.fabric, l.print, l.over ? 1 : 0]
   })
-  const body = btoa(JSON.stringify([card.who, card.name, items])).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+  const body = btoa(JSON.stringify([card.who, card.name, items, ...hairCode(card)])).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
   return `LOOK.${body}.${sum(body)}`
 }
 /** Finds a code in any pasted text. Returns a card, or null. */
@@ -59,7 +69,7 @@ export function decode(text) {
   const m = /LOOK\.([\w-]{20,4000})\.([a-z0-9]{4})/.exec(String(text).replace(/\s+/g, ''))
   if (!m || sum(m[1]) !== m[2]) return null
   try {
-    const [who, name, items] = JSON.parse(atob(m[1].replaceAll('-', '+').replaceAll('_', '/')))
+    const [who, name, items, hair, dye] = JSON.parse(atob(m[1].replaceAll('-', '+').replaceAll('_', '/')))
     if (!CHARACTERS.some((c) => c.id === who) || !(name[0] in FIRST) || !(name[1] in LAST)) return null
     const [worn, looks] = [{}, {}]
     for (const [id, color, shade, fabric, print, over] of items) {
@@ -69,7 +79,7 @@ export function decode(text) {
       worn[slot] = id
       looks[id] = look
     }
-    return Object.keys(worn).length ? { who, worn, looks, name: [+name[0], +name[1]] } : null
+    return Object.keys(worn).length ? { ...cleanPerson({ who, hair: hair ?? asPainted(who), dye }), worn, looks, name: [+name[0], +name[1]] } : null
   } catch {
     return null
   }
@@ -106,7 +116,7 @@ export function houseCard() {
     const it = ITEMS.get(id)
     return { color: any(PAINTS), shade: 25 + Math.floor(Math.random() * 45), fabric: any(it.fabrics), print: Math.random() < 0.35 ? any(Object.keys(PRINTS)) : 'plain', over: false }
   }
-  return makeCard(any(CHARACTERS).id, worn, lookOf)
+  return makeCard({ who: any(CHARACTERS).id, hair: any(HAIR).id }, worn, lookOf)
 }
 
 /* ---------- the collection, kept in this browser ---------- */
@@ -134,6 +144,14 @@ export const isFull = (cards) => cards.length >= LIMIT
 const FONT = "'Instrument Sans Variable', system-ui, sans-serif"
 const pictures = new Map()
 
+// Cards in this album are shown in this closet, however it is decorated.
+let decor = plainDecor()
+export function decorateCards(next) {
+  if (JSON.stringify(next) === JSON.stringify(decor)) return
+  decor = { ...next }
+  pictures.clear()
+}
+
 /** The card as a 750 x 1050 canvas. Copies of the same card share one. */
 export function picture(card) {
   const code = encode(card)
@@ -160,7 +178,7 @@ async function paint(card) {
   ctx.beginPath()
   ctx.roundRect(art.x, art.y, art.w, art.h, 20)
   ctx.clip()
-  await drawPortrait(ctx, art, card.who, card.worn, (id) => card.looks[id], defaultLook)
+  await drawPortrait(ctx, art, card, card.worn, (id) => card.looks[id], defaultLook, decor)
   ctx.restore()
   ctx.strokeStyle = '#111'
   ctx.lineWidth = 4

@@ -1,5 +1,5 @@
 // Loads the PNG slots and tints them. One grey drawing gives every color.
-import { CANVAS, CHARACTERS, DRAW_ORDER, FABRICS, FIGURE, HEAD_SPOTS, ITEMS, PRINTS, ROOM } from './catalog.js'
+import { CANVAS, CHARACTERS, DECOR, DRAW_ORDER, FABRICS, FIGURE, HAIR_COLORS, HEAD_SPOTS, ITEMS, PRINTS, ROOM } from './catalog.js'
 import { rgb } from './color.js'
 
 const ROOT = `${import.meta.env.BASE_URL}wardrobe/`
@@ -25,7 +25,7 @@ async function pixels(path) {
 }
 
 // A drawing cropped to its painted area: { x, y, w, h, data, canvas }.
-// Other canvas sizes are fine as long as they keep the 1000:2240 shape.
+// Any size will do: 1000 is always the width.
 function crop(img) {
   const k = CANVAS.w / img.width
   let [x0, y0, x1, y1] = [img.width, img.height, -1, -1]
@@ -66,6 +66,12 @@ export async function itemArt(item) {
     ...item.fabrics.filter((f) => FABRICS[f].texture).map((f) => load(`fabrics/${FABRICS[f].texture}`, (t) => t)),
   ])
   return main && { main, detail, back }
+}
+
+// Shoes have a second drawing, as a pair seen from the side.
+async function pairArt(item) {
+  const [main, detail] = await Promise.all([drawing(`items/${item.id}.pair`), item.detail ? drawing(`items/${item.id}.pair.detail`) : null, itemArt(item)])
+  return main && { main, detail, back: null }
 }
 
 function tint(art, look, texture, print) {
@@ -114,17 +120,19 @@ function tint(art, look, texture, print) {
 
 // The latest tinted canvases per item, reused until its look changes.
 const tinted = new Map()
-async function dressed(item, look) {
-  const art = await itemArt(item)
+async function dressed(item, look, onShelf = false) {
+  const pair = onShelf && item.slot === 'shoes' ? await pairArt(item) : null
+  const art = pair ?? await itemArt(item)
   if (!art) return null
+  const id = pair ? `${item.id}.pair` : item.id
   const key = `${look.color}|${look.shade}|${look.fabric}|${look.print}`
-  let hit = tinted.get(item.id)
+  let hit = tinted.get(id)
   if (hit?.key !== key) {
     const { texture } = FABRICS[look.fabric]
     const tex = texture ? await load(`fabrics/${texture}`, (t) => t) : null
     const print = look.print === 'plain' ? null : await load(`prints/${look.print}`, (t) => t)
     hit = { key, art, main: tint(art.main, look, tex, print), back: art.back && tint(art.back, look, null) }
-    tinted.set(item.id, hit)
+    tinted.set(id, hit)
   }
   return hit
 }
@@ -139,7 +147,113 @@ function headFit(who, slot) {
   const [x, y, sx, sy, turn] = to
   return new DOMMatrix().translate(x, y).rotate((turn * 180) / Math.PI).scale(sx, sy).translate(-from[0], -from[1])
 }
-const headParts = (who) => (CHARACTERS.find((c) => c.id === who)?.hairBack ? ['hair-back', 'body', 'head'] : ['body', 'head'])
+
+/* ---------- hair ---------- */
+
+const character = (id) => CHARACTERS.find((c) => c.id === id)
+
+// Colors a grey picture. 190 is the color itself; ink lines stay soft on pale
+// hair, and highlights stay low on dark hair.
+function dye(data, width, height, color) {
+  const light = (color[0] * 0.3 + color[1] * 0.59 + color[2] * 0.11) / 255
+  const [low, high] = [0.42 * light ** 2, 0.1 + 0.35 * light]
+  const out = new ImageData(width, height)
+  for (let p = 0; p < data.length; p += 4) {
+    if (!data[p + 3]) continue
+    const v = data[p]
+    for (let i = 0; i < 3; i++) out.data[p + i] = v < 190 ? color[i] * (low + ((1 - low) * v) / 190) : color[i] + ((255 - color[i]) * (v - 190) * high) / 65
+    out.data[p + 3] = data[p + 3]
+  }
+  const c = makeCanvas(width, height)
+  c.getContext('2d').putImageData(out, 0, 0)
+  return c
+}
+
+// A hairstyle turned and shaped to one head: the far side is narrower.
+function fitted(art, canvas, [cx, cy, left, right, tall, turn], size) {
+  const [w, h] = [CANVAS.w, 1200]
+  const c = makeCanvas(w * size, h * size)
+  const ctx = c.getContext('2d')
+  ctx.imageSmoothingQuality = 'high'
+  ctx.scale(size, size)
+  for (const [k, from, to] of [[left, 0, 501], [right, 500, 1000]]) {
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.rotate(turn)
+    ctx.scale(k, tall)
+    ctx.translate(-500, -300)
+    ctx.beginPath()
+    ctx.rect(from - (from ? 0 : 500), -500, to - from + 500, 3000)
+    ctx.clip()
+    put(ctx, canvas, art)
+    ctx.restore()
+  }
+  return { x: 0, y: 0, w, h, canvas: c }
+}
+
+// Her own hair in another color: everything in the picture that is not face.
+function redyed(head, face, color) {
+  const { width, height, data } = head.data
+  const cover = makeCanvas(width, height)
+  const cctx = cover.getContext('2d', { willReadFrequently: true })
+  cctx.drawImage(face.canvas, face.x - head.x, face.y - head.y)
+  const skin = cctx.getImageData(0, 0, width, height).data
+  const lum = (d, p) => d[p] * 0.3 + d[p + 1] * 0.59 + d[p + 2] * 0.11
+  const isFace = (p) => skin[p + 3] > 128 && Math.abs(data[p] - skin[p]) + Math.abs(data[p + 1] - skin[p + 1]) + Math.abs(data[p + 2] - skin[p + 2]) < 60
+  const counts = new Uint32Array(256)
+  let n = 0
+  for (let p = 0; p < data.length; p += 4) if (data[p + 3] > 200 && !isFace(p)) { counts[lum(data, p) | 0]++; n++ }
+  const level = (share) => { let t = 0; for (let v = 0; v < 256; v++) if ((t += counts[v]) >= n * share) return v; return 255 }
+  const [lo, mid, hi] = [level(0.03), level(0.5), level(0.98)]
+  const grey = new Uint8ClampedArray(data)
+  for (let p = 0; p < data.length; p += 4) {
+    if (isFace(p)) { grey[p + 3] = 0; continue }
+    const v = lum(data, p)
+    grey[p] = v < mid ? 45 + ((v - lo) / Math.max(1, mid - lo)) * 145 : 190 + ((v - mid) / Math.max(1, hi - mid)) * 62
+  }
+  const c = makeCanvas(width, height)
+  const ctx = c.getContext('2d')
+  ctx.drawImage(head.canvas, 0, 0)
+  ctx.drawImage(dye(grey, width, height, color), 0, 0)
+  return { ...head, canvas: c }
+}
+
+// The pictures of a person's body, face and hair, by their place in DRAW_ORDER.
+// person: { who, hair, dye }, where hair is an id from HAIR and dye from
+// HAIR_COLORS, or null for her own color.
+// small: a quarter of the size, for thumbnails. Few full-size ones are kept,
+// because phones have little memory for pictures.
+const heads = { full: new Map(), small: new Map() }
+function parts({ who, hair = 'scarf', dye: tone = null }, small = false) {
+  const kept = heads[small ? 'small' : 'full']
+  const key = `${who}|${hair}|${tone}`
+  const hit = kept.get(key) ?? makeParts(who, hair, tone, small ? 0.25 : 1).then((made) => {
+    if (Object.values(made).includes(null)) kept.delete(key) // a file is missing: try again
+    return made
+  })
+  // The least recently used one goes first.
+  kept.delete(key)
+  kept.set(key, hit)
+  if (kept.size > (small ? 24 : 3)) kept.delete(kept.keys().next().value)
+  return hit
+}
+async function makeParts(who, hair, tone, size) {
+  const c = character(who)
+  const color = HAIR_COLORS.find((h) => h.id === tone)?.rgb
+  const of = (f) => drawing(`avatar/${who}/${f}`)
+  const body = await of('body')
+  if (hair === 'scarf' || hair === 'own') {
+    let [head, back] = await Promise.all([of(hair === 'own' && c.scarf ? 'loose' : 'head'), c.hairBack ? of('hair-back') : undefined])
+    if (color && head && hair === 'own') {
+      const face = await of('face')
+      if (face) head = redyed(head, face, color)
+    }
+    return { 'avatar/body': body, 'avatar/head': head, ...(back !== undefined && { 'avatar/hair-back': back }) }
+  }
+  const [face, front, back] = await Promise.all([of('face'), drawing(`hair/${hair}`), drawing(`hair/${hair}.back`)])
+  const wear = (art) => art && fitted(art, dye(art.data.data, art.data.width, art.data.height, color ?? c.color), c.hair, size)
+  return { 'avatar/body': body, 'avatar/head': face, 'avatar/hair': wear(front), 'avatar/hair-back': wear(back) }
+}
 
 /** The part of the 1000 x 2240 canvas an item covers on this character. */
 export async function itemBox(item, who) {
@@ -155,15 +269,13 @@ export async function itemBox(item, who) {
 }
 
 // Everything the figure needs, ready to paint in one go.
-async function figure(who, worn, lookOf) {
-  const layers = { who }
+async function figure(person, worn, lookOf) {
+  const layers = { who: person.who }
   await Promise.all([
     ...Object.entries(worn).map(async ([slot, id]) => {
       layers[slot] = await dressed(ITEMS.get(id), lookOf(id))
     }),
-    ...headParts(who).map(async (f) => {
-      layers[`avatar/${f}`] = await drawing(`avatar/${who}/${f}`)
-    }),
+    parts(person).then((made) => Object.assign(layers, made)),
     drawing('avatar/tuck-mask').then((m) => { layers['avatar/tuck-mask'] = m }),
   ])
   return layers
@@ -219,10 +331,10 @@ function paintFigure(ctx, layers, worn, lookOf) {
 /** Draws the whole figure. Stale calls are dropped so the last look wins. */
 let ticket = 0
 let shown = [] // front to back, for finding what was tapped
-export async function drawAvatar(canvas, who, worn, lookOf) {
+export async function drawAvatar(canvas, person, worn, lookOf) {
   const mine = ++ticket
   const [now, look] = [{ ...worn }, (id) => lookOf(id)]
-  const layers = await figure(who, now, look)
+  const layers = await figure({ ...person }, now, look)
   if (mine === ticket) shown = paintFigure(canvas.getContext('2d'), layers, now, look)
 }
 
@@ -239,7 +351,7 @@ export function itemAt(x, y) {
 /** Draws one item, centred, into a thumbnail canvas. */
 export async function drawThumb(canvas, item, look) {
   const key = (canvas.dataset.key = `${item.id}|${look.color}|${look.shade}|${look.fabric}|${look.print}`)
-  const layer = await dressed(item, look)
+  const layer = await dressed(item, look, true)
   if (canvas.dataset.key !== key) return
   canvas.parentElement?.classList.toggle('empty', !layer)
   if (!layer) return
@@ -260,14 +372,18 @@ export async function drawThumb(canvas, item, look) {
   if (detail) put(ctx, detail.canvas, detail)
 }
 
-/** Draws a character's face into a small round button. */
-export async function drawFace(canvas, who) {
-  const parts = await Promise.all(headParts(who).map((f) => drawing(`avatar/${who}/${f}`)))
+/** Draws a person's face and hair into a small round button. */
+export async function drawFace(canvas, person, zoom = 1) {
+  const key = (canvas.dataset.key = JSON.stringify(person))
+  const made = await parts(person, true)
+  if (canvas.dataset.key !== key) return
   const ctx = canvas.getContext('2d')
-  const k = canvas.width / 500
-  ctx.setTransform(k, 0, 0, k, -250 * k, -20 * k)
+  const k = (canvas.width / 500) * zoom
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.setTransform(k, 0, 0, k, canvas.width / 2 - 500 * k, canvas.height / 2 - 270 * k)
   ctx.imageSmoothingQuality = 'high'
-  for (const p of parts) if (p) put(ctx, p.canvas, p)
+  for (const step of DRAW_ORDER) if (step.startsWith('avatar/') && made[step]) put(ctx, made[step].canvas, made[step])
 }
 
 // Draws an item so that its top centre is at x, y.
@@ -284,8 +400,8 @@ function putPiece(ctx, layer, x, y, sx, sy = sx) {
 }
 
 /** A canvas holding one item at a scale, or null. Used in the closet and while dragging. */
-export async function pieceCanvas(item, look, sx, sy = sx) {
-  const layer = await dressed(item, look)
+export async function pieceCanvas(item, look, sx, sy = sx, onShelf = true) {
+  const layer = await dressed(item, look, onShelf)
   if (!layer) return null
   const { main } = layer.art
   const pad = 12 // room for details that stick out
@@ -307,18 +423,44 @@ export async function railSize(item) {
   return [k, k]
 }
 
-const roomPicture = () => load(ROOM.image, (img) => {
-  const c = makeCanvas(img.width, img.height)
-  c.getContext('2d').putImageData(img, 0, 0)
+/* ---------- the room ---------- */
+
+export const plainDecor = () => Object.fromEntries(DECOR.map((d) => [d.id, d.color ?? d.pick]).filter(([, v]) => v))
+
+// The room as decorated, in one picture. Kept until something changes.
+let decorated = { key: '' }
+function roomPicture(decor) {
+  const key = JSON.stringify(decor)
+  if (decorated.key !== key) decorated = { key, picture: paintRoom(decor) }
+  return decorated.picture
+}
+const coats = new Map() // the latest paint on each part
+async function paintRoom(decor) {
+  const layers = await Promise.all(DECOR.map(async ({ id, color, pick, options }) => {
+    const choice = decor[id] ?? color ?? pick
+    if (choice === 'none' || choice === 'plain' || choice === 'off') return null
+    const art = await drawing(`rooms/${options ? `${id}-${choice}` : id}`)
+    if (!art || !color) return art
+    if (coats.get(id)?.choice !== choice) {
+      const [name, shade] = choice.split(' ')
+      coats.set(id, { choice, canvas: tint(art, { color: name, shade: +shade, fabric: 'cotton', print: 'plain' }, null) })
+    }
+    return { ...art, canvas: coats.get(id).canvas }
+  }))
+  const c = makeCanvas(ROOM.w, ROOM.h)
+  const ctx = c.getContext('2d')
+  ctx.imageSmoothingQuality = 'high'
+  ctx.scale(ROOM.w / CANVAS.w, ROOM.w / CANVAS.w)
+  for (const art of layers) if (art) put(ctx, art.canvas, art)
   return c
-})
+}
 
 /** Paints the empty room, with bare hangers at these places and her shadow. */
-export async function drawRoom(ctx, hangers) {
-  const picture = await roomPicture()
+export async function drawRoom(ctx, decor, hangers) {
+  const picture = await roomPicture({ ...decor })
   ctx.imageSmoothingQuality = 'high'
   ctx.clearRect(0, 0, ROOM.w, ROOM.h)
-  if (picture) ctx.drawImage(picture, 0, 0, ROOM.w, ROOM.h)
+  ctx.drawImage(picture, 0, 0)
   const { y } = ROOM.rail
   ctx.lineCap = ctx.lineJoin = 'round'
   for (const x of hangers) {
@@ -352,32 +494,36 @@ export async function drawRoom(ctx, hangers) {
 }
 
 // The closet as it appears on every card: the same clothes, in their own colors.
-let backdrop
+let backdrop = { key: '' }
 const ON_CARD = ['tiered-maxi', 'shirt-dress', 'crew-sweater', 'wrap-blouse', 'slip-midi', 'blazer']
-function cardRoom(lookOf) {
-  return (backdrop ??= (async () => {
+function cardRoom(decor, lookOf) {
+  const key = JSON.stringify(decor)
+  if (backdrop.key === key) return backdrop.picture
+  const picture = (async () => {
     const c = makeCanvas(ROOM.w, ROOM.h)
     const ctx = c.getContext('2d')
-    await drawRoom(ctx, ROOM.rail.at)
+    await drawRoom(ctx, decor, ROOM.rail.at)
     const { rail } = ROOM
     for (const [i, id] of ON_CARD.entries()) {
       const layer = await dressed(ITEMS.get(id), lookOf(id))
       if (layer) putPiece(ctx, layer, rail.at[i], rail.y + rail.drop, ...(await railSize(ITEMS.get(id))))
     }
-    for (const [places, ids] of [[ROOM.hats, ['beret', 'ball-cap', 'bucket-hat', 'head-wrap']], [ROOM.bags, ['canvas-tote', 'shoulder-bag']], [ROOM.shoes, ['low-sneakers', 'loafers', 'pointed-heels']]])
+    for (const [places, ids] of [[ROOM.hats, ['beret', 'ball-cap', 'bucket-hat', 'head-wrap']], [ROOM.bags, ['canvas-tote', 'shoulder-bag']], [ROOM.shoes, ['low-sneakers', 'pointed-heels']]])
       for (const [i, [x, bottom, w, h]] of places.entries()) {
-        const layer = await dressed(ITEMS.get(ids[i]), lookOf(ids[i]))
+        const layer = await dressed(ITEMS.get(ids[i]), lookOf(ids[i]), true)
         if (!layer) continue
         const k = Math.min(w / layer.art.main.w, h / layer.art.main.h)
         putPiece(ctx, layer, x, bottom - layer.art.main.h * k, k)
       }
     return c
-  })())
+  })()
+  backdrop = { key, picture }
+  return picture
 }
 
 /** Paints the figure in the closet into a rectangle, for a card. */
-export async function drawPortrait(ctx, { x, y, w, h }, who, worn, lookOf, defaultLook) {
-  const [scene, layers] = await Promise.all([cardRoom(defaultLook), figure(who, worn, lookOf)])
+export async function drawPortrait(ctx, { x, y, w, h }, person, worn, lookOf, defaultLook, decor) {
+  const [scene, layers] = await Promise.all([cardRoom(decor, defaultLook), figure(person, worn, lookOf)])
   const doll = makeCanvas(CANVAS.w, CANVAS.h)
   paintFigure(doll.getContext('2d'), layers, worn, lookOf)
   const k = h / 1850

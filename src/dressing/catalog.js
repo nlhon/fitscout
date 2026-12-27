@@ -22,40 +22,86 @@ export const DRAW_ORDER = [
   'outer',
   'scarf',
   'avatar/head',
+  'avatar/hair',
   'glasses',
   'hat',
   'bag',
 ]
 
-// Folders in public/wardrobe/avatar, each with a body and a head PNG. Add
-// hairBack: true if there is also a hair-back PNG, drawn behind the body.
-// The heads face different ways, so each says how glasses and hats sit on it:
-// [x and y of the middle of the eyes or brow, width, height, tilt].
+// Folders in public/wardrobe/avatar. body.png and head.png are the figure as
+// painted; face.png is the same face with no hair, for wearing another style;
+// loose.png is the head without its scarf. Add hairBack: true if there is also
+// a hair-back PNG, drawn behind the body.
+// The heads face different ways, so each says how things sit on it.
+// glasses, hat: [x and y of the middle of the eyes or brow, width, height, tilt].
+// hair: [x, y, width to the left and right of that, height, tilt].
+// color: her own hair color. scarf: she was painted wearing one.
 export const CHARACTERS = [
-  { id: 'copper', look: 'long copper waves', glasses: [452, 296, 1.16, 1.16, -0.23], hat: [474, 196, 1.12, 1.04, -0.17] },
-  { id: 'fringe', look: 'long dark hair with a fringe', glasses: [508, 306, 1.28, 1.24, 0], hat: [504, 214, 1.24, 1.16, 0] },
-  { id: 'bun', look: 'big black curls, white head wrap and gold earrings', glasses: [505, 303, 0.88, 0.96, -0.06], hat: [478, 232, 1.16, 1.14, -0.04] },
-  { id: 'curls', look: 'big Afro, white head wrap and gold hoops', glasses: [570, 330, 0.62, 0.86, 0.12], hat: [508, 240, 1.2, 1.18, -0.2] },
-  { id: 'silver', look: 'long silver hair, white head wrap and gold earrings', glasses: [516, 296, 1.12, 1.12, -0.03], hat: [490, 190, 1.3, 1.3, 0.04] },
+  { id: 'copper', look: 'copper waves', glasses: [452, 296, 1.16, 1.16, -0.23], hat: [474, 196, 1.12, 1.04, -0.17], hair: [452, 303, 0.97, 1.03, 1.1, -0.23], color: [214, 84, 40] },
+  { id: 'fringe', look: 'green eyes and freckles', glasses: [508, 306, 1.28, 1.24, 0], hat: [504, 214, 1.24, 1.16, 0], hair: [508, 313, 1, 1, 1, 0], color: [92, 58, 54] },
+  { id: 'bun', look: 'big black curls and rose earrings', scarf: true, glasses: [505, 303, 0.88, 0.96, -0.06], hat: [478, 232, 1.16, 1.14, -0.04], hair: [505, 312, 0.76, 0.62, 0.97, -0.05], color: [52, 42, 36] },
+  { id: 'curls', look: 'big Afro and gold hoops', scarf: true, glasses: [570, 330, 0.62, 0.86, 0.12], hat: [508, 240, 1.2, 1.18, -0.2], hair: [566, 334, 1.1, 0.34, 0.84, 0.06], color: [62, 52, 38] },
+  { id: 'silver', look: 'silver hair and gold earrings', scarf: true, glasses: [516, 296, 1.12, 1.12, -0.03], hat: [490, 190, 1.3, 1.3, 0.04], hair: [516, 303, 1.12, 0.68, 1.07, -0.03], color: [226, 221, 214] },
+]
+// public/wardrobe/hair/<id>.png in front of the face, <id>.back.png behind the
+// body. In greys, for a head that faces forward with its eyes at 500, 300.
+// 'own' is the hair she was painted with, and 'scarf' the same under a scarf.
+export const HAIR = [
+  { id: 'own', name: 'Her own' },
+  { id: 'scarf', name: 'Head scarf' },
+  { id: 'waves', name: 'Loose waves' },
+  { id: 'curly', name: 'Big curls' },
+  { id: 'swept', name: 'Swept back' },
+  { id: 'long', name: 'Side part' },
+  { id: 'sleek', name: 'Shoulder' },
+  { id: 'fringe', name: 'Fringe' },
+  { id: 'afro', name: 'Afro' },
+]
+export const HAIR_COLORS = [
+  { id: 'black', name: 'Black', rgb: [46, 41, 42] },
+  { id: 'brown', name: 'Brown', rgb: [104, 66, 46] },
+  { id: 'chestnut', name: 'Chestnut', rgb: [146, 72, 44] },
+  { id: 'copper', name: 'Copper', rgb: [214, 84, 40] },
+  { id: 'honey', name: 'Honey', rgb: [204, 146, 74] },
+  { id: 'blonde', name: 'Blonde', rgb: [234, 201, 132] },
+  { id: 'silver', name: 'Silver', rgb: [222, 218, 212] },
+  { id: 'pink', name: 'Pink', rgb: [240, 134, 172] },
+  { id: 'plum', name: 'Plum', rgb: [132, 58, 116] },
+  { id: 'blue', name: 'Blue', rgb: [66, 104, 184] },
+  { id: 'green', name: 'Green', rgb: [62, 138, 104] },
 ]
 // Where glasses and hats are drawn in their own pictures.
 export const HEAD_SPOTS = { glasses: [500, 296], hat: [500, 200] }
 
-// The scene behind a finished look: public/wardrobe/rooms/closet.png.
-// Positions are in the room picture's own pixels. The clothes are hung in it
-// as things to drag, so an empty room works best.
+// The closet. Positions are in its own pixels, 1800 x 2400.
 export const ROOM = {
-  image: 'rooms/closet',
   w: 1800,
   h: 2400,
   origin: { x: 490, y: 256 }, // where the figure's canvas starts
   scale: 0.82, // and how big it is
   rail: { y: 402, drop: 44, scale: 0.56, squash: 0.58, step: 104, at: [456, 562, 668, 1132, 1238, 1344] },
   // Boxes to fit things into: centre x, bottom y, width, height.
-  hats: [[520, 300, 190, 130], [1272, 300, 190, 130], [1272, 1320, 180, 120], [726, 180, 150, 84]],
+  hats: [[520, 300, 190, 130], [1272, 300, 190, 130], [1244, 1318, 190, 120], [726, 180, 150, 84]],
   bags: [[466, 1332, 110, 190], [590, 1332, 110, 190]],
-  shoes: [[1272, 1506, 170, 122], [1272, 1664, 170, 122], [1272, 1816, 170, 118]],
+  shoes: [[1244, 1560, 254, 200], [1244, 1814, 254, 212]],
 }
+
+// How the closet can be decorated: public/wardrobe/rooms/<part>.png, in this
+// order. Parts with colors are drawn in greys; the rest keep their own.
+export const DECOR = [
+  { id: 'wall', name: 'Wall', color: 'Pink 18' },
+  { id: 'paper', name: 'Wallpaper', pick: 'roses', options: { plain: 'Plain', roses: 'Roses', stripes: 'Stripes', stars: 'Stars' } },
+  { id: 'floor', name: 'Floor', color: 'mix:55,0.11,0.64 50' },
+  { id: 'inside', name: 'Inside', color: 'mix:188,0.06,0.75 50' },
+  { id: 'furniture', name: 'Shelves', color: 'Sand 10' },
+  { id: 'trim', name: 'Frame' },
+  { id: 'lights', name: 'Lights', pick: 'on' },
+  { id: 'rug', name: 'Rug', pick: 'stripes', options: { none: 'None', stripes: 'Stripes', checks: 'Checks', round: 'Round' } },
+  { id: 'cat', name: 'Cat', pick: 'on' },
+  { id: 'plant', name: 'Plant', pick: 'on' },
+]
+// Paint for the parts that take color: a color from color.js and a shade.
+export const ROOM_PAINTS = ['Grey 3', 'Grey 45', 'Grey 88', 'Sand 10', 'Camel 45', 'Cocoa 60', 'Rose 22', 'Pink 18', 'Magenta 45', 'Tomato 48', 'mix:55,0.11,0.64 50', 'Yellow 28', 'Sage 40', 'Emerald 58', 'mix:188,0.06,0.75 50', 'Azure 24', 'Cobalt 58', 'Violet 30']
 
 // Repeating tiles in public/wardrobe/prints, drawn in their own colors.
 // flip: turn white marks dark when the cloth itself is pale.
@@ -228,6 +274,8 @@ for (const cat of CLOSET)
     for (const it of group.items) ITEMS.set(it.id, Object.assign(it, { slot: group.slot, printable: !it.fabrics.includes('enamel') }))
 
 export const STARTER = ['wool-coat', 'turtleneck', 'straight-jeans', 'ankle-boots']
+// What is in the closet on the first visit. The rest is in the store.
+export const FIRST_CLOSET = [...STARTER, 'boxy-tee', 'button-shirt', 'wrap-blouse', 'slim-pants', 'mini-skirt', 'tailored-shorts', 'skater-dress', 'slip-midi', 'crop-jacket', 'low-sneakers', 'pointed-heels', 'loafers', 'beret', 'shoulder-bag', 'round-glasses']
 
 // What can hang on the closet rail, one name at a time.
 export const RACKS = [

@@ -1,36 +1,55 @@
 import '@fontsource-variable/instrument-sans'
 import './style.css'
-import { CANVAS, CHARACTERS, CLOSET, CONFLICTS, FABRICS, FIGURE, ITEMS, PRINTS, RAIL_ORDER, ROOM, STARTER } from './catalog.js'
-import { drawAvatar, drawFace, drawThumb, itemAt, itemBox } from './art.js'
+import { CANVAS, CHARACTERS, CLOSET, CONFLICTS, DECOR, FABRICS, FIGURE, FIRST_CLOSET, HAIR, HAIR_COLORS, ITEMS, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, STARTER } from './catalog.js'
+import { drawAvatar, drawFace, drawThumb, itemAt, itemBox, plainDecor } from './art.js'
 import { colorName, css } from './color.js'
 import { createArc } from './arc.js'
 import { createPalette } from './palette.js'
 import { createClosetRoom } from './closet-room.js'
 import { createDeck } from './deck.js'
-import { cleanLook, defaultLook, makeCard } from './cards.js'
+import { cleanLook, cleanPerson, decorateCards, defaultLook, makeCard } from './cards.js'
 
 const $ = (id) => document.getElementById(id)
-const [room, stage, avatar, rail, cast, closet, grip, tabs, chips, grid, editor, tip] =
-  ['room', 'stage', 'avatar', 'rail', 'cast', 'closet', 'grip', 'tabs', 'chips', 'grid', 'editor', 'tip'].map($)
+const [room, stage, avatar, rail, cast, closet, grip, tabs, chips, grid, editor, sheet, tip] =
+  ['room', 'stage', 'avatar', 'rail', 'cast', 'closet', 'grip', 'tabs', 'chips', 'grid', 'editor', 'sheet', 'tip'].map($)
 
-/* ---------- state: character and outfit only, kept in this browser ---------- */
+/* ---------- state: character, clothes and closet only, kept in this browser ---------- */
 
 const KEY = 'dressing-room-v1'
-const state = { who: CHARACTERS[0].id, worn: {}, looks: {}, tipSeen: false, swiped: false, dragged: false }
+const state = { ...cleanPerson({}), worn: {}, looks: {}, owned: [], decor: plainDecor(), tipSeen: false, swiped: false, dragged: false }
 let tab = 0
 let group = null // null = all
 let editing = null // item id
 let mode = 'color' // or 'print'
+let home = true // in the closet, not in the store
+let before = {} // what she wore when she came to the store
+let panel = null // the open sheet: 'me' or 'decor'
+let part = DECOR[0].id // the part of the closet being decorated
 let opener = null // what to focus again when the panel closes
 
 const lookOf = (id) => ({ ...defaultLook(id), ...state.looks[id] })
 const isWorn = (id) => state.worn[ITEMS.get(id).slot] === id
+const owns = (id) => state.owned.includes(id)
+const own = (ids) => { state.owned = [...new Set([...state.owned, ...ids])] }
+const trying = () => Object.values(state.worn).filter((id) => !owns(id))
+
+// The outfit without things that are only being tried on: what they replaced comes back.
+function keptOutfit() {
+  let worn = Object.fromEntries(Object.entries(state.worn).filter(([, id]) => owns(id)))
+  for (const slot of Object.keys(state.worn)) if (!worn[slot])
+    for (const s of [slot, ...(CONFLICTS[slot] ?? [])]) {
+      const id = before[s]
+      if (id && owns(id) && !worn[s] && !(CONFLICTS[s] ?? []).some((o) => worn[o])) worn = { ...worn, [s]: id }
+    }
+  return worn
+}
 
 function restore() {
   let saved = null
   try { saved = JSON.parse(localStorage.getItem(KEY)) } catch { /* private mode or damaged data */ }
   if (!saved?.worn) {
     for (const id of STARTER) state.worn[ITEMS.get(id).slot] = id
+    state.owned = FIRST_CLOSET
     return
   }
   // Keep only what the catalog still knows.
@@ -39,7 +58,16 @@ function restore() {
     const clean = cleanLook(id, look)
     if (clean) state.looks[id] = clean
   }
-  if (CHARACTERS.some((c) => c.id === saved.who)) state.who = saved.who
+  Object.assign(state, cleanPerson(saved))
+  // Saves from before the store: what she wore or had colored is hers.
+  if (Array.isArray(saved.owned)) state.owned = [...new Set(saved.owned.filter((id) => ITEMS.has(id)))]
+  else state.owned = FIRST_CLOSET
+  own(Object.values(state.worn))
+  if (!Array.isArray(saved.owned)) own(Object.keys(state.looks))
+  for (const { id, color, options, pick } of DECOR) {
+    const v = saved.decor?.[id]
+    if (color ? ROOM_PAINTS.includes(v) : options ? Object.hasOwn(options, v ?? '') : pick && (v === 'on' || v === 'off')) state.decor[id] = v
+  }
   state.tipSeen = !!saved.tipSeen
   state.swiped = !!saved.swiped
   state.dragged = !!saved.dragged
@@ -48,41 +76,47 @@ let saveTimer
 function save() {
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* playing without saving is fine */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ ...state, worn: home ? state.worn : keptOutfit() })) } catch { /* playing without saving is fine */ }
   }, 150)
 }
 
 /* ---------- camera ---------- */
 
+const HEAD = { x: 215, y: 0, w: 570, h: 620 }
 let shot = 0
-let finale = false // showing the finished look
 async function aim() {
   const mine = ++shot
-  if (finale) return aimAtRoom()
   const id = editing
-  const box = id ? await itemBox(ITEMS.get(id), state.who) : null
+  const box = id ? await itemBox(ITEMS.get(id), state.who) : panel === 'me' ? HEAD : null
   if (mine !== shot) return
   const W = room.clientWidth
   const H = room.clientHeight
-  // The sheet may still be sliding, so use where it will end up.
-  const bottom = id ? H - editor.offsetHeight + 14 : H * (closet.classList.contains('tall') ? 0.24 : 0.55)
+  // Panels may still be sliding, so use where they will end up.
+  const bottom = id ? H - editor.offsetHeight + 14 : panel ? H - sheet.offsetHeight : home ? H - $('bar').offsetHeight + 2 : H * (closet.classList.contains('tall') ? 0.24 : 0.55)
+  const [w, h] = [ROOM.w, ROOM.h]
+  if (home && !box) {
+    // The figure in the room, or for decorating as much of the room as fits.
+    const k = Math.max(W / w, bottom / h, panel ? 0 : ((bottom - 40) * 0.92) / (FIGURE.h * ROOM.scale))
+    const feet = ROOM.origin.y + (FIGURE.floor + 10) * ROOM.scale
+    const low = panel && part !== 'floor' && part !== 'rug' ? 0 : bottom - 12 - feet * k
+    return place(k, W / 2 - (w / 2) * k, Math.min(0, Math.max(bottom - h * k, low)))
+  }
   // Leave the rail clear when zoomed in; stay centred when showing everything.
-  const view = id ? { x: 92, y: 52, w: W - 104, h: bottom - 60 } : { x: 0, y: 48, w: W, h: bottom - 58 }
+  const left = home || panel ? 8 : 92
+  const view = box ? { x: left, y: 52, w: W - left - 12, h: bottom - 60 } : { x: 0, y: 48, w: W, h: bottom - 58 }
   const t = box ?? FIGURE
   const full = Math.min(view.w / FIGURE.w, view.h / FIGURE.h)
-  const k = id ? Math.min(view.w / (t.w * 1.12), view.h / (t.h * 1.12), full * 4, 1.4) : full
+  const k = box ? Math.min(view.w / (t.w * 1.12), view.h / (t.h * 1.12), full * 4, 1.4) : full
   const x = view.x + view.w / 2 - (t.x + t.w / 2) * k
   const y = view.y + view.h / 2 - (t.y + t.h / 2) * k
-  avatar.style.transform = `translate(${x}px, ${y}px) scale(${k})`
+  if (!home) return void (avatar.style.transform = `translate(${x}px, ${y}px) scale(${k})`)
+  // In the closet the room must still fill the view.
+  const s = Math.max(k / ROOM.scale, W / w, bottom / h)
+  const at = (o, size, c, v) => Math.min(0, Math.max(v - size * s, c - o * s))
+  place(s, at(ROOM.origin.x + (t.x + t.w / 2) * ROOM.scale, w, view.x + view.w / 2, W), at(ROOM.origin.y + (t.y + t.h / 2) * ROOM.scale, h, view.y + view.h / 2, bottom))
 }
-
-// A wider view of the figure in the room, which must fill the screen above the bar.
-function aimAtRoom() {
-  const [W, H] = [room.clientWidth, room.clientHeight - $('bar').offsetHeight + 2]
-  const k = Math.max(((H - 40) * 0.92) / (FIGURE.h * ROOM.scale), W / ROOM.w, H / ROOM.h)
-  const feet = ROOM.origin.y + (FIGURE.floor + 10) * ROOM.scale
-  const x = W / 2 - (ROOM.w / 2) * k
-  const y = Math.min(0, Math.max(H - ROOM.h * k, H - 12 - feet * k))
+// Puts the room at x, y and the figure in it.
+function place(k, x, y) {
   $('pieces').style.setProperty('--unit', 1 / k)
   $('scene').style.transform = $('pieces').style.transform = `translate(${x}px, ${y}px) scale(${k})`
   avatar.style.transform = `translate(${x + ROOM.origin.x * k}px, ${y + ROOM.origin.y * k}px) scale(${k * ROOM.scale})`
@@ -90,12 +124,14 @@ function aimAtRoom() {
 
 /* ---------- drawing the screen ---------- */
 
+const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="plus" d="M12 6v12M6 12h12"/><path class="tick" d="M6 12.5l4 4 8-9"/></svg>'
 const PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4.2L16.2 4.6a1.6 1.6 0 0 1 2.3 0l.9.9a1.6 1.6 0 0 1 0 2.3L9.2 18Z"/><path d="M14.4 6.4l3.2 3.2"/></svg>'
 
+const person = () => ({ who: state.who, hair: state.hair, dye: state.dye })
 function paintAvatar() {
   const names = RAIL_ORDER.filter((s) => state.worn[s]).map((s) => ITEMS.get(state.worn[s]).name)
   avatar.setAttribute('aria-label', names.length ? `Avatar wearing ${names.join(', ')}` : 'Avatar in a plain base layer')
-  return drawAvatar(avatar, state.who, state.worn, lookOf)
+  return drawAvatar(avatar, person(), state.worn, lookOf)
 }
 
 function renderRail() {
@@ -122,7 +158,7 @@ function renderChips() {
 }
 function renderGrid() {
   const items = CLOSET[tab].groups.filter((g) => !group || g.name === group).flatMap((g) => g.items)
-  grid.innerHTML = items.map((it) => `<button type="button" class="tile" data-id="${it.id}"><span class="pic"><canvas width="300" height="300"></canvas><i class="edit">${PENCIL}</i></span><span class="name">${it.name}</span></button>`).join('')
+  grid.innerHTML = items.map((it) => `<div class="tile" data-id="${it.id}"><button type="button" class="try"><span class="pic"><canvas width="300" height="300"></canvas><i class="edit">${PENCIL}</i></span><span class="name">${it.name}</span></button><button type="button" class="add">${PLUS}</button></div>`).join('')
   grid.scrollTop = 0
   markTiles()
   for (const tile of grid.children) drawThumb(tile.querySelector('canvas'), ITEMS.get(tile.dataset.id), lookOf(tile.dataset.id))
@@ -132,16 +168,100 @@ function markTiles() {
     const on = isWorn(tile.dataset.id)
     const { name } = ITEMS.get(tile.dataset.id)
     tile.classList.toggle('on', on)
-    tile.setAttribute('aria-pressed', on)
-    tile.setAttribute('aria-label', on ? `${name}, wearing. Edit` : `Put on ${name}`)
+    const [pick, add] = tile.children
+    pick.setAttribute('aria-pressed', on)
+    pick.setAttribute('aria-label', on ? `${name}, wearing. Edit` : `Try on ${name}`)
+    add.setAttribute('aria-pressed', owns(tile.dataset.id))
+    add.setAttribute('aria-label', `${name} in my closet`)
   }
+  // Leaving with something that is not hers yet needs a decision.
+  const some = trying().length > 0
+  $('finish').textContent = some ? 'Wear it' : 'My closet'
+  $('leave').hidden = !some
 }
-function renderCast() {
-  cast.innerHTML = CHARACTERS.map((c) => `<button type="button" data-who="${c.id}" aria-label="${c.look}"><canvas width="132" height="132"></canvas></button>`).join('')
-  for (const b of cast.children) drawFace(b.firstChild, b.dataset.who)
-  markCast()
+
+/* ---------- character and hair ---------- */
+
+const face = (attr, id, name, label = name) => `<button type="button" data-${attr}="${id}" aria-label="${label}"><canvas width="132" height="132"></canvas>${name ? `<span>${name}</span>` : ''}</button>`
+function renderMe() {
+  drawFace($('me').firstElementChild, person(), 1.1)
+  if (panel !== 'me') return
+  if (!cast.children.length) {
+    cast.innerHTML = CHARACTERS.map((c) => face('who', c.id, '', c.look)).join('')
+    $('hair').innerHTML = HAIR.map((h) => face('hair', h.id, h.name)).join('')
+    $('dyes').innerHTML = [{ id: '', name: 'Natural' }, ...HAIR_COLORS].map((h) => `<button type="button" class="paint" data-dye="${h.id}" aria-label="${h.name}"></button>`).join('')
+  }
+  const c = CHARACTERS.find((p) => p.id === state.who)
+  for (const b of cast.children) {
+    b.setAttribute('aria-pressed', b.dataset.who === state.who)
+    drawFace(b.firstChild, cleanPerson({ who: b.dataset.who }))
+  }
+  for (const b of $('hair').children) {
+    b.hidden = b.dataset.hair === 'scarf' && !c.scarf
+    b.setAttribute('aria-pressed', b.dataset.hair === state.hair)
+    if (!b.hidden) drawFace(b.firstChild, cleanPerson({ ...person(), hair: b.dataset.hair }))
+  }
+  for (const b of $('dyes').children) {
+    const rgb = HAIR_COLORS.find((h) => h.id === b.dataset.dye)?.rgb ?? c.color
+    b.style.setProperty('--paint', `rgb(${rgb})`)
+    b.setAttribute('aria-pressed', b.dataset.dye === (state.dye ?? ''))
+    b.disabled = state.hair === 'scarf'
+  }
+  $('bare').disabled = !state.worn.hat && state.hair !== 'scarf'
 }
-const markCast = () => { for (const b of cast.children) b.setAttribute('aria-pressed', b.dataset.who === state.who) }
+function restylePerson(patch, text) {
+  Object.assign(state, cleanPerson({ ...person(), ...patch }))
+  paintAvatar()
+  renderMe()
+  save()
+  say(text)
+}
+
+/* ---------- decorating the closet ---------- */
+
+function renderDecor() {
+  $('parts').innerHTML = DECOR.filter((d) => d.color || d.pick).map((d) => `<button type="button" class="chip" data-part="${d.id}" aria-pressed="${d.id === part}">${d.name}</button>`).join('')
+  const d = DECOR.find((p) => p.id === part)
+  const now = state.decor[part]
+  $('choices').className = d.color ? 'paints' : 'words'
+  $('choices').setAttribute('aria-label', d.name)
+  $('choices').innerHTML = d.color
+    ? ROOM_PAINTS.map((p) => { const [name, shade] = p.split(' '); return `<button type="button" class="paint" data-choice="${p}" aria-pressed="${p === now}" aria-label="${colorName(name)}, shade ${shade}" style="--paint:${css(name, +shade)}"></button>` }).join('')
+    : Object.entries(d.options ?? { on: 'Show', off: 'Hide' }).map(([id, name]) => `<button type="button" class="btn" data-choice="${id}" aria-pressed="${id === now}">${name}</button>`).join('')
+}
+
+function openSheet(name) {
+  hideTip(false)
+  panel = name
+  room.classList.add('sheeted')
+  $('about-me').hidden = name !== 'me'
+  $('about-closet').hidden = name !== 'decor'
+  sheet.setAttribute('aria-label', name === 'me' ? 'Character and hair' : 'Decorate the closet')
+  name === 'me' ? renderMe() : renderDecor()
+  settleFocus()
+  $('sheet-done').focus({ preventScroll: true })
+  aim()
+}
+function closeSheet() {
+  if (!panel) return
+  const back = panel === 'me' ? 'me' : 'decorate'
+  panel = null
+  room.classList.remove('sheeted')
+  settleFocus()
+  $(back).focus({ preventScroll: true })
+  aim()
+}
+// Only what is on screen can be reached.
+function settleFocus() {
+  const busy = !!(editing || panel)
+  rail.inert = home || !!panel
+  closet.inert = $('go').inert = home || busy
+  $('bar').inert = $('pieces').inert = $('decorate').inert = !home || busy
+  $('me').inert = $('cards-open').inert = busy
+  editor.inert = !editing
+  sheet.inert = !panel
+}
+
 const say = (text) => { $('say').textContent = text }
 
 /* ---------- dressing ---------- */
@@ -159,22 +279,17 @@ function putOn(id, teach = true) {
   changed()
   say(`${it.name} on`)
   rail.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' })
-  if (teach && !state.tipSeen) showTip(id)
+  if (teach && !state.tipSeen && !home) showTip(id)
 }
 function changed() {
   paintAvatar()
   renderRail()
   markTiles()
+  if (panel) renderMe()
   save()
 }
 
-function become(who) {
-  state.who = who
-  markCast()
-  paintAvatar()
-  save()
-  say(CHARACTERS.find((c) => c.id === who).look)
-}
+const become = (who) => restylePerson({ who }, CHARACTERS.find((c) => c.id === who).look)
 
 /* ---------- swipe the figure to mix and match ---------- */
 
@@ -211,7 +326,7 @@ function showSwipeTip() {
   tip.textContent = 'Swipe the figure to mix and match.'
   tip.hidden = false
   tip.style.left = '50%'
-  tip.style.top = 'calc(55% - 52px)'
+  tip.style.top = 'calc(55% - 92px)'
 }
 function showDragTip() {
   tip.className = 'low'
@@ -255,7 +370,7 @@ function queuePaint() {
     queued = false
     // Catch anything that changed while the figure was being drawn.
     const id = editing
-    if (id) for (const c of room.querySelectorAll(`[data-id="${id}"] canvas`)) drawThumb(c, ITEMS.get(id), lookOf(id))
+    if (id) for (const c of room.querySelectorAll(`:is(#rail, #grid) [data-id="${id}"] canvas`)) drawThumb(c, ITEMS.get(id), lookOf(id))
     if (id && painted !== JSON.stringify(state.looks[id])) {
       painted = JSON.stringify(state.looks[id])
       queuePaint()
@@ -303,8 +418,7 @@ function openEditor(id, from) {
   refreshEditor()
   fabrics.set(ITEMS.get(id).fabrics.indexOf(lookOf(id).fabric))
   room.classList.add('editing')
-  editor.inert = false
-  closet.inert = true
+  settleFocus()
   for (const b of rail.querySelectorAll('button')) b.classList.toggle('on', b.dataset.id === id)
   rail.querySelector('.on')?.scrollIntoView({ block: 'nearest' })
   $('ed-name').focus({ preventScroll: true })
@@ -315,10 +429,9 @@ function closeEditor() {
   const id = editing
   editing = null
   room.classList.remove('editing')
-  editor.inert = true
-  closet.inert = false
+  settleFocus()
   for (const b of rail.querySelectorAll('.on')) b.classList.remove('on')
-  const back = opener?.isConnected ? opener : room.querySelector(`[data-id="${id}"]`)
+  const back = opener?.isConnected ? opener : home ? $('store') : rail.querySelector(`[data-id="${id}"]`)
   ;(back ?? tabs.children[tab]).focus({ preventScroll: true })
   opener = null
   aim()
@@ -331,42 +444,59 @@ function layoutArcs() {
   fabrics.layout({ radius: R - 32, top: 32, space: 10 })
 }
 
-/* ---------- finish look: the stage opens like a pair of closet doors ---------- */
+/* ---------- between the closet and the store: the stage closes and opens like closet doors ---------- */
 
 let act = 0
-async function finish() {
+async function goHome() {
   const mine = ++act
   closeEditor()
+  closeSheet()
   hideTip(false)
-  finale = true
-  room.classList.add('finishing')
-  for (const el of [rail, cast, closet, $('finish')]) el.inert = true
-  $('bar').inert = $('pieces').inert = false
+  home = true
+  before = {}
+  room.classList.add('home')
+  settleFocus()
   aim()
   // Paint the closet while the doors draw themselves in.
-  const painted = closetRoom.render()
-  await Promise.all([painted, new Promise((done) => setTimeout(done, 550))])
+  await Promise.all([closetRoom.render(), new Promise((done) => setTimeout(done, 550))])
   if (mine !== act) return
-  room.classList.add('finished')
-  $('keep').focus({ preventScroll: true })
-  if (!state.dragged) setTimeout(() => mine === act && !state.dragged && !deck.open && showDragTip(), 1100)
-  say(`Look finished. ${avatar.getAttribute('aria-label')} in the closet`)
+  room.classList.add('open')
+  if (!state.dragged) setTimeout(() => mine === act && !state.dragged && !deck.open && !panel && !editing && showDragTip(), 1100)
 }
-function backToDressing() {
-  if (!finale) return
+function goShopping(slot) {
+  if (!home) return
   act++
   closetRoom.pick.cancel()
+  closeEditor()
+  closeSheet()
   hideTip(false)
-  finale = false
-  $('bar').inert = $('pieces').inert = true
-  room.classList.remove('finishing', 'finished')
-  for (const el of [rail, cast, closet, $('finish')]) el.inert = false
-  $('finish').focus({ preventScroll: true })
+  home = false
+  before = { ...state.worn }
+  room.classList.remove('home', 'open')
+  settleFocus()
+  const i = CLOSET.findIndex((c) => c.groups.some((g) => g.slot === slot))
+  if (i >= 0) chooseTab(i)
+  markTiles()
+  tabs.children[tab].focus({ preventScroll: true })
   aim()
+  if (!state.swiped) showSwipeTip()
+}
+function leaveStore(keep) {
+  const got = trying().map((id) => ITEMS.get(id).name)
+  if (keep) own(Object.values(state.worn))
+  else state.worn = keptOutfit()
+  changed()
+  goHome()
+  $('store').focus({ preventScroll: true })
+  say(!got.length ? 'Back in your closet' : keep ? `${got.join(', ')} added to your closet` : `Left ${got.join(', ')} in the store`)
 }
 
 const closetRoom = createClosetRoom({ stage, scene: $('scene'), avatar, layer: $('pieces'), racks: $('racks') }, {
   worn: () => state.worn,
+  owned: owns,
+  decor: () => state.decor,
+  edit: (id) => openEditor(id, null),
+  shop: goShopping,
   lookOf,
   putOn: withItem,
   lift: () => hideTip(false),
@@ -386,13 +516,14 @@ const closetRoom = createClosetRoom({ stage, scene: $('scene'), avatar, layer: $
 
 const deck = createDeck($('deck'), {
   wear(card) {
-    state.who = card.who
+    Object.assign(state, cleanPerson(card))
     state.worn = { ...card.worn }
+    own(Object.values(card.worn))
     Object.assign(state.looks, structuredClone(card.looks))
-    markCast()
     renderGrid()
     changed()
-    if (finale) closetRoom.render()
+    renderMe()
+    if (home) closetRoom.render()
     say('Wearing the look from this card')
   },
   count(n) {
@@ -403,18 +534,67 @@ $('cards-open').addEventListener('click', () => { hideTip(false); deck.list() })
 $('keep').addEventListener('click', () => {
   hideTip(false)
   if (!Object.keys(state.worn).length) return say('Put something on her first')
-  deck.keep(makeCard(state.who, state.worn, lookOf))
+  deck.keep(makeCard(person(), state.worn, lookOf))
 })
 
 /* ---------- events ---------- */
 
-$('finish').addEventListener('click', finish)
-$('restyle').addEventListener('click', backToDressing)
+$('finish').addEventListener('click', () => leaveStore(true))
+$('leave').addEventListener('click', () => leaveStore(false))
+$('store').addEventListener('click', () => goShopping())
+$('me').addEventListener('click', () => openSheet('me'))
+$('decorate').addEventListener('click', () => openSheet('decor'))
+$('sheet-done').addEventListener('click', closeSheet)
+$('hair').addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (b) restylePerson({ hair: b.dataset.hair }, HAIR.find((h) => h.id === b.dataset.hair).name)
+})
+$('dyes').addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (b) restylePerson({ dye: b.dataset.dye || null }, b.getAttribute('aria-label'))
+})
+$('bare').addEventListener('click', () => {
+  delete state.worn.hat
+  if (state.hair === 'scarf') state.hair = 'own'
+  changed()
+  if (home) closetRoom.render()
+  $('sheet-done').focus({ preventScroll: true })
+  say('Hats and head scarf off')
+})
+$('parts').addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (!b) return
+  part = b.dataset.part
+  const at = $('parts').scrollLeft
+  renderDecor()
+  $('parts').scrollLeft = at
+  const now = $('parts').querySelector(`[data-part=${part}]`)
+  now.scrollIntoView({ block: 'nearest', inline: 'center' })
+  now.focus({ preventScroll: true })
+  aim()
+})
+$('choices').addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (!b) return
+  state.decor[part] = b.dataset.choice
+  for (const o of $('choices').children) o.setAttribute('aria-pressed', o === b)
+  closetRoom.render()
+  decorateCards(state.decor)
+  save()
+})
 
 grid.addEventListener('click', (e) => {
   const tile = e.target.closest('.tile')
   if (!tile) return
-  isWorn(tile.dataset.id) ? openEditor(tile.dataset.id, tile) : putOn(tile.dataset.id)
+  const { id } = tile.dataset
+  if (e.target.closest('.add')) {
+    owns(id) ? state.owned = state.owned.filter((o) => o !== id) : own([id])
+    markTiles()
+    save()
+    return say(`${ITEMS.get(id).name} ${owns(id) ? 'added to' : 'taken out of'} your closet`)
+  }
+  const pick = tile.firstElementChild
+  isWorn(id) ? openEditor(id, pick) : putOn(id)
 })
 rail.addEventListener('click', (e) => {
   const b = e.target.closest('button')
@@ -432,12 +612,13 @@ const onFigure = (e) => {
 let swipe = null
 let swiped = false
 stage.addEventListener('pointerdown', (e) => {
-  swiped = false
-  if (finale) return room.classList.contains('finished') && closetRoom.pick.down(e)
-  swipe = e.target.closest('#rail, #cast, button') || editing || finale ? null : { x: e.clientX, y: e.clientY }
+  // A touch that starts in the closet is handled there, not as a click.
+  swiped = home && !editing && !panel
+  if (swiped) return room.classList.contains('open') && closetRoom.pick.down(e)
+  swipe = e.target.closest('#rail, button') || editing || panel || home ? null : { x: e.clientX, y: e.clientY }
 })
 stage.addEventListener('pointermove', (e) => {
-  if (finale) return closetRoom.pick.move(e)
+  if (home) return closetRoom.pick.move(e)
   if (!swipe) return
   const [dx, dy] = [e.clientX - swipe.x, e.clientY - swipe.y]
   if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy) * 1.4) return
@@ -451,7 +632,8 @@ for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, 
   type === 'pointerup' ? closetRoom.pick.up(e) : closetRoom.pick.cancel()
 })
 stage.addEventListener('click', (e) => {
-  if (e.target.closest('#rail, #cast, button') || swiped || finale) return
+  if (e.target.closest('#rail, #top, button') || swiped) return
+  if (panel) return closeSheet()
   const id = itemAt(...onFigure(e))
   id ? openEditor(id, null) : closeEditor()
 })
@@ -497,16 +679,17 @@ $('off').addEventListener('click', () => {
   delete state.worn[it.slot]
   closeEditor()
   changed()
+  if (home) closetRoom.render()
   say(`${it.name} off`)
 })
-addEventListener('keydown', (e) => e.key === 'Escape' && !deck.open && (finale ? backToDressing() : closeEditor()))
+addEventListener('keydown', (e) => e.key === 'Escape' && !deck.open && (editing ? closeEditor() : panel ? closeSheet() : home || leaveStore(false)))
 
-// The closet opens taller by tapping or dragging its handle.
+// The store opens taller by tapping or dragging its handle.
 function stretch(tall) {
   closet.classList.toggle('tall', tall)
-  $('finish').hidden = tall
+  $('go').hidden = tall
   grip.setAttribute('aria-expanded', tall)
-  grip.setAttribute('aria-label', tall ? 'Shrink closet' : 'Expand closet')
+  grip.setAttribute('aria-label', tall ? 'Shrink store' : 'Expand store')
   hideTip(false)
   aim()
 }
@@ -532,21 +715,21 @@ grip.addEventListener('click', () => {
 
 /* ---------- start ---------- */
 
-let settled = false
+let laidOut = false
 const resized = new ResizeObserver(() => {
   layoutArcs()
-  if (settled) hideTip(false)
-  settled = true
+  if (laidOut) hideTip(false)
+  laidOut = true
   aim()
 })
 
 restore()
+decorateCards(state.decor)
 renderTabs()
 renderChips()
 renderGrid()
 renderRail()
-renderCast()
+renderMe()
 resized.observe(room)
 paintAvatar().then(() => room.classList.add('ready'))
-if (!state.swiped) showSwipeTip()
-$('bar').inert = $('pieces').inert = true
+goHome()

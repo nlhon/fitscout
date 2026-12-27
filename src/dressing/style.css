@@ -30,11 +30,6 @@ button { margin: 0; padding: 0; border: 0; background: none; cursor: pointer; us
 }
 #rail::-webkit-scrollbar, #tabs::-webkit-scrollbar, #chips::-webkit-scrollbar { display: none; }
 #rail button { display: block; width: 82px; padding: 7px 4px 6px; text-align: center; border: 1px solid transparent; background: rgb(255 255 255 / 0.82); }
-#cast { position: absolute; z-index: 1; right: 12px; top: 56px; display: grid; gap: 10px; transition: opacity 0.2s, visibility 0.2s; }
-#cast button { width: 46px; height: 46px; padding: 0; overflow: hidden; border-radius: 50%; background: var(--tile); box-shadow: 0 0 0 1px var(--line); }
-#cast button[aria-pressed='true'] { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--ink); }
-#cast canvas { width: 100%; height: 100%; }
-.editing #cast { opacity: 0; visibility: hidden; }
 #rail .on { border-color: var(--ink); background: #fff; }
 #rail .pic { display: block; width: 46px; height: 46px; margin: 0 auto 4px; background: var(--tile); }
 #rail .name { display: block; font-size: 11px; line-height: 1.15; letter-spacing: 0.02em; text-transform: uppercase; }
@@ -45,15 +40,27 @@ canvas { display: block; }
 .pic canvas { width: 100%; height: 100%; }
 .pic.empty { outline: 1px dashed #999; outline-offset: -4px; }
 
-#finish { position: absolute; z-index: 1; height: 40px; padding: 0 14px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; }
-#finish { right: 12px; bottom: calc(45% + 12px); transition: opacity 0.2s, visibility 0.2s; }
-.editing #finish { opacity: 0; visibility: hidden; }
+#go { position: absolute; z-index: 1; right: 12px; bottom: calc(45% + 12px); display: grid; gap: 8px; transition: opacity 0.2s, visibility 0.2s; }
+#go button { height: 40px; padding: 0 14px; background: #fff; box-shadow: inset 0 0 0 1px var(--ink); font-size: 13px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; }
+#go #finish { background: var(--ink); color: #fff; }
+:is(.editing, .sheeted) #go, .sheeted #rail { opacity: 0; visibility: hidden; }
 
-/* Finished look: the white stage is a pair of doors with the room behind */
+/* Always at hand: who she is, the closet's looks and the cards */
+#top button { position: absolute; z-index: 1; top: 10px; height: 40px; font-size: 14px; font-weight: 600; transition: opacity 0.2s, visibility 0.2s; }
+#top #me { right: 12px; top: 56px; width: 48px; height: 48px; overflow: hidden; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px var(--ink); }
+.home #top #me { right: auto; left: 12px; top: 10px; }
+#me canvas { width: 100%; height: 100%; }
+#top #decorate { left: 70px; top: 14px; padding: 0 14px; background: #fff; }
+#room:not(.home) #decorate { opacity: 0; visibility: hidden; }
+#top #cards-open { right: 6px; top: 6px; padding: 0 8px; }
+.home #top #cards-open { right: 12px; top: 14px; padding: 0 14px; background: #fff; }
+:is(.editing, .sheeted) #top button { opacity: 0; visibility: hidden; }
+
+/* The closet: the white stage is a pair of doors with the room behind */
 #scene { position: absolute; left: 0; top: 0; width: 1800px; height: 2400px; transform-origin: 0 0; visibility: hidden; }
-.finishing #scene { visibility: visible; }
+.home #scene { visibility: visible; }
 #pieces { position: absolute; left: 0; top: 0; width: 1800px; height: 2400px; transform-origin: 0 0; visibility: hidden; }
-.finishing #pieces { visibility: visible; }
+.home #pieces { visibility: visible; }
 .piece { position: absolute; cursor: grab; touch-action: none; }
 .piece canvas { position: absolute; left: 50%; translate: -50% 0; pointer-events: none; transition: transform 0.2s var(--ease); }
 .piece:hover canvas { transform: translateY(6px); }
@@ -61,8 +68,8 @@ canvas { display: block; }
 .lifted { opacity: 0; }
 .more { position: absolute; width: calc(38px * var(--unit)); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: #fff; box-shadow: 0 0 0 5px #111; display: grid; place-items: center; }
 .more svg { width: 58%; fill: none; stroke: #111; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.finishing #stage { touch-action: none; }
-.finishing #avatar { pointer-events: none; }
+.home #stage { touch-action: none; }
+.home #avatar { pointer-events: none; }
 .dragging, .dragging * { cursor: grabbing !important; }
 .ghost { position: absolute; z-index: 3; left: 0; top: 0; pointer-events: none; filter: drop-shadow(0 10px 10px rgb(0 0 0 / 0.35)); transition: opacity 0.12s; }
 .ghost.on { opacity: 0; }
@@ -76,25 +83,22 @@ canvas { display: block; }
 }
 #doors i + i::before { transform: scaleX(-1); }
 #doors i::after { content: ''; position: absolute; inset: 7% 16% 7%; border: 1px solid #cfcfcf; box-shadow: inset 0 0 0 7px #fff, inset 0 0 0 8px #dedede; opacity: 0; transition: opacity 0.4s; }
-.finishing #doors i::before, .finishing #doors i::after { opacity: 1; }
-.finished #doors i { transform: rotateY(-112deg); transition: transform 1.1s cubic-bezier(0.5, 0, 0.2, 1); }
-.finished #doors i + i { transform: rotateY(112deg); }
+.home #doors i::before, .home #doors i::after { opacity: 1; }
+#room.open #doors i { transform: rotateY(-112deg); transition: transform 1.1s cubic-bezier(0.5, 0, 0.2, 1); }
+#room.open #doors i + i { transform: rotateY(112deg); }
 #rail, #stage h1, #stage::after { transition: opacity 0.25s; }
-.finishing :is(#rail, #cast, #finish, h1), .finishing #stage::after { opacity: 0; pointer-events: none; }
-.finishing #closet { transform: translateY(105%); }
+.home :is(#rail, #go, h1), .home #stage::after { opacity: 0; pointer-events: none; }
+.home #closet { transform: translateY(105%); }
 #bar { position: absolute; z-index: 2; inset: auto 0 0; padding: 10px 12px 14px; display: grid; gap: 10px; background: #fff; opacity: 0; visibility: hidden; }
-.finished #bar { opacity: 1; visibility: visible; transition: opacity 0.3s 0.8s; }
+#room.open #bar { opacity: 1; visibility: visible; transition: opacity 0.3s 0.8s; }
 #racks { display: flex; justify-content: center; }
 #racks button { flex: 0 1 auto; height: 38px; padding: 0 10px; color: #6f6f6f; font-size: 15px; }
 #racks button[aria-pressed='true'] { color: var(--ink); background: linear-gradient(var(--ink), var(--ink)) 50% calc(100% - 5px) / calc(100% - 20px) 1px no-repeat; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pair button { height: 46px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--ink); }
-#keep { background: var(--ink); color: #fff; }
-#cards-open { position: absolute; z-index: 1; right: 6px; top: 6px; height: 40px; padding: 0 8px; font-size: 14px; font-weight: 600; transition: opacity 0.2s, visibility 0.2s; }
-.editing #cards-open { opacity: 0; visibility: hidden; }
-.finishing #cards-open { right: 10px; top: 10px; padding: 0 14px; background: #fff; }
+#store { background: var(--ink); color: #fff; }
 
-/* Closet */
+/* Store */
 #closet {
   position: absolute; z-index: 2; inset: auto 0 0; height: 45%; display: flex; flex-direction: column;
   background: #fff; border-top: 1px solid var(--line);
@@ -116,13 +120,46 @@ canvas { display: block; }
   flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 2px 16px 24px;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; align-content: start;
 }
-.tile { text-align: left; }
+.tile { position: relative; }
+.try { display: block; width: 100%; text-align: left; }
+/* In the corner of the picture, with a comfortable area to tap */
+.add { position: absolute; right: 0; top: 0; width: 44px; aspect-ratio: 1; display: grid; place-items: center; }
+.add svg { width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #8a8a8a; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.add[aria-pressed='true'] svg { background: var(--ink); stroke: #fff; box-shadow: none; }
+.add:not([aria-pressed='true']) .tick, .add[aria-pressed='true'] .plus { display: none; }
 .tile .pic { position: relative; display: block; aspect-ratio: 1; background: var(--tile); }
 .tile.on .pic { background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink); }
 .tile .name { display: block; padding-top: 5px; font-size: 13px; }
-.edit { display: none; position: absolute; right: 6px; top: 6px; width: 26px; height: 26px; background: var(--ink); place-items: center; }
+.edit { display: none; position: absolute; left: 7px; top: 9px; width: 26px; height: 26px; background: var(--ink); place-items: center; }
 .on .edit { display: grid; }
 .edit svg { width: 15px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+
+/* Character and decorating */
+#sheet { position: absolute; z-index: 2; inset: auto 0 0; padding: 14px 0 16px; background: #fff; border-top: 1px solid var(--line); transform: translateY(105%); visibility: hidden; transition: transform 0.4s var(--ease), visibility 0s 0.4s; }
+.sheeted #sheet { transform: none; visibility: visible; transition: transform 0.4s var(--ease); }
+#sheet > div:not(.row) { display: grid; gap: 14px; }
+#sheet .row { padding: 16px 16px 0; }
+.faces, .paints, #parts { display: flex; overflow-x: auto; scrollbar-width: none; padding: 4px 16px; }
+.faces::-webkit-scrollbar, .paints::-webkit-scrollbar, #parts::-webkit-scrollbar { display: none; }
+.faces { gap: 14px; }
+.faces button { flex: none; width: 60px; font-size: 12px; line-height: 1.2; text-align: center; }
+.faces canvas { width: 56px; height: 56px; margin: 0 auto 6px; border-radius: 50%; background: var(--tile); box-shadow: 0 0 0 1px var(--line); }
+#cast { justify-content: space-between; gap: 10px; }
+#cast button { flex: 0 1 60px; }
+#cast canvas { width: min(56px, 100%); height: auto; margin-bottom: 0; }
+.faces [aria-pressed='true'] canvas { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+.paints { gap: 12px; }
+.paint { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--paint); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.18); }
+.paint[aria-pressed='true'] { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.18), 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+.paint:disabled { opacity: 0.3; cursor: default; }
+#parts { gap: 8px; }
+#choices { min-height: 92px; }
+#choices.paints { flex-wrap: wrap; justify-content: center; gap: 12px; }
+.words { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; align-items: center; padding: 0 16px; }
+.words .btn { font-size: 14px; padding: 0 4px; }
+.words .btn[aria-pressed='true'] { background: var(--ink); color: #fff; }
+.btn:disabled { opacity: 0.35; cursor: default; }
+#about-closet:not([hidden]) + .row #bare { display: none; }
 
 /* Edit panel: the top of a very large circle, with everything on arcs */
 #editor {
@@ -248,8 +285,9 @@ canvas { display: block; }
 
 /* Short screens: tighten the panel so the clothes stay in view */
 @media (max-height: 700px) {
-  #cast { gap: 6px; }
-  #cast button { width: 38px; height: 38px; }
+  #sheet > div:not(.row) { gap: 8px; }
+  .faces canvas, #cast canvas { width: 46px; height: 46px; }
+  .paint { width: 34px; height: 34px; }
   .controls { gap: 9px; padding-bottom: 12px; }
   .actions button { height: 38px; }
   /* Tuck and the two buttons share one row. */

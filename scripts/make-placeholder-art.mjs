@@ -421,54 +421,68 @@ const PRINTS = {
 
 // The figure stands at x 900 with feet near y 2020. A phone shows about
 // x 360 to 1440, so the closet lives there and the walls fill wider screens.
-function closetRoom(w, h) {
+// The closet in separate see-through layers. The ones in greys take any color.
+function closetLayers(w, h) {
+  const layers = {}
+  let s = ''
+  const done = (name) => { layers[name] = s; s = '' }
   const ink = `stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"`
   const shape = (d, fill, more = '') => `<path d="${d}" fill="${fill}" ${ink} ${more}/>`
   const box = (x, y, bw, bh, fill) => shape(`M${x} ${y}h${bw}v${bh}h${-bw}Z`, fill)
   const thin = (d, c = INK, sw = 3, o = 0.6) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" opacity="${o}"/>`
   const smooth = (...pts) => curve(pts, true)
-  let s = ''
 
-  // Papered wall
-  s += `<rect width="${w}" height="${h}" fill="#f0a7bd"/>`
+  // Wall, and the papers that go over it
+  s += `<rect width="${w}" height="${h}" fill="#dcdcdc"/>`
+  done('wall')
   for (let row = 0; row < 10; row++) for (let col = 0; col < 12; col++) {
     const [x, y] = [col * 160 + (row % 2) * 80, row * 200 + 60]
     if (x > 330 && x < 1470) continue
     s += `<g transform="translate(${x} ${y}) rotate(${(row * 47 + col * 31) % 60 - 30})"><path d="M0 0q-20 60 10 120" fill="none" stroke="#2f7d6b" stroke-width="5"/><path d="M-4 50q-44 -6 -52 -38q40 0 52 38M2 78q42 -2 54 -36q-44 0 -54 36" fill="#3f9d84" stroke="#1f5d4f" stroke-width="3"/><circle r="26" fill="#e8415f" stroke="#8d1f38" stroke-width="4"/><path d="M-12 4q2 -18 16 -14q12 6 2 16q-10 6 -12 -4M-20 -6q12 -20 32 -10" fill="none" stroke="#ffd0d8" stroke-width="4" stroke-linecap="round"/></g>`
   }
 
+  done('paper-roses')
+  for (let x = 0; x < w; x += 90) s += `<path d="M${x} 0h34v1830h-34Z" fill="#fff" opacity=".5"/><path d="M${x + 50} 0V1830" stroke="#fff" stroke-width="5" opacity=".5"/>`
+  done('paper-stripes')
+  for (let row = 0; row < 14; row++) for (let col = 0; col < 14; col++) {
+    const [x, y, r0] = [col * 140 + (row % 2) * 70, row * 140 + 40, (row * 7 + col * 5) % 3 ? 15 : 28]
+    s += `<path d="M${Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2 + row; const q = i % 2 ? r0 * 0.45 : r0; return `${n(x + Math.cos(a) * q)} ${n(y + Math.sin(a) * q)}` }).join('L')}Z" fill="#fff6cf" stroke="#fff6cf" stroke-width="6" stroke-linejoin="round" opacity=".9"/>`
+  }
+  done('paper-stars')
+
   // Floorboards
-  s += `<rect y="1830" width="${w}" height="${h - 1830}" fill="#c9793f"/>`
-  for (let i = -14; i <= 14; i++) s += thin(`M${900 + i * 95} 1830L${900 + i * 190} ${h}`, '#6b3412', 4, 0.7)
-  for (const [x, y, l] of [[300, 1900, 90], [1330, 1950, 120], [620, 2290, 190], [1120, 2330, 180], [240, 2140, 150], [1480, 2160, 170], [820, 1865, 80]]) s += thin(`M${x} ${y}h${l}`, '#6b3412', 4, 0.6)
+  s += `<rect y="1830" width="${w}" height="${h - 1830}" fill="#dcdcdc"/>`
+  for (let i = -14; i <= 14; i++) s += thin(`M${900 + i * 95} 1830L${900 + i * 190} ${h}`, '#5a5a5a', 4, 0.6)
+  for (const [x, y, l] of [[300, 1900, 90], [1330, 1950, 120], [620, 2290, 190], [1120, 2330, 180], [240, 2140, 150], [1480, 2160, 170], [820, 1865, 80]]) s += thin(`M${x} ${y}h${l}`, '#5a5a5a', 4, 0.5)
+
+  done('floor')
 
   // Inside of the closet
-  s += '<rect x="400" y="110" width="1000" height="1720" fill="#7fbdb5"/>'
-  for (let x = 470; x < 1400; x += 72) s += thin(`M${x} 110V1830`, '#3d7f79', 4, 0.5)
-  s += '<path d="M400 110h1000v1720h-54V190H454v1640h-54Z" fill="#1e4a4b" opacity=".28"/>'
+  s += '<rect x="400" y="110" width="1000" height="1720" fill="#dcdcdc"/>'
+  for (let x = 470; x < 1400; x += 72) s += thin(`M${x} 110V1830`, '#6a6a6a', 4, 0.5)
+  s += '<path d="M400 110h1000v1720h-54V190H454v1640h-54Z" fill="#000" opacity=".2"/>'
 
-  // Top shelf, with luggage, boxes and books. The gaps are for the hats.
-  s += '<rect x="400" y="326" width="1000" height="60" fill="#1e4a4b" opacity=".25"/>'
-  s += box(400, 298, 1000, 28, '#e7a64e')
+  done('inside')
+
+  // Shelf, rail, drawers for bags, and wide shelves for shoes
+  s += '<rect x="400" y="326" width="1000" height="60" fill="#000" opacity=".18"/><rect x="404" y="1352" width="262" height="478" fill="#000" opacity=".2"/>'
+  s += box(400, 298, 1000, 28, '#dcdcdc') + shape('M400 392h1000v18H400Z', '#a9a9a9') + thin('M410 397h980', '#f2f2f2', 4, 0.9)
+  s += box(404, 1352, 246, 478, '#cacaca') + box(396, 1330, 264, 24, '#eaeaea')
+  for (const y of [1374, 1528, 1682]) s += box(420, y, 214, 134, '#dcdcdc') + thin(`M436 ${y + 22}q80 8 170 0M440 ${y + 112}q90 -8 176 0`, '#8a8a8a', 3, 0.6)
+  s += box(1092, 1330, 304, 500, '#cacaca') + box(1084, 1316, 320, 26, '#eaeaea') + box(1106, 1564, 276, 20, '#eaeaea')
+  done('furniture')
+
+  // Things that keep their own colors. The gaps on the shelf are for the hats.
+  for (const [y, hh] of [[1344, 220], [1586, 232]]) s += box(1108, y, 272, hh, '#fdf3dd') + `<path d="M1108 ${y}h272v26h-250v${hh - 26}h-22Z" fill="#b98a4e" opacity=".22"/>`
+  for (const y of [1374, 1528, 1682]) s += shape(smooth([514, y + 66], [527, y + 53], [540, y + 66], [527, y + 79]), '#f6e3b8')
   s += box(638, 176, 176, 122, '#d8433f') + box(638, 212, 176, 14, '#f6d9a8') + thin('M690 176q0 -30 36 -30t36 30', INK, 9, 1)
   s += shape(smooth([986, 298, 1], [986, 196, 1], [1150, 196, 1], [1150, 298, 1]), '#f5c93f') + shape('M976 170h184v34h-184Z', '#f7dd7d') + thin('M1030 204V298M1068 204V298M1106 204V298', '#b8791a', 8, 0.8) + shape('M1068 170q-44 -40 -40 -4q2 10 40 4q38 6 40 -4q4 -36 -40 4Z', '#e2568a')
   for (const [i, c] of ['#3b6fc4', '#f3ead6', '#e0703a', '#7a4fa3'].entries()) s += box(836 + (i % 2) * 6, 274 - i * 24, 122 - i * 6, 24, c)
 
-  // Hanging rail
-  s += shape('M400 392h1000v18H400Z', '#b9642c') + thin('M410 397h980', '#f3c183', 4, 0.9)
-
-  // Left: drawers with a surface for bags
-  s += '<rect x="404" y="1352" width="262" height="478" fill="#1e4a4b" opacity=".3"/>'
-  s += box(404, 1352, 246, 478, '#e58a3c') + box(396, 1330, 264, 24, '#f2b565')
-  for (const y of [1374, 1528, 1682]) s += box(420, y, 214, 134, '#f0a04f') + shape(smooth([514, y + 66], [527, y + 53], [540, y + 66], [527, y + 79]), '#f6e3b8') + thin(`M436 ${y + 22}q80 8 170 0M440 ${y + 112}q90 -8 176 0`, '#a3541a', 3, 0.6)
-
-  // Right: shelves for shoes
-  s += box(1148, 1330, 248, 500, '#4d8f98') + '<rect x="1164" y="1354" width="216" height="462" fill="#2d6470"/>'
-  s += box(1140, 1318, 264, 24, '#f2b565') + box(1164, 1504, 216, 18, '#f2b565') + box(1164, 1662, 216, 18, '#f2b565')
-
   // Frame, skirting and a string of lights
   s += box(342, 60, 58, 1780, '#fbeacb') + box(1400, 60, 58, 1780, '#fbeacb') + box(322, 40, 1156, 70, '#fbeacb') + thin('M370 130V1820M1430 130V1820M350 76H1450', '#c79a5b', 4, 0.8)
   s += box(-10, 1760, 352, 74, '#fbeacb') + box(1458, 1760, 352, 74, '#fbeacb')
+  done('trim')
   s += thin('M400 116Q525 196 650 116Q775 196 900 116Q1025 196 1150 116Q1275 196 1400 116', INK, 4, 0.9)
   for (let i = 0; i < 17; i++) {
     const x = 416 + i * 60.5
@@ -476,7 +490,9 @@ function closetRoom(w, h) {
     s += `<circle cx="${n(x)}" cy="${n(y + 12)}" r="24" fill="#fff3b0" opacity=".45"/>` + shape(smooth([x - 8, y], [x + 8, y], [x + 9, y + 18], [x, y + 28], [x - 9, y + 18]), ['#ffd64f', '#ff8a5c', '#ff9cc4', '#fff3c4'][i % 4])
   }
 
-  // Rug
+  done('lights')
+
+  // Rugs
   for (let i = 0; i <= 34; i++) for (const [y, d] of [[1900, -20], [2250, 24]]) { const x = (y < 2000 ? 510 : 410) + i * (y < 2000 ? 23 : 28.8); s += thin(`M${n(x)} ${y}l${i % 2 ? 4 : -4} ${d}`, '#f7e2b5', 7, 1) }
   const rug = 'M506 1896H1294L1392 2254H408Z'
   s += `<clipPath id="rug"><path d="${rug}"/></clipPath>` + shape(rug, '#d6336c') + '<g clip-path="url(#rug)">'
@@ -485,6 +501,20 @@ function closetRoom(w, h) {
     for (let x = 400; x < 1420; x += dx) s += `<path d="M${x} ${y + hh / 2}l${dx * 0.32} ${-hh * 0.34}l${dx * 0.32} ${hh * 0.34}l${-dx * 0.32} ${hh * 0.34}Z" fill="${spot}" stroke="${INK}" stroke-width="3"/>`
   }
   s += '</g>'
+  done('rug-stripes')
+  s += `<clipPath id="rug2"><path d="${rug}"/></clipPath>` + shape(rug, '#fbf4e4') + '<g clip-path="url(#rug2)">'
+  for (let row = 0, y = 1896; row < 6; row++) {
+    const hh = 48 + row * 5
+    for (let col = 0; col < 12; col++) if ((row + col) % 2) {
+      const at = (c, yy) => { const t = (yy - 1896) / 358; const [l, rr] = [506 - 98 * t, 1294 + 98 * t]; return n(l + ((rr - l) * c) / 12) }
+      s += `<path d="M${at(col, y)} ${y}H${at(col + 1, y)}L${at(col + 1, y + hh)} ${y + hh}H${at(col, y + hh)}Z" fill="#26262b"/>`
+    }
+    y += hh
+  }
+  s += '</g>'
+  done('rug-checks')
+  for (const [rx, c] of [[500, '#f58fb2'], [410, '#fff0c9'], [320, '#f2703d'], [225, '#ffd9e6'], [120, '#e8415f']]) s += `<ellipse cx="900" cy="2070" rx="${rx}" ry="${n(rx * 0.37)}" fill="${c}" stroke="${INK}" stroke-width="4"/>`
+  done('rug-round')
 
   // A cat, keeping an eye on things
   const fur = '#6f7486'
@@ -497,13 +527,17 @@ function closetRoom(w, h) {
   for (const x of [484, 540]) s += `<ellipse cx="${x}" cy="1872" rx="14" ry="15" fill="#f5d547" stroke="${INK}" stroke-width="3"/><ellipse cx="${x}" cy="1872" rx="5" ry="12" fill="#16120f"/><circle cx="${x + 3}" cy="1866" r="3" fill="#fff"/>`
   s += '<path d="M504 1892h16l-8 9Z" fill="#f2a0b5"/>' + thin('M512 1901q-10 12 -20 4M512 1901q10 12 20 4M470 1896l-44 -8M470 1904l-42 6M554 1896l44 -8M554 1904l42 6', INK, 3, 0.9) + thin('M500 1830v18M512 1828v22M524 1830v18M452 1980q18 6 28 0M450 2006q18 6 28 0M572 1980q-18 6 -28 0M576 2006q-18 6 -28 0', '#3d404d', 6, 0.8)
 
+  done('cat')
+
   // A plant, front right
+  s += '<g transform="translate(66 96)">'
   s += '<ellipse cx="1352" cy="2110" rx="92" ry="18" fill="#3a1d10" opacity=".35"/>'
   for (const [turn, len, c] of [[-58, 170, '#2f8a5b'], [56, 176, '#2f8a5b'], [-32, 226, '#48a86f'], [30, 232, '#48a86f'], [-8, 262, '#5fbf7f'], [12, 210, '#3a9a66']])
     s += `<g transform="translate(1352 1976) rotate(${turn})">${shape(`M0 0Q-42 ${-len * 0.5} 0 ${-len}Q42 ${-len * 0.5} 0 0Z`, c)}${thin(`M0 -8V${-len + 20}`, '#1d5c3b', 4, 0.8)}</g>`
   s += shape('M1290 1972h124l-16 138h-92Z', '#f06f4f') + box(1282, 1950, 140, 30, '#f58f6b') + thin('M1302 2030l14 -20l14 20l14 -20l14 20l14 -20l14 20l14 -20', '#fff0c9', 6, 1)
-  // One pass of pencil over the whole picture
-  return s + `<rect width="${w}" height="${h}" fill="url(#pencil)" opacity=".45"/>`
+  s += '</g>'
+  done('plant')
+  return layers
 }
 
 /* ---------- write files ---------- */
@@ -698,16 +732,75 @@ for (const [id, make] of Object.entries(ITEMS)) {
   if (detail) save(`items/${id}.detail.png`, png(detail, legs, CLOTH_SHADE, legs ? shin + main : ''))
   if (back) save(`items/${id}.back.png`, png(back, legs))
 }
+
+// Shoes again, seen from the side, for the closet shelf and the store: on her
+// feet they are too small to recognize. Heel left, toe right, ground at y 300.
+// upper is tinted, detail keeps its own colors.
+const seam = (d, w = 4, c = '#8f8f8f') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`
+const side = (d, inside, shade) => `<path d="${d}" fill="#dcdcdc"/>` + (shade ? `<path d="${shade}" fill="#b9b9b9"/>` : '') + (inside ? `<path d="${inside}" fill="#8a8a8a"/>` : '') + seam(d, 5, '#6e6e6e')
+const outsole = (d, c) => `<path d="${d}" fill="${c}" stroke="#4d4d4d" stroke-width="4" stroke-linejoin="round"/>`
+const threads = (list) => list.map(([x, y, u, v]) => seam(`M${x} ${y}L${u} ${v}`, 9, '#4d4d4d') + seam(`M${x} ${y}L${u} ${v}`, 5.5, '#fff')).join('')
+const PAIRS = {
+  'low-sneakers': {
+    upper: side('M58 142Q50 210 60 268H398Q402 232 362 218Q306 202 262 158L238 122Q226 116 214 126Q150 150 92 124Q70 118 58 142Z', 'M64 140Q76 122 92 126Q150 152 214 128Q150 176 64 140Z', 'M58 200Q50 240 60 268H200Q110 256 58 200Z') + seam('M330 208Q306 232 312 266') + seam('M252 156Q206 200 214 266M98 128Q116 190 100 266'),
+    detail: outsole('M50 262H402Q412 292 392 300H64Q44 294 50 262Z', '#f7f5ef') + seam('M58 280H402', 3, '#b5b0a4') + threads([[232, 152, 262, 140], [246, 172, 280, 158], [264, 190, 300, 176], [286, 206, 322, 192]]),
+  },
+  'chunky-sneakers': {
+    upper: side('M58 120Q50 190 58 244H400Q406 208 362 194Q306 180 262 138L236 100Q224 94 212 104Q150 130 92 102Q68 94 58 120Z', 'M64 118Q76 100 92 104Q150 132 212 106Q150 156 64 118Z', 'M56 180Q50 220 58 244H210Q110 236 56 180Z') + seam('M330 184Q300 212 306 242M150 128Q210 180 300 222M96 108Q120 176 96 242M120 236Q190 176 236 150'),
+    detail: outsole('M40 238Q200 252 408 236Q424 266 414 292Q400 302 372 300H70Q36 300 34 274Q32 250 40 238Z', '#f1eee6') + seam('M44 268Q90 252 130 270T220 270T310 268T410 264', 4, '#a9a393') + threads([[230, 132, 262, 120], [246, 152, 280, 138], [266, 170, 302, 156], [290, 184, 326, 170]]),
+  },
+  'ballet-flats': {
+    upper: side('M54 214Q48 262 60 294H376Q410 292 400 268Q376 236 318 226Q296 222 284 236Q240 272 160 262Q100 252 78 212Q64 200 54 214Z', 'M78 212Q100 252 160 262Q240 272 284 236Q250 250 190 246Q116 238 78 212Z', 'M54 250Q52 276 60 294H300Q120 290 54 250Z') + `<path d="M306 226Q276 196 274 222Q276 238 306 230Q336 240 340 222Q336 198 306 226Z" fill="#dcdcdc" stroke="#6e6e6e" stroke-width="4" stroke-linejoin="round"/>` + seam('M56 294H384', 9, '#4d4d4d'),
+  },
+  loafers: {
+    upper: side('M56 184Q46 240 58 276H400Q408 238 356 218Q304 200 274 170Q248 152 224 174Q150 204 88 176Q66 166 56 184Z', 'M62 184Q74 170 88 178Q150 206 224 176Q160 226 62 184Z', 'M54 230Q50 256 58 276H240Q110 266 54 230Z') + seam('M282 180Q300 226 392 238', 5) + '<path d="M232 176L304 204L292 238L212 212Z" fill="#cfcfcf" stroke="#6e6e6e" stroke-width="4" stroke-linejoin="round"/>',
+    detail: outsole('M52 272H404Q410 288 396 294H140V300H56Z', '#2c2a29') + '<rect x="238" y="194" width="38" height="20" rx="9" transform="rotate(18 257 204)" fill="none" stroke="#7a5a1c" stroke-width="11"/><rect x="238" y="194" width="38" height="20" rx="9" transform="rotate(18 257 204)" fill="none" stroke="#e8bd55" stroke-width="6"/>',
+  },
+  'pointed-heels': {
+    upper: side('M62 116Q44 160 58 204L74 300H88L104 214Q160 206 206 252Q240 288 296 298H424Q414 284 356 262Q306 240 280 210Q262 200 246 210Q160 222 92 120Q76 104 62 116Z', 'M92 120Q160 222 246 210Q200 200 160 170Q120 140 92 120Z', 'M54 176Q58 196 74 300H88L104 214Q160 206 206 252Q240 288 296 298Q220 270 190 226Q150 190 54 176Z'),
+  },
+  'strappy-heels': {
+    upper: side('M60 178Q52 192 58 208L74 300H88L102 214Q160 210 206 254Q240 290 296 298H412Q404 284 340 280Q270 268 226 222Q170 178 92 176Q72 170 60 178Z') +
+      side('M284 268Q290 224 332 214Q372 212 392 276L366 280Q352 238 334 238Q314 242 312 276Z') + side('M54 176Q50 116 62 84H84Q78 120 90 176Z') + side('M56 98Q110 128 160 96L166 116Q110 150 56 120Z') + `<circle cx="150" cy="112" r="8" fill="#f4f4f4" stroke="#6e6e6e" stroke-width="4"/>`,
+  },
+  'ankle-boots': {
+    upper: side('M74 24H222Q214 96 236 142Q292 184 352 204Q404 222 400 270H60Q50 216 74 156Q88 100 74 24Z', '', 'M76 40Q98 110 76 170Q60 216 60 270H220Q110 250 104 170Q112 100 100 30Z') + seam('M236 142Q210 166 170 168M318 192Q296 226 306 268') + '<path d="M128 26Q124 90 142 146L184 144Q170 90 176 26Z" fill="#a4a4a4" stroke="#6e6e6e" stroke-width="4"/>',
+    detail: outsole('M54 266H404Q412 284 398 290H150L142 300H60Z', '#262424'),
+  },
+  'knee-boots': {
+    upper: side('M66 -330Q150 -352 246 -330Q250 -180 224 -60Q206 60 236 142Q292 184 352 204Q404 222 400 270H60Q50 216 74 156Q92 60 78 -60Q54 -200 66 -330Z', '', 'M70 -300Q70 -180 94 -60Q104 80 84 160Q60 216 60 270H220Q112 250 112 160Q124 60 112 -60Q88 -200 96 -322Z') + seam('M92 78Q150 104 208 74M94 104Q150 128 206 102M320 192Q296 226 306 268'),
+    detail: outsole('M54 266H404Q412 284 398 290H150L142 300H60Z', '#262424'),
+  },
+}
+for (const [id, { upper, detail }] of Object.entries(PAIRS)) {
+  // The far shoe peeks out behind the near one.
+  const [w, h] = [640, id === 'knee-boots' ? 780 : 420]
+  const [near, far] = [`translate(26 ${h - 24 - 300})`, `translate(140 ${h - 66 - 300})`]
+  const pair = (art, dim) => async () => {
+    const svg = (g) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${g}</svg>`)).png().toBuffer()
+    const [front, whole, behind] = await Promise.all([svg(`<g transform="${near}">${art}</g>`), svg(`<g transform="${near}">${upper + (detail ?? '')}</g>`), svg(`<g transform="${far}">${art}</g>`)])
+    const shaded = await sharp(behind).linear([dim, dim, dim, 1], [0, 0, 0, 0]).composite([{ input: whole, blend: 'dest-out' }]).png().toBuffer()
+    return sharp(shaded).composite([{ input: front }]).png({ palette: true, quality: 95 }).toBuffer()
+  }
+  save(`items/${id}.pair.png`, pair(upper, 0.86))
+  if (detail) save(`items/${id}.pair.detail.png`, pair(detail, 0.86))
+}
 for (const [id, fn] of Object.entries(FABRICS)) save(`fabrics/${id}.png`, () => texture(fn))
 for (const [id, make] of Object.entries(PRINTS)) {
   const art = make()
   save(`prints/${id}.png`, () => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${P}" height="${P}">${art}</svg>`)).png().toBuffer())
 }
-save('rooms/closet.png', async () => {
+// The room, a layer at a time, at three quarters of its size on screen.
+{
   const [w, h] = [1800, 2400]
-  const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${DEFS}${closetRoom(w, h)}</svg>`)
-  const raw = await sharp(svg).ensureAlpha().raw().toBuffer()
-  return sharp(wobble(raw, w, h, makeNudge(w, h)), { raw: { width: w, height: h, channels: 4 } }).png({ palette: true, quality: 92, effort: 6 }).toBuffer()
-})
+  let nudge
+  for (const [name, art] of Object.entries(closetLayers(w, h))) save(`rooms/${name}.png`, async () => {
+    const svg = (inner) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${DEFS}${inner}</svg>`)
+    const pencil = await sharp(svg('<rect width="1800" height="2400" fill="url(#pencil)" opacity=".45"/>')).png().toBuffer()
+    const raw = await sharp(svg(art)).composite([{ input: pencil, blend: 'atop' }]).ensureAlpha().raw().toBuffer()
+    nudge ??= makeNudge(w, h)
+    return sharp(wobble(raw, w, h, nudge), { raw: { width: w, height: h, channels: 4 } }).resize(w * 0.75).png({ palette: true, quality: 92, effort: 5 }).toBuffer()
+  })
+}
 await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await jobs.shift()() }))
 console.log(`Placeholder art: ${wrote} drawn, ${kept} existing files left alone.`)

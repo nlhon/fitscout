@@ -3,37 +3,42 @@ import { CANVAS, ITEMS, RACKS, ROOM } from './catalog.js'
 import { drawRoom, itemAt, pieceCanvas, railSize } from './art.js'
 
 const PER_RAIL = ROOM.rail.at.length
-const inSlots = (slots) => [...ITEMS.values()].filter((it) => slots.includes(it.slot)).map((it) => it.id)
+const PLUS = '<path d="M12 5v14M5 12h14"/>'
+const ARROW = '<path d="M9 5l7 7-7 7"/>'
 
 /**
  * hooks: lift() a drag began, worn() the outfit, wear(outfit) try one on, keep(id) it was changed
- * for good, lookOf(id), putOn(outfit, id) the outfit with an item added.
+ * for good, lookOf(id), putOn(outfit, id) the outfit with an item added, owned(id), decor(),
+ * edit(id) a worn piece was tapped, shop(slot) she wants more of these.
  */
 export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) {
   let rack = 0
   const page = { rail: 0, shoes: 0 }
   let drawing = 0
 
+  const inSlots = (slots) => [...ITEMS.values()].filter((it) => slots.includes(it.slot) && hooks.owned(it.id)).map((it) => it.id)
   const railItems = () => inSlots(RACKS[rack].slots)
-  const pages = (list, size) => Math.ceil(list.length / size)
+  const pages = (list, size) => Math.max(1, Math.ceil(list.length / size))
 
   // Every place in the closet with the item that lives there. The place of a
   // worn item stays empty, so it is clear where it came from.
   function places() {
+    page.rail = Math.min(page.rail, pages(railItems(), PER_RAIL) - 1)
+    page.shoes = Math.min(page.shoes, pages(inSlots(['shoes']), ROOM.shoes.length) - 1)
     const rail = railItems().slice(page.rail * PER_RAIL, (page.rail + 1) * PER_RAIL).map((id, i) => ({ id, rail: ROOM.rail.at[i] }))
     const shelf = (key, slots, from = 0) => inSlots(slots).slice(from, from + ROOM[key].length).map((id, i) => ({ id, box: ROOM[key][i] }))
     return [...rail, ...shelf('hats', ['hat']), ...shelf('bags', ['bag']), ...shelf('shoes', ['shoes'], page.shoes * ROOM.shoes.length)]
   }
 
-  function more(key, label, x, y) {
+  function round(data, label, x, y, icon) {
     const b = document.createElement('button')
     b.type = 'button'
     b.className = 'more'
-    b.dataset.more = key
+    Object.assign(b.dataset, data)
     b.setAttribute('aria-label', label)
     b.style.left = `${x}px`
     b.style.top = `${y}px`
-    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`
     return b
   }
 
@@ -70,14 +75,21 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
       return b
     }))
     if (mine !== drawing) return
-    await drawRoom(scene.getContext('2d'), all.filter((p) => p.rail).map((p) => p.rail))
+    // An empty hanger or shelf offers a trip to the store.
+    const hung = all.filter((p) => p.rail).map((p) => p.rail)
+    const shod = all.filter((p) => ROOM.shoes.includes(p.box)).length
+    const free = ROOM.rail.at[hung.length]
+    await drawRoom(scene.getContext('2d'), hooks.decor(), free ? [...hung, free] : hung)
     if (mine !== drawing) return
     const focus = document.activeElement?.closest?.('#pieces button')?.dataset
     const extra = []
-    if (pages(railItems(), PER_RAIL) > 1) extra.push(more('rail', `More ${RACKS[rack].name.toLowerCase()}`, 1384, ROOM.rail.y - 32))
-    extra.push(more('shoes', 'More shoes', 1112, 1590))
+    const { name, slots } = RACKS[rack]
+    if (pages(railItems(), PER_RAIL) > 1) extra.push(round({ more: 'rail' }, `More ${name.toLowerCase()}`, 1384, ROOM.rail.y - 32, ARROW))
+    if (free) extra.push(round({ add: slots[0] }, `Add ${name.toLowerCase()} from the store`, free, ROOM.rail.y + 150, PLUS))
+    if (pages(inSlots(['shoes']), ROOM.shoes.length) > 1) extra.push(round({ more: 'shoes' }, 'More shoes', 1372, 1328, ARROW))
+    if (shod < ROOM.shoes.length) extra.push(round({ add: 'shoes' }, 'Add shoes from the store', ROOM.shoes[shod][0], ROOM.shoes[shod][1] - 95, PLUS))
     layer.replaceChildren(...pieces.filter(Boolean), ...extra)
-    if (focus) (layer.querySelector(focus.id ? `[data-id="${focus.id}"]` : `[data-more="${focus.more}"]`) ?? racks.children[rack]).focus({ preventScroll: true })
+    if (focus) (layer.querySelector(focus.id ? `[data-id="${focus.id}"]` : focus.more ? `[data-more="${focus.more}"]` : `[data-add="${focus.add}"]`) ?? racks.children[rack]).focus({ preventScroll: true })
     for (const b of racks.children) b.setAttribute('aria-pressed', +b.dataset.i === rack)
   }
 
@@ -91,6 +103,7 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
   layer.addEventListener('click', (e) => {
     const b = e.target.closest('button')
     if (!b) return
+    if (b.dataset.add) return hooks.shop(b.dataset.add)
     if (b.dataset.more) {
       const n = b.dataset.more === 'rail' ? pages(railItems(), PER_RAIL) : pages(inSlots(['shoes']), ROOM.shoes.length)
       page[b.dataset.more] = (page[b.dataset.more] + 1) % n
@@ -136,7 +149,7 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
     d.source?.classList.add('lifted')
     stage.classList.add('dragging')
     const k = avatar.getBoundingClientRect().width / CANVAS.w
-    const canvas = await pieceCanvas(it, hooks.lookOf(d.id), k * Math.min(2, devicePixelRatio))
+    const canvas = await pieceCanvas(it, hooks.lookOf(d.id), k * Math.min(2, devicePixelRatio), undefined, false)
     if (d !== drag || !canvas) return
     const by = Math.min(2, devicePixelRatio)
     canvas.className = 'ghost'
@@ -170,14 +183,14 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
     d.source?.classList.remove('lifted')
     stage.classList.remove('dragging')
     if (!commit) return void (d.live && hooks.wear(d.before))
-    if (!d.live) return d.source && finishWith(d.on, d.id) // a tap in the closet
+    if (!d.live) return d.source ? finishWith(d.on, d.id) : hooks.edit(d.id) // a tap
     const outfit = d.over ? d.on : d.off
     if (!d.over && !d.source) reveal(d.id)
     if (d.over || !d.source) finishWith(outfit, d.id)
   }
 
   const down = (e) => {
-    if (drag || !e.isPrimary || e.button > 0 || e.target.closest('#bar, .more, #cards-open')) return
+    if (drag || !e.isPrimary || e.button > 0 || e.target.closest('#bar, .more, #top button')) return
     const mine = itemAt(...onFigure(e))
     const source = mine ? null : e.target.closest('.piece')
     const id = mine ?? source?.dataset.id
