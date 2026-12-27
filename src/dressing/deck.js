@@ -79,8 +79,8 @@ export function createDeck(dialog, hooks) {
       b.setAttribute('aria-label', describe(card))
       grid.append(b)
     }
-    show('My cards', null,
-      cards.length ? grid : text('No cards yet. Finish a look and tap Save card, or add one a friend sent you.', 'empty'),
+    show('My AURRA Style cards', null,
+      cards.length ? grid : text('No cards yet. Finish a look and tap Save as card, or add one a friend sent you.', 'empty'),
       div('row', button('Add a card', add), ...(cards.length ? [button('Play', () => play(), 'main')] : [])))
   }
 
@@ -114,7 +114,7 @@ export function createDeck(dialog, hooks) {
     why.innerHTML = `<summary>How points work</summary><dl>${STATS.map((s) => `<dt>${s.name}</dt><dd>${s.why}</dd>`).join('')}</dl>`
     show(note ?? title(card), list,
       div('solo', face(card)),
-      div('row', button('Trade', () => trade(card)), button('Play', () => play(card), 'main')),
+      div('row', button('Share or trade', () => trade(card)), button('Play', () => play(card), 'main')),
       div('row', button('Wear it', () => { dialog.close(); hooks.wear(card) }, 'quiet'), ...(mine ? [rename] : []), remove),
       why)
   }
@@ -130,7 +130,7 @@ export function createDeck(dialog, hooks) {
     const kept = { ...card, from: 'me' }
     cards.unshift(kept)
     const ok = store()
-    one(kept, 'Card saved')
+    one(kept, 'AURRA Style card saved')
     say(ok ? `Card saved: ${title(kept)}` : 'This browser is not storing data, so the card will be gone when you close the page.', !ok)
   }
 
@@ -156,8 +156,28 @@ export function createDeck(dialog, hooks) {
         say('Copying is blocked here. The code is selected, so you can copy it yourself.', true)
       }
     }, 'main')
-    show('Trade this card', () => one(card), div('small', face(card)),
-      text('Send this code to a friend. They tap Add a card and paste it. You both keep a copy.'), field,
+    // A real picture, so that pressing and holding it offers to save it.
+    const photo = Object.assign(new Image(), { alt: describe(card) })
+    const frame = div('card', photo)
+    const extra = div('row')
+    const words = `${title(card)}, my AURRA Style card. To add it, tap Cards, then Add a card, and paste this code: ${code}`
+    picture(card).then((c) => {
+      photo.src = c.toDataURL('image/png')
+      c.toBlob((blob) => {
+        if (!blob) return
+        const file = new File([blob], 'aurra-style-card.png', { type: 'image/png' })
+        if (!navigator.canShare?.({ files: [file], text: words })) return
+        extra.append(button('Share picture', async () => {
+          try {
+            await navigator.share({ files: [file], text: words })
+          } catch (e) {
+            if (e.name !== 'AbortError') say('Sharing is blocked here. Press and hold the picture to save it.', true)
+          }
+        }))
+      })
+    }, () => frame.classList.add('failed'))
+    show('Share or trade', () => one(card), div('small', frame),
+      text('To share it, press and hold the picture. To trade, send the code to a friend: they tap Add a card and paste it. You both keep a copy.'), extra, field,
       div('row', button('Add their card', () => add(card)), copy))
   }
 

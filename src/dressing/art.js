@@ -170,7 +170,7 @@ function dye(data, width, height, color) {
 }
 
 // A hairstyle turned and shaped to one head: the far side is narrower.
-function fitted(art, canvas, [cx, cy, left, right, tall, turn], size) {
+function fitted(art, canvas, [cx, cy, left, right, tall, turn], size, turned = false) {
   const [w, h] = [CANVAS.w, 1200]
   const c = makeCanvas(w * size, h * size)
   const ctx = c.getContext('2d')
@@ -185,6 +185,7 @@ function fitted(art, canvas, [cx, cy, left, right, tall, turn], size) {
     ctx.beginPath()
     ctx.rect(from - (from ? 0 : 500), -500, to - from + 500, 3000)
     ctx.clip()
+    if (turned) ctx.transform(-1, 0, 0, 1, 1000, 0)
     put(ctx, canvas, art)
     ctx.restore()
   }
@@ -251,11 +252,12 @@ async function makeParts(who, hair, tone, size) {
     return { 'avatar/body': body, 'avatar/head': head, ...(back !== undefined && { 'avatar/hair-back': back }) }
   }
   const style = HAIR.find((h) => h.id === hair)
-  const [face, front, back, skin] = await Promise.all([of('face'), drawing(`hair/${hair}`), drawing(`hair/${hair}.back`), style.skin ? drawing(`hair/${hair}.skin`) : undefined])
-  const wear = (art, tint = color ?? c.color) => art && fitted(art, dye(art.data.data, art.data.width, art.data.height, tint), c.hair, size)
-  const behind = wear(back)
-  if (behind && c.profile && style.short) behind.canvas.getContext('2d').clearRect(c.hair[0] * size, 0, 1000, 1200)
-  return { 'avatar/body': body, 'avatar/head': face, 'avatar/hair': wear(front), 'avatar/hair-back': behind, 'avatar/parting': wear(skin, c.skin) }
+  const side = style.side && c.side
+  const file = side ? `hair/${hair}.side` : `hair/${hair}`
+  const [face, front, back, skin] = await Promise.all([of('face'), drawing(file), side && !style.sideBack ? undefined : drawing(`${file}.back`), style.skin ? drawing(`${file}.skin`) : undefined])
+  const fit = side || (style.sheet ? c.fit : c.hair)
+  const wear = (art, tint = color ?? c.color) => art && fitted(art, dye(art.data.data, art.data.width, art.data.height, tint), fit, size, style.sheet && !side && c.turned)
+  return { 'avatar/body': body, 'avatar/head': face, 'avatar/hair': wear(front), 'avatar/hair-back': wear(back), 'avatar/parting': wear(skin, c.skin) }
 }
 
 /** The part of the 1000 x 2240 canvas an item covers on this character. */

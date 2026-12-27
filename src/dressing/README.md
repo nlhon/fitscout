@@ -20,6 +20,7 @@ placeholder with the same name; no code changes are needed.
 | `avatar/<character>/loose.png` | The head without its scarf, for characters with `scarf: true`. |
 | `hair/<style>.png`, `<style>.back.png` | A hairstyle in greys, in front of the face and behind the body. Drawn 1000 wide for a head facing forward, eyes at 500, 300. **Grey 190** becomes the hair color. |
 | `hair/<style>.skin.png` | The skin that shows in the partings, in greys, for styles with `skin: true`. |
+| `hair/<style>.side.png`, `.side.back.png`, `.side.skin.png` | The same style drawn in profile, looking right, the eye at 500, 300. For styles with `side: true`, on characters with a `side` fit. |
 | `avatar/<character>/hair-back.png` | Her own hair behind the body, for characters with `hairBack: true`. |
 | `avatar/tuck-mask.png` | Any solid shape. Tops are erased here when tucked in. Redraw it if your figure has a different pose. |
 | `items/<id>.png` | The clothing item, in greys. This is the part that gets tinted. |
@@ -37,6 +38,8 @@ Rules for the drawings:
   the item placed where it sits on the figure. Do not crop.
 - The heads are finished pictures and the art script never touches them. If a new
   head faces another way, set where its glasses, hats and hair sit in `CHARACTERS`.
+  Styles with `sheet: true` are drawn on a head that looks slightly right; `fit`
+  places them on each head, and `turned` flips them for one that looks left.
 - The hairstyles are cut from the same illustrations as the heads, so that they
   match. The script never draws hair.
 - Paint tintable parts in greys. **Grey 220** becomes exactly the chosen color,
@@ -64,8 +67,8 @@ outline that the placeholder trousers, tights and boots are cut to cover.
 
 A card holds a character with her hair, an outfit and a name. It is shown in the
 closet of whoever is looking at it. Its points are worked out from
-the outfit in `points()` in `cards.js`, so they cannot be edited separately. A
-trade code contains the whole look, which means trading makes a copy: there is
+the outfit in `points()` in `cards.js`, so they cannot be edited separately. The
+picture can be saved or shared from **Share or trade**. A trade code contains the whole look, which means trading makes a copy: there is
 no server, so nothing proves that a card is rare or who owns it. Codes use item
 ids and the positions of the name words, so do not rename ids or reorder names
 once people have cards.

@@ -173,7 +173,7 @@ async function paint(card) {
   ctx.roundRect(0, 0, CARD.w, CARD.h, 40)
   ctx.fillStyle = '#fff'
   ctx.fill()
-  const art = { x: 26, y: 26, w: CARD.w - 52, h: 812 }
+  const art = { x: 26, y: 66, w: CARD.w - 52, h: 772 }
   ctx.save()
   ctx.beginPath()
   ctx.roundRect(art.x, art.y, art.w, art.h, 20)
@@ -187,6 +187,10 @@ async function paint(card) {
   ctx.stroke()
   ctx.fillStyle = '#111'
   ctx.textAlign = 'center'
+  ctx.font = `650 24px ${FONT}`
+  ctx.letterSpacing = '7px'
+  ctx.fillText('AURRA STYLE', CARD.w / 2 + 3, 47)
+  ctx.letterSpacing = '0px'
   ctx.font = `600 46px ${FONT}`
   ctx.fillText(title(card), CARD.w / 2, 898)
   const p = points(card)

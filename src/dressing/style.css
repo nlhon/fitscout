@@ -141,7 +141,7 @@ canvas { display: block; }
 #sheet .row { padding: 16px 16px 0; }
 .faces, .paints, #parts { display: flex; overflow-x: auto; scrollbar-width: none; padding: 4px 16px; }
 .faces::-webkit-scrollbar, .paints::-webkit-scrollbar, #parts::-webkit-scrollbar { display: none; }
-.faces { gap: 14px; }
+.faces { gap: 14px; align-items: flex-start; }
 .faces button { flex: none; width: 60px; font-size: 12px; line-height: 1.2; text-align: center; }
 .faces canvas { width: 56px; height: 56px; margin: 0 auto 6px; border-radius: 50%; background: var(--tile); box-shadow: 0 0 0 1px var(--line); }
 #cast { justify-content: space-between; gap: 10px; }
@@ -243,7 +243,9 @@ canvas { display: block; }
 #deck-view.mid { justify-content: safe center; }
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .card { position: relative; width: 100%; aspect-ratio: 750 / 1050; border-radius: 5.4% / 3.9%; background: var(--tile); box-shadow: 0 0 0 1px #cfcfcf; }
-.card canvas { width: 100%; height: 100%; }
+.row:empty { display: none; }
+.card img { -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+.card canvas, .card img { display: block; width: 100%; height: 100%; }
 .pick { position: relative; }
 .btn.pick { height: auto; padding: 0; box-shadow: none; }
 .tag { position: absolute; left: 8%; top: 5.5%; padding: 3px 8px; background: #fff; font-size: 12px; font-weight: 600; }
