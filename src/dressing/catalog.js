@@ -208,10 +208,33 @@ const B = { back: true }
 const T = { tuck: true }
 // Cut from a painted picture, which has its own light: the added light stays low.
 const P = { painted: true }
+// House of Nova: painted too, and sold in a few set colors, so that the design
+// stays itself. Each is a name, a color and a shade; the first is the original.
+const WAYS = {
+  Cream: ['Camel', 9], Ecru: ['mix:62,0.034,0.875', 50], White: ['Grey', 1], Black: ['mix:0.4,0.006,0.306', 50], Grey: ['mix:350.5,0.017,0.551', 50], Navy: ['mix:278.5,0.025,0.313', 50],
+  Bark: ['mix:39.3,0.030,0.465', 50], Camel: ['mix:59.8,0.110,0.779', 50], Honey: ['mix:70.2,0.123,0.768', 50], Burgundy: ['mix:15.7,0.128,0.432', 50], Ruby: ['mix:18.9,0.174,0.487', 50], Red: ['mix:26.9,0.219,0.551', 50],
+}
+const nova = (id, name, fabric, ways, flags = {}) => {
+  const list = ways.split(' ').map((w) => [w, ...WAYS[w]])
+  return item(id, name, [fabric], list[0][1], list[0][2], { painted: true, house: HOUSE.id, ways: list, ...flags })
+}
+
+// A house is who made a piece; designer is how special it is. The looks of a house
+// come in drops, each with a challenge that earns its hero look (challenges.js).
+export const HOUSE = {
+  id: 'nova', name: 'House of Nova', line: 'Knitwear, volume and one clear idea in every look.',
+  drops: [
+    { id: 'volume', name: 'Volume', line: 'Rounded sleeves and quilted shapes. Keep the rest long and simple.' },
+    { id: 'texture', name: 'Texture', line: 'Cables, ribs, crochet and open stitches, worn tone on tone.' },
+    { id: 'showpiece', name: 'Showpieces', line: 'One strong piece that needs no help.' },
+  ],
+}
 
 export const CLOSET = [
   { name: 'Tops', groups: [
     { name: 'Statement', slot: 'top', items: [
+      nova('crochet-crop', 'Crochet-yoke crop top', 'cotton', 'Black Burgundy Navy', { ...D, midriff: true }),
+      nova('knit-bandeau', 'Knit bandeau', 'knit', 'Cream Black Camel', { midriff: true }),
       item('corset-top', 'Corset top', ['silk', 'leather', 'denim', 'cotton'], 'Magenta', 58, { ...D, bare: true }),
       item('drape-top', 'One-shoulder drape', ['silk', 'knit', 'linen'], 'Violet', 52, { ...T, bare: true }),
     ] },
@@ -224,6 +247,9 @@ export const CLOSET = [
       item('wrap-blouse', 'Wrap blouse', ['silk', 'linen', 'cotton'], 'Emerald', 70, { ...T, print: 'dots' }),
     ] },
     { name: 'Knits', slot: 'top', items: [
+      nova('rib-hoodie', 'Oversized rib hoodie', 'knit', 'Cream Honey Black', { ...T, over: true }),
+      nova('slash-sweater', 'Slashed sweater', 'knit', 'Honey Cream Camel', { ...T, over: true, bare: true }),
+      nova('zip-vest', 'Zip knit vest', 'knit', 'Cream Camel Black', { ...T, over: true, bare: true }),
       item('crew-sweater', 'Crew sweater', WARM, 'Tomato', 48, T),
       item('turtleneck', 'Turtleneck', WARM, 'Grey', 88, T),
     ] },
@@ -238,6 +264,8 @@ export const CLOSET = [
       item('wide-jeans', 'Wide jeans', ['denim', 'cotton', 'leather'], 'Slate', 32, D),
     ] },
     { name: 'Trousers', slot: 'bottom', items: [
+      nova('pleat-trousers', 'Pooled pleat trousers', 'wool', 'Black Grey Cream'),
+      nova('crease-trousers', 'Crease trousers', 'wool', 'Cream White Black'),
       item('wrap-trousers', 'Wrap-front trousers', ['wool', 'linen', 'silk', 'cotton'], 'Camel', 30, P),
       item('column-trousers', 'Column trousers', ['wool', 'silk', 'linen', 'cotton'], 'Camel', 6, P),
       item('pleated-trousers', 'Pleated trousers', ['wool', 'linen', 'cotton', 'silk'], 'Camel', 45),
@@ -245,6 +273,9 @@ export const CLOSET = [
       item('cargo-pants', 'Satin cargos', ['silk', 'cotton', 'leather'], 'Sage', 48, D),
     ] },
     { name: 'Skirts', slot: 'bottom', items: [
+      nova('mermaid-skirt', 'Braided mermaid skirt', 'wool', 'Ruby Cream Black', D),
+      nova('abstract-skirt', 'Abstract wrap skirt', 'silk', 'Cream Camel Honey'),
+      nova('lace-skirt', 'Open-knit slit skirt', 'knit', 'Cream Camel Black'),
       item('mini-skirt', 'Mini skirt', ['denim', 'leather', 'wool', 'cotton'], 'Red', 55),
       item('pleated-midi', 'Pleated midi', ['silk', 'wool', 'cotton'], 'Leaf', 66),
       item('slip-skirt', 'Slip skirt', ['silk', 'linen', 'cotton'], 'Sand', 26),
@@ -256,12 +287,14 @@ export const CLOSET = [
   ] },
   { name: 'Dresses', groups: [
     { name: 'Mini', slot: 'dress', items: [
+      nova('cocoon-dress', 'Cocoon knit dress', 'knit', 'Black Burgundy Cream', { ...B, bare: true }),
       item('knit-cape-dress', 'Cape-sleeve knit', ['knit', 'wool', 'silk'], 'Camel', 6, { ...B, ...P }),
       item('shift-mini', 'Shift mini', CLOTH, 'Amber', 44),
       item('skater-dress', 'Skater dress', CLOTH, 'Pink', 46, { print: 'floral' }),
       item('balloon-mini', 'Bow balloon mini', ['silk', 'cotton', 'leather'], 'Cobalt', 52, { bare: true }),
     ] },
     { name: 'Midi', slot: 'dress', items: [
+      nova('pompom-dress', 'Pompom knit dress', 'knit', 'Cream Camel Black'),
       item('draped-gown', 'Draped cobalt dress', ['silk', 'cotton', 'leather'], 'Cobalt', 70, { ...D, ...P, bare: true }),
       item('slip-midi', 'Slip midi', ['silk', 'linen', 'cotton'], 'Violet', 34, { bare: true }),
       item('shirt-dress', 'Shirt dress', CLOTH, 'Azure', 60, D),
@@ -275,6 +308,12 @@ export const CLOSET = [
   ] },
   { name: 'Outerwear', groups: [
     { name: 'Jackets', slot: 'outer', items: [
+      nova('bubble-boucle', 'Bubble-sleeve bouclé', 'wool', 'Ecru Camel Black', B),
+      nova('quilt-puffer', 'Quilted knit puffer', 'cotton', 'Ecru White Camel'),
+      nova('bubble-navy', 'Bubble-sleeve jacket', 'wool', 'Navy Black Burgundy'),
+      nova('gloss-puffer', 'Gloss puffer', 'silk', 'Ruby Black Navy'),
+      nova('stripe-puffer', 'Ribbed-band puffer', 'cotton', 'Bark Black Burgundy'),
+      nova('braid-jacket', 'Braided jacket', 'wool', 'Ruby Cream Black'),
       item('puffer-vest', 'Hooded puffer vest', ['cotton', 'silk', 'leather'], 'Camel', 8, { ...D, ...B, ...P }),
       item('rib-capelet', 'Ribbed capelet', ['knit', 'wool', 'leather'], 'Cocoa', 70, { ...D, ...B, ...P }),
       item('crop-jacket', 'Crop jacket', ['denim', 'leather', 'cotton'], 'Slate', 46, { ...D, ...B }),
@@ -287,6 +326,11 @@ export const CLOSET = [
       item('power-blazer', 'Power blazer', COAT, 'Red', 56, { ...D, ...B }),
     ] },
     { name: 'Coats', slot: 'outer', items: [
+      nova('ombre-coat', 'Ombré train coat', 'wool', 'Red Camel Cream', B),
+      nova('hooded-cape', 'Hooded knit cape', 'wool', 'Cream Camel Black', B),
+      nova('vinyl-coat', 'Piped vinyl coat', 'leather', 'Black Burgundy Navy', { ...D, ...B }),
+      nova('lace-duster', 'Open-knit duster', 'knit', 'Cream Camel Black', B),
+      nova('braid-poncho', 'Braided poncho', 'wool', 'Camel Cream Burgundy', B),
       item('quilted-coat', 'Quilted gown coat', ['silk', 'leather', 'cotton'], 'Blush', 82, { ...D, ...B, ...P }),
       item('cape-trench', 'Cape trench', ['cotton', 'wool', 'leather'], 'Camel', 32, { ...D, ...B, ...P }),
       item('trench', 'Trench coat', ['cotton', 'leather', 'wool'], 'Sand', 44, { ...D, ...B }),
@@ -325,6 +369,7 @@ export const CLOSET = [
   ] },
   { name: 'Accessories', groups: [
     { name: 'Handbags', slot: 'bag', items: [
+      nova('box-bag', 'Boxy top-handle bag', 'leather', 'Burgundy Black Camel'),
       item('pyramid-bag', 'Pyramid bag', ['leather', 'silk', 'denim'], 'Blush', 82, { ...D, ...P }),
       item('envelope-clutch', 'Envelope clutch', ['leather', 'silk'], 'Cocoa', 72, { ...D, ...P }),
       item('satchel', 'Lock satchel', ['leather', 'silk', 'denim'], 'Cocoa', 72, { ...D, ...P }),
@@ -353,6 +398,7 @@ export const CLOSET = [
       item('sculpted-cuff', 'Sculpted cuffs', METAL, 'Grey', 28),
     ] },
     { name: 'Hats', slot: 'hat', items: [
+      nova('sun-hat', 'Sweeping sun hat', 'linen', 'Cream Camel Black'),
       item('wide-brim-hat', 'Wide-brim hat', ['wool', 'linen', 'leather'], 'Camel', 40, D),
       item('head-wrap', 'Head wrap', ['cotton', 'silk', 'linen'], 'Grey', 2),
       item('beret', 'Beret', ['wool', 'leather', 'cotton'], 'Tomato', 58),
@@ -360,6 +406,7 @@ export const CLOSET = [
       item('ball-cap', 'Ball cap', ['cotton', 'denim', 'leather'], 'Blue', 60),
     ] },
     { name: 'Eyewear', slot: 'glasses', items: [
+      nova('visor-shades', 'Visor shades', 'enamel', 'Burgundy Black White', D),
       item('shield-shades', 'Shield shades', ['enamel', 'metal'], 'Grey', 40, D),
       item('round-glasses', 'Round glasses', METAL, 'Gold', 46, D),
       item('cat-sunglasses', 'Cat-eye shades', ['enamel', 'metal'], 'Red', 58, D),
@@ -385,16 +432,17 @@ export const CLOSET = [
 export const ITEMS = new Map()
 for (const cat of CLOSET)
   for (const group of cat.groups)
-    for (const it of group.items) ITEMS.set(it.id, Object.assign(it, { slot: group.slot, printable: !it.fabrics.includes('enamel') }))
+    for (const it of group.items) ITEMS.set(it.id, Object.assign(it, { slot: group.slot, printable: !it.fabrics.includes('enamel') && !it.ways }))
 
 // The designer looks, put on with one tap. Each opens at a level (designer.js),
 // together with its painted pieces; the rest of its pieces are basic. The first
 // piece leads. A piece is its id, or has a color, shade and fabric of its own.
-const look = (level, id, name, pieces) => {
+// drop: a House of Nova look. A look with level null is earned with the drop's challenge.
+const look = (level, id, name, pieces, drop = null) => {
   const all = pieces.map((p) => [p].flat())
   return {
-    id, name, level, pieces: all.map(([p]) => p).filter((p) => ITEMS.get(p).painted), worn: Object.fromEntries(all.map(([p]) => [ITEMS.get(p).slot, p])), lead: all[0][0],
-    looks: Object.fromEntries(all.map(([p, color = ITEMS.get(p).color, shade = ITEMS.get(p).shade, fabric = ITEMS.get(p).fabrics[0]]) => [p, { color, shade, fabric, print: 'plain', over: false }])),
+    id, name, level, drop, house: drop && HOUSE.id, pieces: all.map(([p]) => p).filter((p) => ITEMS.get(p).painted), worn: Object.fromEntries(all.map(([p]) => [ITEMS.get(p).slot, p])), lead: all[0][0],
+    looks: Object.fromEntries(all.map(([p, color = ITEMS.get(p).color, shade = ITEMS.get(p).shade, fabric = ITEMS.get(p).fabrics[0]]) => [p, { color, shade, fabric, print: 'plain', over: !!ITEMS.get(p).over }])),
   }
 }
 export const OUTFITS = [
@@ -406,6 +454,24 @@ export const OUTFITS = [
   look(4, 'cobalt-hour', 'Cobalt hour', ['draped-gown', 'facet-bag', ['strappy-heels', 'Grey', 98], ['sculpted-cuff', 'Gold', 46]]),
   look(5, 'grand-entrance', 'Grand entrance', ['quilted-coat', ['column-trousers', 'Grey', 90], 'pyramid-bag', 'ankle-boots']),
   look(6, 'gala-goddess', 'Gala goddess', ['goddess-gown', 'envelope-clutch', ['strappy-heels', 'Gold', 48, 'leather'], ['sculpted-cuff', 'Gold', 46]]),
+
+  look(1, 'cloud-boucle', 'Cloud bouclé', ['bubble-boucle', ['button-shirt', 'Grey', 1], ['pleat-trousers', ...WAYS.Grey], ['low-sneakers', 'Grey', 2, 'cotton']], 'volume'),
+  look(2, 'cream-quilt', 'Cream quilt', ['quilt-puffer', ['ribbed-tank', 'Grey', 2], 'pleat-trousers', ['low-sneakers', 'Grey', 2, 'cotton']], 'volume'),
+  look(3, 'midnight-bubble', 'Midnight bubble', ['bubble-navy', 'rib-hoodie', 'pleat-trousers', ['low-sneakers', 'Grey', 2, 'cotton']], 'volume'),
+  look(5, 'striped-puffer', 'Striped puffer', ['stripe-puffer', ['ribbed-tank', 'Grey', 96], ['wide-jeans', 'Grey', 94], ['ankle-boots', 'Grey', 92]], 'volume'),
+  look(null, 'red-gloss', 'Red gloss', ['gloss-puffer', ['ribbed-tank', 'Grey', 96], 'pleat-trousers', ['cat-sunglasses', 'Amber', 46], ['low-sneakers', 'Grey', 2, 'cotton']], 'volume'),
+  look(2, 'soft-rib', 'Soft rib', ['rib-hoodie', 'pleat-trousers', ['low-sneakers', 'Grey', 2, 'cotton']], 'texture'),
+  look(3, 'winter-column', 'Cream column', ['zip-vest', 'crease-trousers', 'visor-shades', ['ballet-flats', 'Grey', 2, 'cotton']], 'texture'),
+  look(4, 'black-cocoon', 'Black cocoon', ['cocoon-dress', ['pointed-heels', 'Grey', 92]], 'texture'),
+  look(4, 'honey-slash', 'Honey slash', ['slash-sweater', 'pleat-trousers', ['pendant', 'Gold', 46], ['low-sneakers', 'Grey', 2, 'cotton']], 'texture'),
+  look(5, 'pompom-party', 'Pompom', ['pompom-dress', ['sculpted-cuff', 'Grey', 28], ['strappy-heels', 'Camel', 10, 'cotton']], 'texture'),
+  look(6, 'grand-braid', 'Grand braid', ['braid-poncho', ['ribbed-tank', 'Grey', 2], ['crease-trousers', ...WAYS.White], ['ballet-flats', 'Grey', 2, 'cotton']], 'texture'),
+  look(7, 'open-knit', 'Open knit', ['lace-duster', 'knit-bandeau', 'lace-skirt', ['strappy-heels', 'Camel', 10, 'cotton']], 'texture'),
+  look(null, 'snow-cape', 'Snow cape', ['hooded-cape', ['turtleneck', 'Camel', 6], ['slim-pants', 'Grey', 96, 'wool'], ['knee-boots', 'Grey', 94], ['visor-shades', ...WAYS.Black]], 'texture'),
+  look(6, 'graphic-wrap', 'Graphic wrap', ['abstract-skirt', 'crochet-crop', ['ankle-boots', 'Grey', 92]], 'showpiece'),
+  look(7, 'burgundy-braid', 'Burgundy braid', ['braid-jacket', ['ribbed-tank', 'Grey', 96], 'mermaid-skirt', 'visor-shades', ['ankle-boots', 'Grey', 92]], 'showpiece'),
+  look(8, 'black-vinyl', 'Black vinyl', ['vinyl-coat', ['corset-top', 'Grey', 96], ['mini-skirt', 'Grey', 96, 'leather'], ['pointed-heels', 'Grey', 2, 'cotton']], 'showpiece'),
+  look(null, 'red-train', 'Red train', ['ombre-coat', ['ribbed-tank', 'Grey', 2], ['crease-trousers', ...WAYS.White], 'sun-hat', ['cat-sunglasses', 'Amber', 46], 'box-bag', ['ballet-flats', 'Grey', 2, 'cotton']], 'showpiece'),
 ]
 
 export const STARTER = ['wool-coat', 'turtleneck', 'straight-jeans', 'ankle-boots']

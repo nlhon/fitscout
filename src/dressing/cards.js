@@ -1,5 +1,5 @@
 // A finished look as a card: its name, trade code and picture.
-import { CHARACTERS, CONFLICTS, HAIR, HAIR_COLORS, ITEMS, PRINTS, RETIRED, SKINS } from './catalog.js'
+import { CHARACTERS, CONFLICTS, HAIR, HAIR_COLORS, HOUSE, ITEMS, PRINTS, RETIRED, SKINS } from './catalog.js'
 import { isColor } from './color.js'
 import { lookWorn } from './designer.js'
 import { drawPortrait, makeCanvas, plainDecor } from './art.js'
@@ -20,13 +20,15 @@ export const title = (card) => `${FIRST[card.name[0]]} ${LAST[card.name[1]]}`
 
 export const defaultLook = (id) => {
   const it = ITEMS.get(id)
-  return { color: it.color, shade: it.shade, fabric: it.fabrics[0], print: it.print ?? 'plain', over: false }
+  return { color: it.color, shade: it.shade, fabric: it.fabrics[0], print: it.print ?? 'plain', over: !!it.over }
 }
 /** A saved or received look, or null if it does not fit the item. */
 export function cleanLook(id, look) {
   const it = ITEMS.get(id)
   if (!it?.fabrics.includes(look?.fabric) || !isColor(look.color) || !(look.shade >= 0 && look.shade <= 100)) return null
-  return { color: look.color, shade: Math.round(look.shade), fabric: look.fabric, print: it.printable && Object.hasOwn(PRINTS, look.print) ? look.print : 'plain', over: !!look.over }
+  // Pieces of a house come only in their own colors.
+  const [, color, shade] = it.ways ? it.ways.find(([, c, s]) => c === look.color && s === Math.round(look.shade)) ?? it.ways[0] : ['', look.color, Math.round(look.shade)]
+  return { color, shade, fabric: look.fabric, print: it.printable && Object.hasOwn(PRINTS, look.print) ? look.print : 'plain', over: !!look.over }
 }
 
 /** Someone's hair, tidied: only what the lists know, and no scarf on those who never had one. */
@@ -158,15 +160,17 @@ async function paint(card, scale = 1) {
   ctx.clip()
   await drawPortrait(ctx, art, card, card.worn, (id) => card.looks[id], defaultLook, decor)
   ctx.restore()
-  if (lookWorn(card.worn)) {
+  const designer = lookWorn(card.worn)
+  if (designer) {
+    const mark = designer.house ? HOUSE.name.toUpperCase() : 'DESIGNER'
     ctx.font = `650 21px ${FONT}`
     ctx.letterSpacing = '3px'
-    const w = ctx.measureText('DESIGNER').width + 30
+    const w = ctx.measureText(mark).width + 30
     ctx.fillStyle = '#111'
     ctx.fillRect(art.x + 20, art.y + 20, w, 40)
     ctx.fillStyle = '#fff'
     ctx.textAlign = 'left'
-    ctx.fillText('DESIGNER', art.x + 36, art.y + 48)
+    ctx.fillText(mark, art.x + 36, art.y + 48)
     ctx.letterSpacing = '0px'
   }
   ctx.strokeStyle = '#111'
@@ -207,5 +211,5 @@ async function paint(card, scale = 1) {
 /** The card in words, for people who cannot see the picture. */
 export function describe(card) {
   const wearing = Object.values(card.worn).map((id) => ITEMS.get(id).name).join(', ')
-  return `${title(card)}. ${lookWorn(card.worn) ? 'Designer look. ' : ''}Wearing ${wearing}. ${traits(card).map(([name, word]) => `${name}: ${word}`).join(', ')}.`
+  return `${title(card)}. ${lookWorn(card.worn) ? (lookWorn(card.worn).house ? `${HOUSE.name} look. ` : 'Designer look. ') : ''}Wearing ${wearing}. ${traits(card).map(([name, word]) => `${name}: ${word}`).join(', ')}.`
 }

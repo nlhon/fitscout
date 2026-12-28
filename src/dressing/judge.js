@@ -39,6 +39,11 @@ const FACTS = {
   'top-handle-bag': [0, 2.6, 'tailored'], 'chain-bag': [0, 2.8, ''], 'crescent-bag': [0, 2.1, 'playful'], 'box-clutch': [0, 3.3, 'statement'], 'bucket-bag': [0, 1.9, 'romantic'], 'shoulder-bag': [0, 2, ''], 'canvas-tote': [0, 1.1, ''],
   'chunky-chain': [0, 2.5, 'statement'], 'layered-chains': [0, 2.4, ''], 'crystal-choker': [0, 3.2, 'statement romantic'], 'bib-necklace': [0, 2.5, 'statement playful'], 'pearl-necklace': [0, 2.7, 'romantic'], pendant: [0, 2.2, ''],
   'bangle-stack': [0, 2.3, 'playful'], 'sculpted-cuff': [0, 2.7, 'statement tailored'],
+  'bubble-boucle': [4, 2, 'statement playful'], 'quilt-puffer': [4.7, 1.8, 'statement playful'], 'bubble-navy': [4.1, 2, 'statement'], 'gloss-puffer': [4.8, 1.8, 'statement playful'], 'stripe-puffer': [4.9, 1.6, 'statement'], 'braid-jacket': [4.4, 2.7, 'statement romantic'],
+  'ombre-coat': [3.8, 3.7, 'statement tailored'], 'hooded-cape': [4.6, 2.8, 'statement romantic'], 'vinyl-coat': [2.9, 3, 'statement tailored'], 'lace-duster': [2.2, 2.9, 'statement romantic'], 'braid-poncho': [4, 2.6, 'statement'],
+  'crochet-crop': [0.8, 2.7, 'statement romantic'], 'knit-bandeau': [0.5, 2.1, 'romantic'], 'rib-hoodie': [3.8, 1.3, ''], 'slash-sweater': [2.7, 1.6, 'statement playful'], 'zip-vest': [2.4, 2.2, 'tailored'],
+  'pleat-trousers': [2.5, 2.3, 'tailored'], 'crease-trousers': [2.3, 2.6, 'tailored'], 'mermaid-skirt': [2.7, 3.4, 'statement romantic long'], 'abstract-skirt': [1.8, 2.9, 'statement romantic long'], 'lace-skirt': [1.4, 2.8, 'romantic long'],
+  'cocoon-dress': [4, 2.6, 'statement'], 'pompom-dress': [3.4, 2.9, 'statement playful'], 'box-bag': [0, 2.7, 'tailored'], 'sun-hat': [0.3, 2.9, 'statement'], 'visor-shades': [0, 2, 'statement playful shades'],
   'wide-brim-hat': [0.3, 2.2, 'statement'], 'head-wrap': [0.5, 1.8, ''], beret: [0.8, 1.9, 'romantic'], 'bucket-hat': [0.4, 0.9, 'playful'], 'ball-cap': [0.3, 0.6, 'playful'],
   'shield-shades': [0, 1.7, 'statement playful shades'], 'round-glasses': [0, 2.1, ''], 'cat-sunglasses': [0, 2, 'playful shades'],
   'opera-gloves': [1, 3.4, 'statement'], 'corset-belt': [0.4, 2.5, 'statement tailored'], 'chain-belt': [0, 2.4, ''], 'slim-belt': [0, 2.1, 'tailored'],
@@ -177,7 +182,7 @@ const RULES = {
 // use in real life. An issue is [cost, short reason, why it matters, what to do].
 // Costs are shares of the mark, and what is left of 1 becomes the points.
 const LAYERS = 'Layer up in threes: something thin on the skin, something warm over it, and something that stops wind and rain on top.'
-const BRIMS = ['wide-brim-hat', 'bucket-hat', 'ball-cap']
+const BRIMS = ['wide-brim-hat', 'sun-hat', 'bucket-hat', 'ball-cap']
 function weather(r, w) {
   const [lo, hi] = WARMTH[w.feel]
   const issues = []
@@ -205,7 +210,7 @@ function weather(r, w) {
   }
   if (w.snow && !shoes?.is.has('boots')) add(0.25, 'No boots for the snow', 'Snow comes over the edge of a low shoe and melts there. A boot closes that gap.', 'Wear boots.')
   if (w.sun && !BRIMS.includes(r.has('hat')?.id) && !r.pieces.some((p) => p.is.has('shades'))) add(0.12, 'No shade from the sun', 'If you squint, your face looks tense. A brim or sunglasses lets it relax, and protects your skin and eyes.', 'Add a hat with a brim, or sunglasses.')
-  if (w.wind && r.has('hat')?.id === 'wide-brim-hat') add(0.12, 'A wide brim in the wind', 'A wide brim works like a sail. You would hold on to it all day.', 'Try a beret or a head wrap.')
+  if (w.wind && ['wide-brim-hat', 'sun-hat'].includes(r.has('hat')?.id)) add(0.12, 'A wide brim in the wind', 'A wide brim works like a sail. You would hold on to it all day.', 'Try a beret or a head wrap.')
   const heavy = ['hot', 'warm'].includes(w.feel) && r.pieces.find((p) => p.area >= 2 && ['wool', 'knit', 'leather'].includes(p.look.fabric))
   if (heavy) add(w.feel === 'hot' ? 0.2 : 0.1, `${upper(clothName(heavy.look.fabric))} holds the heat`, 'Air has to pass through a fabric to cool you. Linen has the most open weave, so it stays comfortable even though it creases.', `Make the ${heavy.name} ${heavy.item.fabrics.find((f) => ['linen', 'cotton', 'silk'].includes(f)) ?? 'a lighter piece'}.`)
   const layers = [...r.pieces].filter((p) => p.warm >= 1).sort((a, b) => b.warm - a.warm).slice(0, 2)
@@ -321,7 +326,7 @@ export function judge(card, challenge, w) {
 
 /* ---------- advice: changes that were tried on ---------- */
 
-const asSold = (it) => ({ color: it.color, shade: it.shade, fabric: it.fabrics[0], print: it.print ?? 'plain', over: false })
+const asSold = (it) => ({ color: it.color, shade: it.shade, fabric: it.fabrics[0], print: it.print ?? 'plain', over: !!it.over })
 const TRY_COLORS = ['Emerald', 'Red', 'Cobalt', 'Mustard', 'Rose', 'Teal', 'Orange', 'Violet', 'Azure', 'Olive']
 // Every single change to a look: another piece, one more, one less, a new color, fabric or print.
 function changes(card) {
@@ -343,7 +348,9 @@ function changes(card) {
     const turn = (patch, words) => put(card.worn, { ...card.looks, [id]: { ...look, ...patch } }, words)
     if (!['dress', 'top', 'bottom', 'shoes'].includes(slot)) { const { [slot]: _, ...worn } = card.worn; put(worn, card.looks, `Leave off the ${name}.`) }
     for (const f of it.fabrics) if (f !== look.fabric) turn({ fabric: f }, `Make the ${name} in ${clothName(f)}.`)
-    if (look.fabric !== 'metal') {
+    if (it.ways) {
+      for (const [way, color, shade] of it.ways) if (color !== look.color || shade !== look.shade) turn({ color, shade }, `Make the ${name} ${way.toLowerCase()}.`)
+    } else if (look.fabric !== 'metal') {
       for (const color of TRY_COLORS) if (color !== look.color) turn({ color, shade: 50 }, `Make the ${name} ${color.toLowerCase()}.`)
       turn({ color: 'Grey', shade: 92 }, `Make the ${name} black.`)
       if (look.shade < 60) turn({ shade: 74 }, `Take the ${name} darker, to a deep ${colorName(look.color).toLowerCase()}.`)
@@ -384,8 +391,8 @@ export function advise(card, challenge, w) {
 
 /* ---------- fit and proportion ---------- */
 
-const LOOSE = new Set(['boxy-tee', 'crew-sweater', 'drape-top', 'wide-jeans', 'pleated-trousers', 'cargo-pants', 'wrap-trousers', 'column-trousers', 'pleated-midi', 'bubble-skirt'])
-const SHORT = new Set(['crop-jacket', 'bomber', 'faux-fur', 'rib-capelet'])
+const LOOSE = new Set(['boxy-tee', 'crew-sweater', 'drape-top', 'wide-jeans', 'pleated-trousers', 'cargo-pants', 'wrap-trousers', 'column-trousers', 'rib-hoodie', 'slash-sweater', 'pleat-trousers', 'crease-trousers', 'pleated-midi', 'bubble-skirt'])
+const SHORT = new Set(['crop-jacket', 'bomber', 'faux-fur', 'rib-capelet', 'bubble-boucle', 'quilt-puffer', 'bubble-navy', 'gloss-puffer', 'stripe-puffer', 'braid-jacket'])
 const FULL_DRESS = new Set(['knit-cape-dress', 'balloon-mini', 'skater-dress', 'tiered-maxi', 'shirt-dress'])
 /** What the shapes do together: { see, use }. It gives no points. */
 export function proportion(card) {
@@ -435,8 +442,8 @@ export function houseLook() {
   const looks = Object.fromEntries(slots.map((s) => {
     const it = ITEMS.get(worn[s])
     const kept = ['necklace', 'bracelet', 'glasses'].includes(s)
-    const [color, shade] = kept ? [it.color, it.shade] : s === star ? [lead, 38 + Math.floor(Math.random() * 30)] : ['shoes', 'bag', 'scarf', 'hat'].includes(s) && Math.random() < 0.4 ? [second, 52] : any([ground, ground, other])
-    return [worn[s], { color, shade, fabric: any(it.fabrics), print: s === printed && it.printable ? any(['leopard', 'dots', 'stripes', 'check', 'floral']) : 'plain', over: false }]
+    const [color, shade] = it.ways ? any(it.ways).slice(1) : kept ? [it.color, it.shade] : s === star ? [lead, 38 + Math.floor(Math.random() * 30)] : ['shoes', 'bag', 'scarf', 'hat'].includes(s) && Math.random() < 0.4 ? [second, 52] : any([ground, ground, other])
+    return [worn[s], { color, shade, fabric: any(it.fabrics), print: s === printed && it.printable ? any(['leopard', 'dots', 'stripes', 'check', 'floral']) : 'plain', over: !!it.over }]
   }))
   return { worn, looks }
 }

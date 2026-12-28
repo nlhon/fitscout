@@ -3,17 +3,20 @@
 //
 // Designer pieces are style only: judge.js gives them no bonus, and rivals wear
 // only what the player could wear too.
-import { OUTFITS } from './catalog.js'
+import { ITEMS, OUTFITS } from './catalog.js'
 
 const KEY = 'dressing-room-challenges-v1' // best results, wins, points and looks received
 
 // Points from which each level starts. The first comes after about one
-// challenge, the last after about eleven.
+// challenge. First scores carry a player to about level 6, wins and better scores
+// the rest of the way.
 export const LEVELS = [
   { name: 'Assistant', from: 0 }, { name: 'Stylist', from: 60 }, { name: 'Senior stylist', from: 180 },
   { name: 'Editor', from: 360 }, { name: 'Creative director', from: 600 }, { name: 'Icon', from: 900 },
+  { name: 'Muse', from: 1200 }, { name: 'Legend', from: 1550 },
 ]
 const [WIN, PLAY] = [25, 10]
+export const HERO = 70 // the score that earns the hero look of a House of Nova drop
 
 const whole = (n) => Math.max(0, Math.floor(n)) || 0
 const known = (ids) => (Array.isArray(ids) ? OUTFITS.map((o) => o.id).filter((id) => ids.includes(id)) : [])
@@ -35,32 +38,39 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(record)) } c
 export const level = (points = record.points) => LEVELS.findLastIndex((l) => points >= l.from) + 1
 
 /** The one place that decides whether the player has a designer look. */
-export const hasLook = (look) => level() >= look.level || record.granted.includes(look.id)
+export const hasLook = (look) => (look.level && level() >= look.level) || record.granted.includes(look.id)
 
 const homes = new Map() // piece -> the looks it opens with
 for (const look of OUTFITS) for (const id of look.pieces) homes.set(id, [...(homes.get(id) ?? []), look])
 export const isDesigner = (id) => homes.has(id)
 export const isOpen = (id) => !homes.has(id) || homes.get(id).some(hasLook)
-/** The level that opens this piece. */
-export const levelOf = (id) => Math.min(...(homes.get(id) ?? [{ level: 1 }]).map((l) => l.level))
+// The look that opens this piece first.
+const opener = (id) => homes.get(id).reduce((a, b) => ((b.level ?? 99) < (a.level ?? 99) ? b : a))
+/** How a closed look, or the piece with this id, is opened: on a badge, and in a sentence. */
+export const tagOf = (x) => { const l = x.pieces ? x : opener(x); return l.level ? `Level ${l.level}` : 'Challenge' }
+export const howOf = (x) => { const l = x.pieces ? x : opener(x); return l.level ? `opens at level ${l.level}` : 'is earned in a House of Nova challenge' }
+export const isHouse = (id) => !!ITEMS.get(id).house
 /** The designer look someone wears, by its main piece. */
 export const lookWorn = (worn) => OUTFITS.find((o) => Object.values(worn).includes(o.lead))
 
-/** What comes next: { look, need, part of the way there }, or null at the top. */
+/** The names of looks, in a sentence. */
+export const named = (looks) => new Intl.ListFormat('en').format(looks.map((l) => l.name))
+/** What comes next: { looks, need, part of the way there }, or null at the top. */
 export function next() {
   const now = level()
   const to = LEVELS[now]
   if (!to) return null
   const { from } = LEVELS[now - 1]
-  return { look: OUTFITS.find((o) => o.level === now + 1), need: to.from - record.points, part: (record.points - from) / (to.from - from) }
+  return { looks: OUTFITS.filter((o) => o.level === now + 1), need: to.from - record.points, part: (record.points - from) / (to.from - from) }
 }
 
 /**
  * Adds the points of one result. again: the same challenge and rival once more.
  * A first score counts in full; after that only getting better does, so new
  * challenges and real progress pay best, and handing in the same look does not.
+ * hero: the look that a good score in this challenge earns.
  */
-export function earn({ id, total, won, again }) {
+export function earn({ id, total, won, again, hero }) {
   const known = Object.hasOwn(record.best, id)
   const before = record.best[id] ?? 0
   const parts = [
@@ -72,8 +82,10 @@ export function earn({ id, total, won, again }) {
   record.best[id] = Math.max(before, total)
   if (won) record.wins++
   record.points += parts.reduce((t, [, n]) => t + n, 0)
+  const opened = !!hero && total >= HERO && !record.granted.includes(hero)
+  if (opened) record.granted.push(hero)
   save()
-  return { before, parts, up: level() > was }
+  return { before, parts, up: level() > was, opened }
 }
 
 /** Looks that are open but were not put in the closet yet. Each comes once. */

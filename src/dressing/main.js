@@ -1,9 +1,10 @@
 import '@fontsource-variable/instrument-sans'
 import './style.css'
-import { CANVAS, CHARACTERS, CLOSET, CONFLICTS, DECOR, decorParts, FABRICS, FIGURE, FIRST_CLOSET, HAIR, HAIR_COLORS, ITEMS, OUTFITS, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, STARTER } from './catalog.js'
+import { CANVAS, CHARACTERS, CLOSET, CONFLICTS, DECOR, decorParts, FABRICS, FIGURE, FIRST_CLOSET, HAIR, HAIR_COLORS, HOUSE, ITEMS, OUTFITS, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, STARTER } from './catalog.js'
 import { drawAvatar, drawFace, drawOutfit, drawThumb, itemAt, itemBox, plainDecor } from './art.js'
 import { colorName, css } from './color.js'
-import { deliver, hasLook, isDesigner, isOpen, level, levelOf, LEVELS, lookWorn, next, record } from './designer.js'
+import { CHALLENGES } from './challenges.js'
+import { deliver, hasLook, HERO, howOf, isDesigner, isHouse, isOpen, level, LEVELS, lookWorn, named, next, record, tagOf } from './designer.js'
 import { createArc } from './arc.js'
 import { createPalette } from './palette.js'
 import { createClosetRoom } from './closet-room.js'
@@ -170,19 +171,42 @@ function renderChips() {
   chips.innerHTML = [null, ...TABS[tab].groups.map((g) => g.name)]
     .map((n) => `<button type="button" class="chip" aria-pressed="${n === group}" data-group="${n ?? ''}">${n ?? 'All'}</button>`).join('')
 }
-const badge = (designer, open, at) => (designer ? `<b class="badge${open ? '' : ' shut-off'}">${open ? 'Designer' : `Level ${at}`}</b>` : '')
+const badge = (house, open, tag) => `<b class="badge${open ? '' : ' shut-off'}">${open ? (house ? HOUSE.name : 'Designer') : tag}</b>`
 const LOCK = '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 11V8.5a4.5 4.5 0 0 1 9 0V11"/><rect x="6" y="11" width="12" height="8.5" rx="1"/></svg>'
 // Where the player stands, and exactly what comes next.
 function progress() {
   const to = next()
-  const words = to ? `<b>${to.need}</b> points to ${to.look.name}` : 'Every look is yours. New ones will show up here.'
+  const words = to ? `<b>${to.need}</b> points to ${named(to.looks)}` : 'You are at the top level.'
   return `<div class="progress"><p><b>Level ${level()}, ${LEVELS[level() - 1].name}</b><span>${words}</span></p><i style="--part:${to?.part ?? 1}"></i><p class="how">${to ? 'Play style challenges to earn points. New looks go straight to your closet.' : `${record.points} points`}</p></div>`
 }
+let boutique = false // inside House of Nova, in the Designer tab
+const outfitTile = (o) => `<div class="tile whole" data-outfit="${o.id}"><button type="button" class="try"><span class="pic"><canvas width="330" height="540"></canvas><i class="edit">${PENCIL}</i>${badge(o.house, hasLook(o), tagOf(o))}</span><span class="name">${o.name}</span></button><button type="button" class="add">${hasLook(o) ? PLUS : LOCK}</button></div>`
+// Whole looks take several pictures each, so they are drawn when they come into view.
+const drawer = new IntersectionObserver((seen) => {
+  for (const { target, isIntersecting } of seen) if (isIntersecting) {
+    drawer.unobserve(target)
+    drawOutfit(target.querySelector('canvas'), outfitOf(target))
+  }
+}, { root: grid, rootMargin: '200px' })
 function renderOutfits() {
-  grid.innerHTML = progress() + OUTFITS.map((o) => `<div class="tile whole" data-outfit="${o.id}"><button type="button" class="try"><span class="pic"><canvas width="330" height="540"></canvas><i class="edit">${PENCIL}</i>${badge(true, hasLook(o), o.level)}</span><span class="name">${o.name}</span></button><button type="button" class="add">${hasLook(o) ? PLUS : LOCK}</button></div>`).join('')
+  const nova = OUTFITS.filter((o) => o.house)
+  const have = nova.filter(hasLook).length
+  if (boutique) grid.innerHTML = `<div class="house-head"><button type="button" class="house-back">Designer</button><h2 tabindex="-1">${HOUSE.name}</h2><p>${HOUSE.line}</p><p class="how">${have} of ${nova.length} looks are yours</p></div>${HOUSE.drops.map((d) => {
+    const c = CHALLENGES.find((x) => x.drop === d.id)
+    const hero = nova.find((o) => o.id === c.hero)
+    return `<div class="drop"><h3>${d.name}</h3><p>${d.line}</p></div>${nova.filter((o) => o.drop === d.id).map(outfitTile).join('')}<button type="button" class="house-play" data-play="${c.id}"><span><b>${c.name}</b><small>${hasLook(hero) ? `You earned ${hero.name}. Play again for points.` : `Score ${HERO} to earn ${hero.name}`}</small></span><i>Play</i></button>`
+  }).join('')}`
+  else grid.innerHTML = `<button type="button" class="house-door"><canvas width="330" height="540" aria-hidden="true"></canvas><span><b>${HOUSE.name}</b><small>${HOUSE.line}</small><small>${have} of ${nova.length} looks are yours</small><i>Enter</i></span></button>${progress()}${OUTFITS.filter((o) => !o.house).map(outfitTile).join('')}`
   grid.scrollTop = 0
   markTiles()
-  for (const tile of grid.querySelectorAll('.tile')) drawOutfit(tile.querySelector('canvas'), outfitOf(tile))
+  if (!boutique) drawOutfit(grid.querySelector('.house-door canvas'), nova.find((o) => o.id === 'red-train'))
+  drawer.disconnect()
+  for (const tile of grid.querySelectorAll('.tile')) drawer.observe(tile)
+}
+function enter(on) {
+  boutique = on
+  renderOutfits()
+  grid.querySelector(on ? 'h2' : '.house-door').focus({ preventScroll: true })
 }
 const outfitOf = (tile) => OUTFITS.find((o) => o.id === tile.dataset.outfit)
 const wearsAll = ({ worn }) => Object.keys({ ...worn, ...state.worn }).every((s) => worn[s] === state.worn[s])
@@ -190,7 +214,7 @@ function renderGrid() {
   if (!tab) return renderOutfits()
   // In a challenge only what is open can be worn.
   const items = TABS[tab].groups.filter((g) => !group || g.name === group).flatMap((g) => g.items).filter((it) => !game || isOpen(it.id))
-  grid.innerHTML = items.map((it) => `<div class="tile" data-id="${it.id}"><button type="button" class="try"><span class="pic"><canvas width="300" height="300"></canvas><i class="edit">${PENCIL}</i>${badge(isDesigner(it.id), isOpen(it.id), levelOf(it.id))}</span><span class="name">${it.name}</span></button><button type="button" class="add">${isOpen(it.id) ? PLUS : LOCK}</button></div>`).join('')
+  grid.innerHTML = items.map((it) => `<div class="tile" data-id="${it.id}"><button type="button" class="try"><span class="pic"><canvas width="300" height="300"></canvas><i class="edit">${PENCIL}</i>${isDesigner(it.id) ? badge(it.house, isOpen(it.id), tagOf(it.id)) : ''}</span><span class="name">${it.name}</span></button><button type="button" class="add">${isOpen(it.id) ? PLUS : LOCK}</button></div>`).join('')
   grid.scrollTop = 0
   markTiles()
   for (const tile of grid.children) drawThumb(tile.querySelector('canvas'), ITEMS.get(tile.dataset.id), lookOf(tile.dataset.id))
@@ -203,9 +227,9 @@ function markTiles() {
       const [pick, add] = tile.children
       tile.classList.toggle('on', on)
       pick.setAttribute('aria-pressed', on)
-      pick.setAttribute('aria-label', on ? `${outfit.name}, wearing. Edit` : `Try on the designer look ${outfit.name}${hasLook(outfit) ? '' : `, opens at level ${outfit.level}`}`)
+      pick.setAttribute('aria-label', on ? `${outfit.name}, wearing. Edit` : `Try on the ${outfit.house ? HOUSE.name : 'designer'} look ${outfit.name}${hasLook(outfit) ? '' : `, ${howOf(outfit)}`}`)
       add.setAttribute('aria-pressed', Object.values(outfit.worn).every(owns))
-      add.setAttribute('aria-label', hasLook(outfit) ? `All of ${outfit.name} in my closet` : `${outfit.name} opens at level ${outfit.level}`)
+      add.setAttribute('aria-label', hasLook(outfit) ? `All of ${outfit.name} in my closet` : `${outfit.name} ${howOf(outfit)}`)
       continue
     }
     const on = isWorn(tile.dataset.id)
@@ -213,9 +237,9 @@ function markTiles() {
     tile.classList.toggle('on', on)
     const [pick, add] = tile.children
     pick.setAttribute('aria-pressed', on)
-    pick.setAttribute('aria-label', on ? `${name}, wearing. Edit` : `Try on ${name}${isDesigner(tile.dataset.id) ? ', designer' : ''}`)
+    pick.setAttribute('aria-label', on ? `${name}, wearing. Edit` : `Try on ${name}${isDesigner(tile.dataset.id) ? `, ${isHouse(tile.dataset.id) ? HOUSE.name : 'designer'}` : ''}`)
     add.setAttribute('aria-pressed', owns(tile.dataset.id))
-    add.setAttribute('aria-label', isOpen(tile.dataset.id) ? `${name} in my closet` : `${name} opens at level ${levelOf(tile.dataset.id)}`)
+    add.setAttribute('aria-label', isOpen(tile.dataset.id) ? `${name} in my closet` : `${name} ${howOf(tile.dataset.id)}`)
   }
   // Leaving with something that is not hers yet needs a decision.
   const some = !game && trying().length > 0
@@ -455,10 +479,13 @@ function refreshEditor() {
   const look = lookOf(editing)
   $('ed-name').textContent = it.name
   const show = it.printable ? mode : 'color'
-  $('ed-color').textContent = colorName(look.color)
+  $('ed-color').textContent = it.ways ? it.ways.find(([, c, s]) => c === look.color && s === look.shade)?.[0] ?? '' : colorName(look.color)
+  $('ways').hidden = $('ways-note').hidden = !it.ways
+  $('shade-arc').hidden = !!it.ways
+  if (it.ways) $('ways').innerHTML = it.ways.map(([name, c, s]) => `<button type="button" data-way="${c} ${s}" aria-label="${name}" aria-pressed="${c === look.color && s === look.shade}" style="--way:${css(c, s)}"></button>`).join('')
   $('ed-color').hidden = show !== 'color'
   palette.set(look.color, look.shade)
-  $('palette').hidden = show !== 'color'
+  $('palette').hidden = show !== 'color' || !!it.ways
   $('prints').hidden = show !== 'print'
   $('modes').hidden = !it.printable
   for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.mode === show)
@@ -557,6 +584,7 @@ function goShopping(slot) {
 function leaveStore(keep) {
   const got = trying().map((id) => ITEMS.get(id).name)
   const shut = locked().length > 0
+  const hero = CHALLENGES.find((c) => c.hero === lookWorn(state.worn)?.id && !record.granted.includes(c.hero))?.id
   if (keep) own(Object.values(state.worn).filter(isOpen))
   if (!keep || shut) {
     state.worn = keptOutfit()
@@ -567,7 +595,7 @@ function leaveStore(keep) {
   changed()
   goHome()
   $('store').focus({ preventScroll: true })
-  if (keep && shut) deck.play()
+  if (keep && shut) deck.play(hero)
   else say(!got.length ? 'Back in your closet' : keep ? `${got.join(', ')} added to your closet` : `Left ${got.join(', ')} in the store`)
 }
 
@@ -689,7 +717,7 @@ const deck = createDeck($('deck'), {
     changed()
     renderMe()
     home ? closetRoom.render() : goHome()
-    if (shut.length) showNote(`${(lookWorn(card.worn) ?? ITEMS.get(shut[0])).name} opens at level ${levelOf(shut[0])}.`)
+    if (shut.length) showNote(`${ITEMS.get(shut[0]).name} ${howOf(shut[0])}.`)
     say('Wearing the look from this card')
   },
   who: () => state.who,
@@ -784,6 +812,10 @@ $('choices').addEventListener('click', (e) => {
 })
 
 grid.addEventListener('click', (e) => {
+  if (e.target.closest('.house-door')) return enter(true)
+  if (e.target.closest('.house-back')) return enter(false)
+  const house = e.target.closest('.house-play')
+  if (house) return deck.play(house.dataset.play)
   const tile = e.target.closest('.tile')
   if (!tile) return
   const outfit = outfitOf(tile)
@@ -857,6 +889,7 @@ tip.addEventListener('click', () => hideTip(true))
 
 function chooseTab(i) {
   tab = i
+  boutique = false // the tab always opens on its front page
   group = null
   renderTabs()
   renderChips()
@@ -887,6 +920,13 @@ $('modes').addEventListener('click', (e) => {
 $('prints').addEventListener('click', (e) => {
   const b = e.target.closest('button')
   if (b) restyle({ print: b.dataset.print })
+})
+$('ways').addEventListener('click', (e) => {
+  const way = e.target.dataset.way
+  if (!way) return
+  const [color, s] = way.split(' ')
+  restyle({ color, shade: +s })
+  $('ways').querySelector('[aria-pressed="true"]').focus({ preventScroll: true })
 })
 shade.addEventListener('input', () => restyle({ shade: +shade.value }))
 $('tuck').addEventListener('click', (e) => e.target.dataset.over && restyle({ over: e.target.dataset.over === '1' }))

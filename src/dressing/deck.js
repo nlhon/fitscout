@@ -2,8 +2,9 @@
 import { closeUp, decode, describe, encode, isFull, loadCards, newName, picture, rivalCard, saveCards, title } from './cards.js'
 import { CHALLENGES } from './challenges.js'
 import { drawOutfit } from './art.js'
+import { HOUSE, OUTFITS } from './catalog.js'
 import { css } from './color.js'
-import { earn, level, LEVELS, next, record } from './designer.js'
+import { earn, HERO, level, named, LEVELS, next, record } from './designer.js'
 import { ITEMS } from './catalog.js'
 import { MARKS, SCHEMES, advise, judge, proportion } from './judge.js'
 
@@ -308,9 +309,9 @@ export function createDeck(dialog, hooks) {
   const small = (words) => Object.assign(document.createElement('small'), { textContent: words })
   const strong = (words) => Object.assign(document.createElement('b'), { textContent: words })
   let bag = []
-  function draw() {
+  function draw(picked) {
     if (!bag.length) bag = CHALLENGES.filter((c) => c !== game?.challenge)
-    const challenge = bag.splice(Math.floor(Math.random() * bag.length), 1)[0]
+    const challenge = picked ?? bag.splice(Math.floor(Math.random() * bag.length), 1)[0]
     game = { challenge, weather: challenge.weather[Math.floor(Math.random() * challenge.weather.length)] }
   }
 
@@ -323,9 +324,10 @@ export function createDeck(dialog, hooks) {
     return dl
   }
 
-  /** A new challenge, or one that was not played yet. card: start in this look. */
-  function play(card) {
-    if (!game || game.mine) draw()
+  /** A new challenge, or one that was not played yet. card: start in this look. id: this challenge. */
+  function play(card, id) {
+    if (id) draw(CHALLENGES.find((c) => c.id === id))
+    else if (!game || game.mine) draw()
     const { challenge } = game
     const best = Number(record.best[challenge.id]) || 0
     const go = (timed) => () => {
@@ -338,9 +340,16 @@ export function createDeck(dialog, hooks) {
     show(challenge.name, card ? () => one(card) : list,
       ...(card ? [div('small', face(card)), text('You start in this look, and can change all of it.', 'hint')] : []),
       facts(),
+      ...(challenge.hero ? [prize(challenge.hero)] : []),
       text(`Dress for it with anything from the wardrobe. Then meet your rival. Both looks get up to 25 points each for creativity, weather, event, and goal.${best ? ` Your best here: ${best}.` : ''}`, 'hint'),
       button('Another challenge', () => { draw(); play(card) }, 'quiet other'),
       div('row', button('No timer', go(false)), button(`Start, ${MINUTES} minutes`, go(true), 'main')))
+  }
+
+  // What a House of Nova challenge is for.
+  const prize = (hero) => {
+    const { name } = OUTFITS.find((o) => o.id === hero)
+    return text(record.granted.includes(hero) ? `You earned ${name} here. It is in your closet.` : `Score ${HERO} or more to earn ${name}, a ${HOUSE.name} look.`, 'prize')
   }
 
   /** The same facts again while getting dressed. The clock waits. */
@@ -355,11 +364,11 @@ export function createDeck(dialog, hooks) {
     const [a, b] = [judge(mine, challenge, weather), judge(rival, challenge, weather)]
     const won = a.total > b.total
     const dressed = Object.keys(mine.worn).length > 0
-    const got = earn({ id: challenge.id, total: dressed ? a.total : 0, won: won && !game.won, again: game.played })
+    const got = earn({ id: challenge.id, total: dressed ? a.total : 0, won: won && !game.won, again: game.played, hero: challenge.hero })
     const { before } = got
     game.won ||= won
     game.played = true
-    const looks = got.up ? hooks.receive() : []
+    const looks = got.up || got.opened ? hooks.receive() : []
 
     const end = won ? 'You win' : a.total < b.total ? 'The rival wins' : 'A tie'
     const hidden = div('card flip', div('back'), face(rival))
@@ -447,7 +456,7 @@ export function createDeck(dialog, hooks) {
         side('Rival', rival, hidden, b, (cls) => [saver(rival, cls)])),
       table,
       ...(a.total > before && before ? [text(`A new best for you, up from ${before}.`, 'result')] : []),
-      reward(got, looks),
+      reward(got, looks, challenge.hero),
       heading3('From your stylist'),
       ...(dressed
         ? [text(opening, 'said'), text('Each mark starts at 25. Tap one to see where its points went and how to win them back.', 'hint'), notes(a, tips), colors(mine, a), ...shape(mine)]
@@ -459,12 +468,12 @@ export function createDeck(dialog, hooks) {
         dialog.close()
       }), next))
     for (const [i, canvas] of view.querySelectorAll('.unlock canvas').entries()) drawOutfit(canvas, looks[i])
-    say(`${late ? 'Time is up. ' : ''}${end}. You have ${a.total} points and the rival ${b.total}.${looks.length ? ` Level ${level()}. New designer look: ${looks.map((l) => l.name).join(', ')}.` : ''}`)
+    say(`${late ? 'Time is up. ' : ''}${end}. You have ${a.total} points and the rival ${b.total}.${looks.length ? ` Level ${level()}. New ${looks.length > 1 ? 'looks' : 'look'}: ${looks.map((l) => l.name).join(', ')}.` : ''}`)
     hidden.offsetWidth // so that it is seen turning over
     hidden.classList.add('open')
   }
   // The points this earned, the way to the next look, and any look that opened.
-  function reward({ parts, up }, looks) {
+  function reward({ parts, up }, looks, hero) {
     const box = div('reward')
     const sum = parts.reduce((t, [, n]) => t + n, 0)
     const ul = document.createElement('ul')
@@ -480,11 +489,12 @@ export function createDeck(dialog, hooks) {
       const canvas = Object.assign(document.createElement('canvas'), { width: 420, height: 690 })
       canvas.setAttribute('role', 'img')
       canvas.setAttribute('aria-label', look.name)
-      return div('unlock', canvas, div('', text('New designer look', 'hint'), strong(look.name), text('It is in your closet now.'), button('Wear it', () => { hooks.wearLook(look); dialog.close() })))
+      return div('unlock', canvas, div('', text(look.house ? HOUSE.name : 'New designer look', 'hint'), strong(look.name), text('It is in your closet now.'), button('Wear it', () => { hooks.wearLook(look); dialog.close() })))
     }), strong(up ? `Level up: ${level()}, ${LEVELS[level() - 1].name}` : `Level ${level()}, ${LEVELS[level() - 1].name}`))
+    if (hero && !record.granted.includes(hero)) box.append(prize(hero))
     if (sum) box.append(ul)
     else box.append(text('No new points this time. A higher score or a new challenge earns more.', 'hint'))
-    box.append(bar, text(to ? `${to.need} points to your next designer look, ${to.look.name}.` : 'You have every designer look.', 'hint'))
+    box.append(bar, text(to ? `${to.need} points to your next ${to.looks.length > 1 ? 'looks' : 'look'}: ${named(to.looks)}.` : 'You are at the top level.', 'hint'))
     return box
   }
   const heading3 = (words) => Object.assign(document.createElement('h3'), { textContent: words })
@@ -493,5 +503,5 @@ export function createDeck(dialog, hooks) {
   back.addEventListener('click', () => goBack?.())
   dialog.querySelector('#deck-close').addEventListener('click', () => dialog.close())
   hooks.count(cards.length)
-  return { list, keep, play: () => play(), brief, result, wear: hooks.wear, get open() { return dialog.open }, get current() { return current } }
+  return { list, keep, play: (id) => play(undefined, id), brief, result, wear: hooks.wear, get open() { return dialog.open }, get current() { return current } }
 }

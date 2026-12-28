@@ -105,8 +105,8 @@ The wardrobe has two tiers. Basic pieces are open to everyone. Designer looks ar
 `OUTFITS` in `catalog.js`: each has a level, and its `painted` pieces open with it.
 
 - `designer.js` has the points, `LEVELS`, and `hasLook()`, the only place that
-  decides who has a look. Three looks come with the game, already in the closet;
-  one more opens at each level from 2 to 6.
+  decides who has a look. Four looks come with the game, already in the closet;
+  more open at each level from 2 to 8.
 - A first score on a challenge counts in full, then only getting better does, plus
   10 for playing again and 25 for beating the rival. Losing still earns points, and
   points are never taken away or left to chance.
@@ -117,6 +117,20 @@ The wardrobe has two tiers. Basic pieces are open to everyone. Designer looks ar
 - To sell looks later, `record.granted` already opens a look by id. It is kept in the
   browser, where anyone can change it, so real sales need accounts and a server
   that checks each purchase.
+
+## House of Nova
+
+Designer is how special a look is; a house is who made it. House of Nova has its
+own boutique in the Designer tab, and its pieces are also in the other tabs, under
+its name.
+
+- `HOUSE` in `catalog.js` has the name, the line and the drops. Add a drop there, its
+  looks to `OUTFITS` with the drop id, and its pieces to `CLOSET` with `nova()`.
+- `nova()` pieces come in a few set colors (`WAYS`), without prints. `cleanLook()`
+  turns any other color, from an old save or a trade code, into the first one.
+- Each drop has one look with level `null`. It is earned with 70 points or more in
+  the drop's challenge (`drop` and `hero` in `challenges.js`).
+- House pieces score like any other piece.
 
 ## Cards
 

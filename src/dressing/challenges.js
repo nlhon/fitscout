@@ -33,4 +33,12 @@ export const CHALLENGES = [
     know: 'You will be outside for two hours.', weather: [at(29, 'snowing', 'cold', { snow: true }), at(34, 'fresh snow on the ground', 'cold', { snow: true })] },
   { id: 'talk', name: 'Center stage', role: 'Keynote speaker', place: 'A stage in front of 800 people', goal: 'Look calm and sure, and keep all eyes on your words', dress: [2, 3.3], moods: ['strong', 'calm'], rules: ['plain'],
     know: 'Busy prints flicker on the big screen.', weather: [at(68, 'pleasant, warm stage lights', 'warm'), at(52, 'chilly outside', 'mild')] },
+  // House of Nova: a good score earns the hero look of a drop. They come up in the
+  // draw like the others, and can be picked in the boutique.
+  { id: 'nova-volume', drop: 'volume', hero: 'red-gloss', name: 'The winter show', role: 'Guest in the front row', place: 'A House of Nova show, in an open courtyard', goal: 'Be bold and playful, and stay warm to the last look', dress: [1.4, 3], moods: ['bold', 'play'], rules: ['statement'],
+    know: 'Everyone will wear something big. Decide where your volume goes.', weather: [at(36, 'clear and freezing', 'cold'), at(44, 'a cold wind', 'cool', { wind: true })] },
+  { id: 'nova-texture', drop: 'texture', hero: 'snow-cape', name: 'The studio visit', role: 'Stylist for a day', place: 'The House of Nova knit studio, noon', goal: 'Show that soft can also be sure of itself', dress: [1.6, 3], moods: ['soft', 'polish'], rules: ['easy'],
+    know: 'They will want to touch your fabrics. Give them more than one.', weather: [at(47, 'grey and crisp', 'cool'), at(58, 'soft light', 'mild')] },
+  { id: 'nova-showpiece', drop: 'showpiece', hero: 'red-train', name: 'The closing look', role: 'The last look on the runway', place: 'The House of Nova finale, 9 pm', goal: 'Leave the room silent, then clapping', dress: [2.6, 4], moods: ['bold', 'polish'], rules: ['statement'],
+    know: 'One star is enough. Let the rest hold it up.', weather: [at(56, 'a cool, clear night', 'mild'), at(48, 'cold backstage', 'cool')] },
 ]

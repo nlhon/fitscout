@@ -354,10 +354,10 @@ function redyed(head, face, color) {
 // small: a quarter of the size, for thumbnails. Few full-size ones are kept,
 // because phones have little memory for pictures.
 const heads = { full: new Map(), small: new Map() }
-function parts({ who, hair = 'scarf', dye: tone = null, skin = null }, small = false, bare = false) {
+function parts({ who, hair = 'scarf', dye: tone = null, skin = null }, small = false, figure = 'body') {
   const kept = heads[small ? 'small' : 'full']
-  const key = `${who}|${hair}|${tone}|${skin}|${bare}`
-  const hit = kept.get(key) ?? makeParts(who, hair, tone, skin, small ? 0.25 : 1, bare ? 'bare' : 'body').then((made) => {
+  const key = `${who}|${hair}|${tone}|${skin}|${figure}`
+  const hit = kept.get(key) ?? makeParts(who, hair, tone, skin, small ? 0.25 : 1, figure).then((made) => {
     if (Object.values(made).includes(null)) kept.delete(key) // a file is missing: try again
     return made
   })
@@ -403,6 +403,9 @@ export async function itemBox(item, who) {
   return { x: left, y: top, w: Math.max(...xs) - left, h: Math.max(...ys) - top }
 }
 
+// Under some clothes she shows no straps, and under short tops no suit at the waist.
+const figureFor = (worn) => { const has = (flag) => Object.values(worn).some((id) => ITEMS.get(id)[flag]); return has('midriff') ? 'midriff' : has('bare') ? 'bare' : 'body' }
+
 // Everything the figure needs, ready to paint in one go.
 async function figure(person, worn, lookOf) {
   const layers = { who: person.who }
@@ -410,7 +413,7 @@ async function figure(person, worn, lookOf) {
     ...Object.entries(worn).map(async ([slot, id]) => {
       layers[slot] = await dressed(ITEMS.get(id), lookOf(id))
     }),
-    parts(person, false, Object.values(worn).some((id) => ITEMS.get(id).bare)).then((made) => Object.assign(layers, made)),
+    parts(person, false, figureFor(worn)).then((made) => Object.assign(layers, made)),
     drawing('avatar/tuck-mask').then((m) => { layers['avatar/tuck-mask'] = m }),
   ])
   return layers
