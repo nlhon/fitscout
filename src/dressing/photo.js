@@ -10,7 +10,6 @@ const FACES = {
   copper: 'green eyes, thin soft brows, light freckles, small smile, head tilted',
   fringe: 'big round green eyes, thick dark brows, many freckles, round face, facing forward',
   bun: 'almond hazel eyes, sharp dark brows, full lips, slim face',
-  curls: 'seen in profile, dark eyes, bold brows, full lips',
   silver: 'wide brown eyes, straight black brows, full lips, round cheeks',
   raven: 'narrow almond eyes in light brown, soft arched brows, slim chin',
 }

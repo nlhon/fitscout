@@ -74,16 +74,70 @@ async function pairArt(item) {
   return main && { main, detail, back: null }
 }
 
+// How light falls on a drawing, worked out once at a quarter of its size. The
+// shape is puffed up like a cushion and its folds pressed in, then lit from the
+// upper left: lit is -1 to 1, and shine is where a glossy cloth catches light.
+const STEP = 4
+function relief(art) {
+  if (art.relief) return art.relief
+  const { width, height, data } = art.data
+  const pad = 14 // so that the edges round off
+  const [w, h] = [Math.ceil(width / STEP) + pad * 2, Math.ceil(height / STEP) + pad * 2]
+  const [solid, grey] = [new Float32Array(w * h), new Float32Array(w * h)]
+  for (let y = 0; y < height; y += STEP) for (let x = 0; x < width; x += STEP) {
+    const [p, o] = [(y * width + x) * 4, (y / STEP + pad) * w + x / STEP + pad]
+    solid[o] = data[p + 3] / 255
+    grey[o] = solid[o] * Math.min(1, data[p] / NEUTRAL)
+  }
+  const blur = (from, r) => {
+    let a = from
+    for (let pass = 0; pass < 2; pass++) {
+      const [b, c] = [new Float32Array(w * h), new Float32Array(w * h)]
+      const n = 2 * r + 1
+      for (let y = 0; y < h; y++) {
+        let sum = 0
+        for (let x = -r; x < w; x++) {
+          sum += (x + r < w ? a[y * w + x + r] : 0) - (x - r - 1 >= 0 ? a[y * w + x - r - 1] : 0)
+          if (x >= 0) b[y * w + x] = sum / n
+        }
+      }
+      for (let x = 0; x < w; x++) {
+        let sum = 0
+        for (let y = -r; y < h; y++) {
+          sum += (y + r < h ? b[(y + r) * w + x] : 0) - (y - r - 1 >= 0 ? b[(y - r - 1) * w + x] : 0)
+          if (y >= 0) c[y * w + x] = sum / n
+        }
+      }
+      a = c
+    }
+    return a
+  }
+  // Large pieces round off slowly, small ones at once.
+  const [near, far, folds] = [blur(solid, 2), blur(solid, Math.min(12, Math.max(3, Math.round(Math.min(w, h) / 14)))), blur(grey, 2)]
+  const high = near.map((v, i) => v * 1.6 + far[i] * 7 + (v > 0.05 ? (folds[i] / v) * 4.2 : 0))
+  const [lit, shine] = [new Float32Array(w * h), new Float32Array(w * h)]
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const o = y * w + x
+    const [dx, dy] = [high[o + 1] - high[o - 1], high[o + w] - high[o - w]]
+    const l = 1 / Math.hypot(dx, dy, 1)
+    const facing = (dx * 0.5 + dy * 0.52 + 0.69) * l // the light comes from -0.5, -0.52, 0.69
+    lit[o] = Math.max(-1, Math.min(1, (facing - 0.69) * 1.9))
+    shine[o] = Math.max(0, (dx * 0.27 + dy * 0.28 + 0.92) * l) ** 26
+  }
+  return (art.relief = { w, pad, lit, shine })
+}
+
 function tint(art, look, texture, print) {
   const fabric = FABRICS[look.fabric]
   const color = rgb(look.color, look.shade)
   const dark = 1 - (color[0] * 0.3 + color[1] * 0.59 + color[2] * 0.11) / 255
-  // Look-up table: drawn grey -> finished color.
-  const lut = new Uint8ClampedArray(256 * 3)
-  for (let v = 0; v < 256; v++) {
-    const t = Math.max(0, 1 + (v / NEUTRAL - 1) * fabric.contrast)
+  // Look-up table: light on the cloth, 0 to 2 where 1 is the chosen color.
+  const lut = new Uint8ClampedArray(512 * 3)
+  for (let v = 0; v < 512; v++) {
+    const t = v / 256
     for (let i = 0; i < 3; i++) {
-      const lit = t <= 1 ? color[i] * t : color[i] + (255 - color[i]) * Math.min(1, (t - 1) * 1.6 * fabric.gloss)
+      // Shadows are a little cooler than the cloth.
+      const lit = t <= 1 ? color[i] * t ** [1.06, 1.03, 0.9][i] : color[i] + (255 - color[i]) * Math.min(1, (t - 1) * 1.6 * fabric.gloss)
       // A little sheen keeps folds visible on near-black clothes.
       lut[v * 3 + i] = lit + 46 * dark ** 3 * t ** 3
     }
@@ -92,23 +146,44 @@ function tint(art, look, texture, print) {
   const swap = print && PRINTS[look.print].flip && dark < 0.3
   const { width, height, data } = art.data
   const out = new ImageData(width, height)
-  const grain = texture ? fabric.grain * 0.7 : 0
+  const grain = texture ? fabric.grain / 128 : 0
+  const { w, pad, lit, shine } = relief(art)
+  const { volume = 0.3, shine: gloss = 0 } = fabric
+  // The light along one row, a value for every fourth pixel.
+  const [rowLit, rowShine] = [new Float32Array((width >> 2) + 2), new Float32Array((width >> 2) + 2)]
   for (let y = 0, p = 0; y < height; y++) {
     const row = texture ? (y % texture.height) * texture.width : 0
+    const fy = y / STEP
+    const down = fy % 1
+    const from = ((fy | 0) + pad) * w + pad
+    for (let i = 0; i < rowLit.length; i++) {
+      const o = from + i
+      rowLit[i] = (lit[o] + (lit[o + w] - lit[o]) * down) * volume
+      if (gloss) rowShine[i] = (shine[o] + (shine[o + w] - shine[o]) * down) * gloss
+    }
     for (let x = 0; x < width; x++, p += 4) {
       if (!data[p + 3]) continue
-      let v = data[p]
-      if (grain) v = Math.max(0, Math.min(255, v + (texture.data[(row + (x % texture.width)) * 4] - 128) * grain))
-      const o = (v | 0) * 3
-      out.data[p] = lut[o]
-      out.data[p + 1] = lut[o + 1]
-      out.data[p + 2] = lut[o + 2]
+      const o = x >> 2
+      const part = (x & 3) / 4
+      const bent = rowLit[o] + (rowLit[o + 1] - rowLit[o]) * part
+      let t = 1 + (data[p] / NEUTRAL - 1) * fabric.contrast + bent
+      // Threads catch more light where the cloth faces it.
+      if (grain) t += (texture.data[(row + (x % texture.width)) * 4] - 128) * grain * (1 + bent)
+      t = Math.max(0, Math.min(1.99, t))
+      const k = ((t * 256) | 0) * 3
+      out.data[p] = lut[k]
+      out.data[p + 1] = lut[k + 1]
+      out.data[p + 2] = lut[k + 2]
       if (print) {
         const q = ((y % print.height) * print.width + (x % print.width)) * 4
-        const a = print.data[q + 3] / 255
+        const cover = print.data[q + 3] / 255
         // The print takes the garment's folds and outlines too.
-        const t = Math.min(1, Math.max(0, 1 + (v / NEUTRAL - 1) * fabric.contrast))
-        if (a) for (let i = 0; i < 3; i++) out.data[p + i] += ((swap ? 45 : print.data[q + i]) * t - out.data[p + i]) * a
+        const shade = Math.min(1, t)
+        if (cover) for (let i = 0; i < 3; i++) out.data[p + i] += ((swap ? 45 : print.data[q + i]) * shade - out.data[p + i]) * cover
+      }
+      if (gloss) {
+        const s = (rowShine[o] + (rowShine[o + 1] - rowShine[o]) * part) * (data[p] / 255)
+        for (let i = 0; i < 3; i++) out.data[p + i] += (255 - out.data[p + i]) * s
       }
       out.data[p + 3] = data[p + 3] * (fabric.alpha ?? 1)
     }
@@ -305,11 +380,10 @@ async function makeParts(who, hair, tone, skinId, size, figure) {
     return { 'avatar/body': body, 'avatar/head': head, ...(back !== undefined && { 'avatar/hair-back': back }) }
   }
   const style = HAIR.find((h) => h.id === hair)
-  const side = style.side && c.side
-  const file = side ? `hair/${hair}.side` : `hair/${hair}`
-  const [face, front, back, skin] = await Promise.all([of('face'), drawing(file), side && !style.sideBack ? undefined : drawing(`${file}.back`), style.skin ? drawing(`${file}.skin`) : undefined])
-  const fit = side || (style.sheet ? c.fit : c.hair)
-  const wear = (art, tint = color ?? c.color) => art && fitted(art, dye(art.data.data, art.data.width, art.data.height, tint), fit, size, style.sheet && !side && c.turned)
+  const file = `hair/${hair}`
+  const [face, front, back, skin] = await Promise.all([of('face'), drawing(file), drawing(`${file}.back`), style.skin ? drawing(`${file}.skin`) : undefined])
+  const fit = style.sheet ? c.fit : c.hair
+  const wear = (art, tint = color ?? c.color) => art && fitted(art, dye(art.data.data, art.data.width, art.data.height, tint), fit, size, style.sheet && c.turned)
   return { 'avatar/body': body, 'avatar/head': inSkin(face, 'face'), 'avatar/hair': wear(front), 'avatar/hair-back': wear(back), 'avatar/parting': wear(skin, flesh ?? c.skin) }
 }
 
@@ -338,6 +412,32 @@ async function figure(person, worn, lookOf) {
   ])
   return layers
 }
+
+// The soft shadow a piece throws on whatever is already painted under it. It does
+// not change with the color, so it is kept, at a quarter of the size.
+const shadows = new WeakMap()
+function castShadow(ctx, key, canvas, a, [blur, down, dark]) {
+  const k = 1 / STEP
+  let made = shadows.get(key)
+  if (!made) {
+    const edge = blur * 2
+    const [w, h] = [Math.ceil((a.w + edge * 2) * k), Math.ceil((a.h + edge * 2) * k)]
+    made = { canvas: makeCanvas(w, h), x: a.x - edge + down * 0.6, y: a.y - edge + down, w: w / k, h: h / k }
+    const c = made.canvas.getContext('2d')
+    // The piece itself is drawn out of sight, so that only its shadow lands.
+    c.shadowColor = `rgb(38 18 30 / ${dark})`
+    c.shadowBlur = blur * k
+    c.shadowOffsetX = w * 2
+    c.drawImage(canvas, edge * k - w * 2, edge * k, a.w * k, a.h * k)
+    shadows.set(key, made)
+  }
+  ctx.save()
+  ctx.globalCompositeOperation = 'source-atop'
+  put(ctx, made.canvas, made)
+  ctx.restore()
+}
+// How far each kind of piece stands off: [blur, distance, darkness].
+const SHADOWS = { outer: [26, 15, 0.42], bag: [20, 12, 0.36], bottom: [14, 9, 0.34], dress: [14, 9, 0.34], top: [14, 9, 0.34], scarf: [14, 9, 0.36], belt: [9, 6, 0.36], necklace: [6, 5, 0.34], bracelet: [6, 5, 0.34], shoes: [7, 4, 0.34], gloves: [6, 3, 0.26] }
 
 // Paints the figure and lists its clothes front to back.
 function paintFigure(ctx, layers, worn, lookOf) {
@@ -372,9 +472,11 @@ function paintFigure(ctx, layers, worn, lookOf) {
         t.globalCompositeOperation = 'destination-out'
         put(t, mask.canvas, mask)
       }
+      castShadow(ctx, layer.art, c, { x: 0, y: 0, w: CANVAS.w, h: CANVAS.h }, SHADOWS.top)
       ctx.drawImage(c, 0, 0)
     } else {
       const fit = headFit(layers.who, slot)
+      if (SHADOWS[slot]) castShadow(ctx, layer.art.main, layer.main, layer.art.main, SHADOWS[slot])
       ctx.save()
       if (fit) ctx.transform(fit.a, fit.b, fit.c, fit.d, fit.e, fit.f)
       put(ctx, layer.main, layer.art.main)

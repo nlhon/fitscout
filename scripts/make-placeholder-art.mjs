@@ -119,9 +119,11 @@ function armAt(t) {
 
 // One leg, down the outside and back up the inside: thigh, knee, calf, ankle.
 // The tights use the same points, and trousers are cut to cover them.
-const LEG_OUT = [[126, 880], [125, 965], [108, 1100], [88, 1235], [93, 1330], [92, 1395], [72, 1505], [60, 1592]]
-const LEG_IN = [[42, 1592], [38, 1505], [26, 1395], [27, 1330], [40, 1235], [25, 1100], [9, 975]]
-const FOOT = [[60, 1592], [70, 1608], [69, 1632], [77, 1664], [83, 1692], [76, 1709], [60, 1716], [46, 1710], [38, 1693], [43, 1660], [46, 1630], [40, 1608], [42, 1592]]
+const LEG_OUT = [[126, 880], [125, 965], [108, 1100], [88, 1235], [93, 1330], [92, 1395], [76, 1505], [67, 1572]]
+const LEG_IN = [[41, 1572], [37, 1505], [26, 1395], [27, 1330], [40, 1235], [25, 1100], [9, 975]]
+// The foot goes on from the leg: ankle, instep, toes and back up.
+const FOOT = [[68, 1594], [66, 1620], [71, 1654], [79, 1688], [77, 1707], [67, 1717], [54, 1717], [42, 1709], [38, 1688], [42, 1654], [43, 1620], [40, 1594]]
+const LIMB = [...LEG_OUT, ...FOOT, ...LEG_IN]
 
 // bare: the base layer without straps, for under strapless clothes.
 function body([skin, mid, edge], bare = false) {
@@ -132,10 +134,9 @@ function body([skin, mid, edge], bare = false) {
     [225, 962], [217, 968], [212, 954], [214, 918], [219, 890], [222, 868],
     [206, 812], [186, 744], [166, 684], [148, 620], [130, 556], [112, 500], [92, 456],
   ]), true)
-  const foot = curve(at(FOOT), true)
   const torso = sym([
     [0, 300], [29, 300, 1], [28, 350], [33, 384], [52, 400], [104, 413], [120, 440], [114, 500], [109, 552], [90, 622], [78, 690], [90, 745], [113, 810],
-    ...LEG_OUT, ...LEG_IN, [0, 912, 1],
+    ...LIMB, [0, 912, 1],
   ])
   const base = sym([
     ...(bare ? [[0, 542], [60, 522], [114, 526, 1]] : [[0, 512], [44, 500], [66, 455], [72, 399, 1], [90, 403, 1], [97, 460], [115, 508]]), [109, 552], [90, 622], [78, 690],
@@ -148,11 +149,11 @@ function body([skin, mid, edge], bare = false) {
   }
   return (
     arms(flat(arm, skin, mid, lines([[[240, 958], [244, 1000]], [[250, 954], [253, 988]]], 2.4, edge, 0.5), -7)) +
-    both(flat(foot, skin, mid, lines([[[52, 1700], [53, 1712]], [[60, 1702], [61, 1714]], [[68, 1700], [68, 1711]]], 2.4, edge, 0.5), -7)) +
     flat(torso, skin, mid,
       // The shadow under the chin, and down the inside of the lit leg.
       `<path d="${curve(at([[-40, 290, 1], [40, 290, 1], [40, 392, 1], [14, 376], [-12, 352], [-40, 344, 1]]), true)}" fill="${mid}"/>` +
-      `<path d="${curve(at([...LEG_IN.map(([x, y]) => [-x, y]), [-20, 965], [-40, 1100], [-54, 1235], [-42, 1330], [-42, 1395], [-50, 1505], [-52, 1592]]), true)}" fill="${mid}"/>` +
+      `<path d="${curve(at([...LEG_IN.map(([x, y]) => [-x, y]), [-20, 965], [-40, 1100], [-54, 1235], [-42, 1330], [-42, 1395], [-50, 1505], [-52, 1572], [-50, 1620], [-49, 1688], [-52, 1712]]), true)}" fill="${mid}"/>` +
+      both(lines([[[50, 1701], [51, 1713]], [[58, 1702], [59, 1715]], [[66, 1700], [67, 1712]]], 2.4, edge, 0.5) + line([[60, 1590], [66, 1596], [64, 1604]], 2.4, edge, 0.35)) +
       both(line([[20, 412], [48, 418], [88, 412]], 3, edge, 0.4) + line([[50, 1240], [60, 1250], [74, 1243]], 3, edge, 0.4))) +
     `<path d="${base}" fill="#e9e7e3" stroke="#bdbab4" stroke-width="2.4"/>` + both(line([[42, 604], [62, 611]], 3, '#bdbab4'))
   )
@@ -163,7 +164,6 @@ const PEOPLE = {
   copper: ['#efbfa4', '#d9957a', '#7a3f2c'],
   fringe: ['#f1d1c0', '#dfa993', '#7a3f2c'],
   bun: ['#c8805c', '#9c5638', '#3f1d10'],
-  curls: ['#a65c4b', '#74392e', '#2c120c'],
   silver: ['#f4ab73', '#d98158', '#7a3a1e'],
   raven: ['#f1ab7b', '#d5865a', '#7a3a1e'],
 }
@@ -237,10 +237,40 @@ const strap = (x0, x1, y1, w = 9) => both(line([[x0, 402], [x1, y1]], w + 3, EDG
 
 /* ---------- shoes ---------- */
 
-const shoe = (top, w, toe, y = 1722, spread = 0) =>
-  curve([[554 - w * 0.72, top, 1], [558 + w * 0.72, top, 1], [560 + w * 0.8, (top + y) / 2], [564 + w + spread, y - 26], [560 + w * 0.8, y, 1], [560 - w * 0.8, y, 1], [556 - w - spread, y - 26], [553 - w * 0.8, (top + y) / 2]].map((p, i) => (toe && (i === 4 || i === 5) ? [p[0] + (i === 4 ? -toe : toe), p[1], 0] : p)), true)
-const sole = (w, y, h, fill = '#f4f2ed') => both(`<rect x="${560 - w}" y="${y}" width="${w * 2}" height="${h}" rx="${h * 0.45}" fill="${fill}" stroke="#8a8780" stroke-width="3"/>`)
-const laces = (ys) => both(lines(ys.map((y) => [[44, y], [60, y + 5], [76, y]]), 5, '#fbfaf6', 1))
+// Shoes are cut to the foot. SHOE_FIT: the edges of the leg and foot at a height.
+const SHOE_FIT = (y) => {
+  const at = (list) => { const i = Math.max(1, list.findIndex(([, b]) => b >= y)); const [[a, p], [b, q]] = [list[i - 1], list[i]]; return a + ((b - a) * (y - p)) / (q - p) }
+  return [at([...FOOT.slice(6), ...LEG_IN].reverse()), at([...LEG_OUT, ...FOOT.slice(0, 6)])]
+}
+// A closed toe. top: how far up the sides go; throat: where the opening ends
+// over the toes; ease: room around the foot; tip: the lowest point; point: a pointed toe.
+function vamp({ top = 1640, throat = 1684, ease = 3, tip = 1728, point = false, high = 0 }, inside = '') {
+  const [i, o] = SHOE_FIT(top)
+  return shape([
+    [o + ease - 1, top, 1], [SHOE_FIT(1660)[1] + ease, 1660], [SHOE_FIT(1688)[1] + ease, 1688],
+    ...(point ? [[73, 1712], [60, tip, 1], [45, 1712]] : [[78 + ease, tip - 16], [69 + ease * 0.5, tip - 3], [59, tip], [50 - ease * 0.5, tip - 3], [40 - ease, tip - 16]]),
+    [SHOE_FIT(1688)[0] - ease, 1688], [SHOE_FIT(1660)[0] - ease, 1660], [i - ease + 1, top, 1],
+    ...(high ? [[60, top - high]] : [[i + 5, top + (throat - top) * 0.45], [50, throat - 5], [59, throat], [67, throat - 5], [o - 5, top + (throat - top) * 0.45]]),
+  ], inside)
+}
+// A strap round the leg or foot, from edge to edge.
+const wrap = (y, tall, { ease = 2, dip = 6, tilt = 0 } = {}) => {
+  const [i, o] = SHOE_FIT(y)
+  return shape([[i - ease, y - tilt, 1], [(i + o) / 2, y + dip], [o + ease, y + tilt, 1], [o + ease, y + tall + tilt, 1], [(i + o) / 2, y + tall + dip], [i - ease, y + tall - tilt, 1]])
+}
+// A boot with room around the leg: [ease, height] from the top down.
+function boot(top, eases, tip, inside, point = false) {
+  const [i, o] = SHOE_FIT(top)
+  const toe = point ? [[74, 1712], [60, tip, 1], [44, 1712]] : [[81, tip - 14], [70, tip - 3], [59, tip], [48, tip - 3], [37, tip - 14]]
+  return shape([[o + eases[0][0], top, 1], ...eases.slice(1).map(([e, y]) => [SHOE_FIT(y)[1] + e, y]), ...toe, ...eases.slice(1).reverse().map(([e, y]) => [SHOE_FIT(y)[0] - e, y]), [i - eases[0][0], top, 1], [(i + o) / 2, top + 9]], inside)
+}
+// The heel, just showing past the outside of the foot.
+const heel = (w, y0 = 1650, y1 = 1716) => `<path d="${curve(at([[68, y0, 1], [77, y0 + 4, 1], [82 + w, y0 + 26], [83 + w, y1, 1], [83 - (w > 4 ? 6 : 1), y1, 1], [76, y0 + 34]]), true)}" fill="#a2a2a2" stroke="#6e6e6e" stroke-width="3" stroke-linejoin="round"/>`
+// A sole that follows the toe: how far out, where it starts, where it ends, how thick.
+const crescent = (w, y0, y1, h) => at([[59 - w + 2, y0, 1], [59 - w, (y0 + y1) / 2 + 2], [59 - w * 0.72, y1 - 4], [59 - w * 0.3, y1], [59 + w * 0.3, y1], [59 + w * 0.72, y1 - 4], [59 + w, (y0 + y1) / 2 + 2], [59 + w - 2, y0, 1], [59 + w * 0.7, y1 - h - 5], [59 + w * 0.3, y1 - h], [59 - w * 0.3, y1 - h], [59 - w * 0.7, y1 - h - 5]])
+// A thin sole: a dark edge along the toe.
+const rim = (y) => both(line([[37, y - 15], [44, y - 5], [59, y], [74, y - 5], [82, y - 15]], 6, '#2a2827', 1))
+const under = (w, y0, y1, h, fill) => both(`<path d="${curve(crescent(w, y0, y1, h), true)}" fill="${fill}" stroke="#77736b" stroke-width="2.5" stroke-linejoin="round"/>`)
 
 /* ---------- every item: main is tinted, detail is not, back sits behind ---------- */
 
@@ -315,15 +345,15 @@ const ITEMS = {
     detail: buttons([610, 680, 750, 820], 38, 7),
   }),
 
-  'low-sneakers': () => ({ main: both(cloth(shoe(1590, 34, 0), lines([[[36, 1700], [60, 1664], [84, 1700]], [[42, 1600], [44, 1664]], [[78, 1600], [76, 1664]]], 4))), detail: sole(37, 1706, 20) + laces([1616, 1634, 1652]) }),
-  'chunky-sneakers': () => ({ main: both(cloth(shoe(1576, 42, 0, 1716, 4), lines([[[26, 1690], [60, 1650], [94, 1690]], [[38, 1590], [40, 1656]], [[82, 1590], [80, 1656]], [[22, 1666], [44, 1640]], [[98, 1666], [76, 1640]]], 5))), detail: sole(49, 1694, 40) + laces([1602, 1622, 1642]) + both(line([[14, 1718], [106, 1718]], 4, '#aaa69c', 1)) }),
-  'ballet-flats': () => ({ main: both(cloth(curve([[526, 1650, 1], [540, 1676], [560, 1684], [580, 1676], [594, 1650, 1], [600, 1694], [584, 1722], [560, 1727], [536, 1722], [521, 1694]], true)) + `<path d="M560 1690q-22 -14 -20 2q2 10 20 0q18 10 20 0q2 -16 -20 -2Z" fill="#c8c8c8" stroke="${INK}" stroke-width="3"/>`) }),
-  loafers: () => ({ main: both(cloth(curve([[524, 1624, 1], [545, 1640], [574, 1640], [594, 1624, 1], [602, 1690], [588, 1724, 1], [532, 1724, 1], [518, 1690]], true), lines([[[24, 1690], [40, 1658], [80, 1658], [96, 1690]]], 5)) + cloth(curve([[528, 1656, 1], [592, 1656, 1], [595, 1676, 1], [525, 1676, 1]], true))), detail: both(`<rect x="546" y="1660" width="28" height="12" rx="6" fill="none" stroke="#cfa75c" stroke-width="5"/>`) + sole(35, 1716, 13, '#2a2827') }),
-  'pointed-heels': () => ({ main: both(`<path d="M552 1690h16l-3 62h-10Z" fill="#8a8a8a"/>` + cloth(curve([[527, 1640, 1], [538, 1668], [560, 1680], [582, 1668], [593, 1640, 1], [596, 1690], [578, 1728], [560, 1752, 1], [542, 1728], [524, 1690]], true))) }),
-  'strappy-heels': () => ({ main: both(`<path d="M530 1696q30 22 60 0l-2 22q-28 26 -56 0Z" fill="#b4b4b4" stroke="${INK}" stroke-width="4"/><path d="M536 1684q24 14 48 0l3 14q-27 20 -54 0Z" fill="#dcdcdc" stroke="${INK}" stroke-width="4"/>` + cloth(curve([[539, 1584, 1], [572, 1584, 1], [573, 1600, 1], [538, 1600, 1]], true)) + cloth(curve([[540, 1640], [560, 1648], [580, 1640], [584, 1656], [561, 1665], [537, 1656]], true))) }),
+  'low-sneakers': () => ({ main: both(vamp({ top: 1632, ease: 5, tip: 1726, high: 5 }, lines([[[42, 1702], [48, 1682], [59, 1677], [70, 1682], [77, 1702]], [[47, 1638], [48, 1678]], [[69, 1638], [70, 1678]]], 4))), detail: under(28, 1706, 1734, 11, '#f4f2ed') + both(lines([1642, 1654, 1666].map((y) => [[47, y], [58, y + 4], [69, y]]), 4.5, '#fbfaf6', 1)) }),
+  'chunky-sneakers': () => ({ main: both(vamp({ top: 1614, ease: 8, tip: 1724, high: 6 }, lines([[[34, 1698], [44, 1670], [59, 1664], [74, 1670], [84, 1698]], [[45, 1614], [46, 1666]], [[71, 1614], [72, 1666]], [[34, 1660], [44, 1646]], [[84, 1660], [74, 1646]]], 4))), detail: under(33, 1698, 1742, 19, '#f4f2ed') + both(lines([1628, 1642, 1656].map((y) => [[45, y], [58, y + 4], [71, y]]), 5, '#fbfaf6', 1)) }),
+  'ballet-flats': () => ({ main: both(vamp({ top: 1652, throat: 1688, tip: 1726 }) + tube2('M559 1693q-15 -11 -14 1q2 8 14 -1q12 9 14 1q1 -12 -14 -1', 2.5)) }),
+  loafers: () => ({ main: both(vamp({ top: 1642, ease: 3.5, tip: 1725, high: -5 }, lines([[[36, 1700], [44, 1674], [59, 1668], [74, 1674], [82, 1700]]], 4)) + shape([[38, 1668, 1], [59, 1674], [79, 1668, 1], [81, 1684, 1], [59, 1690], [36, 1684, 1]])), detail: rim(1726) + both('<rect x="547" y="1675" width="24" height="10" rx="5" fill="none" stroke="#7a5a1c" stroke-width="6"/><rect x="547" y="1675" width="24" height="10" rx="5" fill="none" stroke="#e8bd55" stroke-width="3"/>') }),
+  'pointed-heels': () => ({ main: both(heel(2) + vamp({ top: 1642, throat: 1690, tip: 1743, point: true })) }),
+  'strappy-heels': () => ({ main: both(heel(2) + `<path d="${curve(at([[37, 1702, 1], [42, 1719], [59, 1726], [76, 1719], [81, 1702, 1], [77, 1712], [59, 1719], [42, 1712]]), true)}" fill="#9a9a9a" stroke="#6e6e6e" stroke-width="2.5"/>` + wrap(1684, 11, { dip: 5 }) + wrap(1664, 7, { dip: 7 }) + wrap(1590, 9, { dip: 5 })), detail: both(gold(68, 1596, 4)) }),
 
-  'ankle-boots': () => ({ main: both(cloth(shoe(1490, 40, 6, 1722), lines([[[30, 1590], [56, 1600], [84, 1590]], [[34, 1612], [56, 1618]]], 5) + `<path d="M572 1490h22v84l-16 14Z" fill="#8f8f8f"/>`)), detail: sole(38, 1716, 18, '#2a2827') }),
-  'knee-boots': () => ({ main: both(cloth(curve([[528, 1268, 1], [608, 1262, 1], [606, 1360], [588, 1560], [594, 1650], [600, 1696], [588, 1724, 1], [532, 1724, 1], [519, 1696], [530, 1650], [532, 1560], [522, 1360]], true), lines([[[34, 1580], [60, 1594], [86, 1580]], [[36, 1604], [58, 1612]], [[92, 1270], [90, 1400], [76, 1580]]], 5))), detail: sole(37, 1716, 18, '#2a2827') }),
+  'ankle-boots': () => ({ main: both(boot(1500, [[7, 1500], [7, 1572], [6, 1620], [5, 1660], [5, 1692]], 1724, lines([[[38, 1590], [54, 1600], [70, 1592]], [[40, 1612], [54, 1618], [66, 1612]]], 4) + `<path d="${curve(at([[66, 1494, 1], [79, 1494, 1], [76, 1560], [70, 1574, 1]]), true)}" fill="#8f8f8f"/>`)), detail: rim(1726) }),
+  'knee-boots': () => ({ main: both(boot(1268, [[10, 1268], [6, 1330], [6, 1395], [6, 1505], [6, 1572], [5, 1620], [5, 1660], [5, 1692]], 1724, lines([[[38, 1580], [54, 1592], [70, 1584]], [[40, 1604], [54, 1612], [67, 1604]], [[36, 1320], [60, 1330], [88, 1318]], [[82, 1400], [70, 1540]]], 5))), detail: rim(1726) }),
 
   beret: () => ({ main: cloth(curve([[398, 150, 1], [376, 110], [402, 62], [480, 34], [570, 40], [632, 84], [636, 132], [604, 156, 1], [500, 124]], true), lines([[[-90, 120], [-20, 86], [80, 92], [124, 126]], [[-60, 70], [10, 56], [70, 66]]], 5)) + cloth(curve([[498, 36, 1], [502, 14], [512, 14], [510, 38, 1]], true)) }),
   'head-wrap': () => ({ main: cloth(sym([[0, 6], [66, 14], [116, 58], [124, 126], [104, 206, 1], [84, 160], [50, 132], [0, 122]]), lines([[[-108, 180], [-60, 96], [70, 24]], [[-116, 130], [-50, 60], [40, 10]], [[-84, 158], [0, 84], [104, 50]], [[-40, 128], [40, 90], [120, 96]], [[10, 122], [66, 112], [118, 146]]], 5)) + cloth(curve([[430, 116, 1], [486, 60], [560, 40], [600, 66], [540, 96], [470, 140, 1]], true), lines([[[-50, 122], [10, 76], [80, 62]]], 4)) }),
@@ -337,7 +367,7 @@ const ITEMS = {
   pendant: () => ({ main: line([[-42, 390], [-24, 452], [0, 492], [24, 452], [42, 390]], 5, '#c9c9c9', 1) + `<path d="M500 488l17 22l-17 30l-17 -30Z" fill="#dedede" stroke="${INK}" stroke-width="3"/><path d="M500 488l17 22h-34Z" fill="#f8f8f8"/>` }),
   'neck-scarf': () => ({ main: cloth(curve([[508, 420, 1], [560, 470], [588, 580], [548, 600], [512, 500]], true), lines([[[20, 440], [54, 590]]], 4)) + cloth(curve([[498, 420, 1], [470, 480], [458, 570], [500, 584], [516, 480]], true), lines([[[4, 440], [-18, 574]]], 4)) + cloth(sym([[0, 350], [44, 340, 1], [66, 380], [54, 414], [0, 432]]), lines([[[-56, 372], [0, 392], [56, 366]], [[-54, 394], [0, 412], [50, 392]]], 5)) + cloth(curve([[484, 402], [518, 398], [526, 428], [490, 436]], true)) }),
   'slim-belt': () => ({ main: cloth(sym([[0, 688], [94, 684, 1], [97, 710, 1], [0, 716]])), detail: '<rect x="480" y="680" width="40" height="42" rx="6" fill="none" stroke="#d0a85c" stroke-width="8"/><path d="M500 701h20" stroke="#d0a85c" stroke-width="6"/>' }),
-  tights: () => ({ main: `<g opacity=".86">${both(`<path d="${curve([[0, 916, 1], [60, 890], [126, 876, 1], ...LEG_OUT.slice(1, -1), ...FOOT.slice(1, -1), ...LEG_IN.slice(1), [2, 940]].map(([x, y, k]) => [CX + x, y, k]), true)}" fill="#dcdcdc" stroke="${EDGE}" stroke-width="2"/>`)}</g>` }),
+  tights: () => ({ main: `<g opacity=".86">${both(`<path d="${curve([[0, 916, 1], [60, 890], [126, 876, 1], ...LEG_OUT.slice(1), ...FOOT, ...LEG_IN, [2, 940]].map(([x, y, k]) => [CX + x, y, k]), true)}" fill="#dcdcdc" stroke="${EDGE}" stroke-width="2"/>`)}</g>` }),
 }
 
 /* ---------- the statement pieces ---------- */
@@ -420,11 +450,11 @@ Object.assign(ITEMS, {
     back: cloth(sym([[0, 384], [52, 384, 1], [130, 420], [126, 640], [126, 780, 1], [0, 780]]), '', 'url(#inner)'),
   }),
 
-  'platform-heels': () => ({ main: both(shape([[24, 1716, 1], [96, 1716, 1], [99, 1758], [92, 1768, 1], [28, 1768, 1], [21, 1758]], line([[24, 1742], [96, 1742]], 4)) + shape([[28, 1664, 1], [44, 1684], [60, 1690], [76, 1684], [92, 1664, 1], [99, 1700], [96, 1720, 1], [24, 1720, 1], [21, 1700]]) + shape([[38, 1580, 1], [82, 1580, 1], [81, 1602, 1], [39, 1602, 1]])), detail: both(gold(74, 1591, 6)) }),
-  'slingback-heels': () => ({ main: both(`<path d="M553 1690h14l-3 50h-8Z" fill="#8a8a8a"/>` + tube2('M530 1660Q528 1620 540 1606M590 1660Q592 1620 580 1606', 6) + shape([[25, 1656, 1], [42, 1684], [60, 1690], [78, 1684], [95, 1656, 1], [96, 1694], [78, 1726], [60, 1748, 1], [42, 1726], [24, 1694]])), detail: both(`<rect x="551" y="1694" width="18" height="12" rx="2" fill="#d9ac5a" ${GOLD}/>`) }),
-  'lace-up-heels': () => ({ main: both([1330, 1410, 1490, 1562].map((y, i, all) => { const w = [36, 33, 25, 18][i]; const v = [34, 27, 19, 15][i]; const y2 = all[i + 1] ?? 1640; return tube2(`M${560 - w} ${y}Q560 ${(y + y2) / 2 + 6} ${560 + v} ${y2}M${560 + w} ${y}Q560 ${(y + y2) / 2 + 6} ${560 - v} ${y2}`, 5, '#dcdcdc') }).join('') + tube2('M558 1332q-34 -30 -36 -6q4 20 36 6q32 14 36 -6q-2 -24 -36 6M556 1336l-14 44M560 1336l16 40', 5, '#dcdcdc') + `<path d="M553 1690h14l-3 60h-8Z" fill="#8a8a8a"/>` + shape([[30, 1678], [60, 1692], [90, 1678], [94, 1704], [78, 1728], [60, 1744, 1], [42, 1728], [26, 1704]])) }),
-  'ball-heels': () => ({ main: both(shape([[22, 1668, 1], [60, 1656], [98, 1668, 1], [101, 1716], [94, 1732, 1], [26, 1732, 1], [19, 1716]], lines([[[24, 1690], [60, 1678], [96, 1690]]], 4))), detail: both(line([[27, 1671], [60, 1660], [93, 1671]], 5, '#d9ac5a', 1)) }),
-  'thigh-boots': () => ({ main: both(cloth(curve(at([[10, 1040, 1], [66, 1052], [124, 1030, 1], [112, 1120], [98, 1235], [99, 1330], [97, 1395], [78, 1505], [68, 1592], [80, 1650], [84, 1692], [60, 1742, 1], [36, 1692], [36, 1650], [34, 1592], [30, 1505], [18, 1395], [20, 1330], [30, 1235], [14, 1120]]), true), lines([[[30, 1230], [60, 1246], [92, 1228]], [[34, 1262], [64, 1272], [90, 1258]], [[40, 1570], [54, 1582], [70, 1570]], [[84, 1060], [70, 1220]], [[80, 1300], [66, 1500]]], 6))) }),
+  'platform-heels': () => ({ main: both(heel(5, 1650, 1740) + `<path d="${curve(crescent(27, 1696, 1750, 30), true)}" fill="#b4b4b4" stroke="#6e6e6e" stroke-width="3" stroke-linejoin="round"/>` + vamp({ top: 1644, throat: 1684, ease: 3.5, tip: 1726 }) + wrap(1588, 12, { dip: 5 })), detail: both(gold(67, 1597, 4.5)) }),
+  'slingback-heels': () => ({ main: both(heel(1.5) + [0, 1].map((k) => { const [q, e] = [k ? 1 : -1, (y) => SHOE_FIT(y)[k]]; return shape([[e(1622) + q, 1622, 1], [e(1645) + q * 2, 1645], [e(1674) + q * 2, 1674, 1], [e(1674) - q * 5, 1674, 1], [e(1645) - q * 4, 1645]]) }).join('') + vamp({ top: 1664, throat: 1693, tip: 1741, point: true })), detail: both(`<rect x="551" y="1698" width="16" height="10" rx="2" fill="#d9ac5a" ${GOLD}/>`) }),
+  'lace-up-heels': () => ({ main: both(heel(1.5) + (() => { const ys = [1338, 1412, 1486, 1556, 1620]; const e = (y, k) => 500 + SHOE_FIT(y)[k] + (k ? 1 : -1); return ys.slice(0, -1).map((y, i) => [0, 1].map((k) => tube2(`M${n(e(y, k))} ${y}Q${n((e(y, 0) + e(y, 1)) / 2 + (k ? 6 : -6))} ${(y + ys[i + 1]) / 2 + 8} ${n(e(ys[i + 1], 1 - k))} ${ys[i + 1]}`, 4, '#dcdcdc')).join('')).join('') + [0, 1].map((k) => tube2(`M${n(e(1620, k))} 1620Q${n(e(1645, k))} 1645 ${n(e(1668, k))} 1672`, 4, '#dcdcdc')).join('') })() + wrap(1332, 7, { dip: 7 }) + tube2('M560 1342q-26 -22 -28 -4q3 14 28 4q25 10 28 -4q-2 -18 -28 4M558 1344l-10 32M562 1344l12 30', 4, '#dcdcdc') + vamp({ top: 1662, throat: 1692, tip: 1741, point: true })) }),
+  'ball-heels': () => ({ main: both(vamp({ top: 1662, ease: 3.5, tip: 1730, high: -10 }, lines([[[38, 1694], [59, 1702], [80, 1694]]], 3))), detail: both(line([[40, 1664], [59, 1673], [76, 1664]], 4, '#d9ac5a', 1) + `<path d="M583 1694a11 11 0 0 1 -2 22q3 -11 2 -22Z" fill="#d9ac5a" ${GOLD}/>`) }),
+  'thigh-boots': () => ({ main: both(heel(3) + boot(1040, [[4, 1040], [4, 1120], [5, 1235], [5, 1330], [5, 1395], [4, 1505], [4, 1572], [4, 1620], [4, 1660], [4, 1690]], 1746, lines([[[34, 1230], [60, 1246], [88, 1230]], [[36, 1262], [62, 1272], [88, 1260]], [[40, 1570], [54, 1582], [68, 1572]], [[92, 1060], [76, 1220]], [[80, 1310], [68, 1500]]], 5), true)) }),
 
   'top-handle-bag': () => ({
     main: tube2('M654 1088Q656 1000 700 996Q744 1000 746 1088', 12) + shape([[112, 1076, 1], [288, 1076, 1], [316, 1232, 1], [84, 1232, 1]], lines([[[112, 1170], [200, 1182], [290, 1170]]], 4)) + shape([[108, 1070, 1], [292, 1070, 1], [298, 1120, 1], [200, 1146], [102, 1120, 1]]),
@@ -465,38 +495,66 @@ Object.assign(ITEMS, {
     main: cloth(sym([[0, 118], [104, 122], [186, 142], [226, 172], [190, 192], [96, 178], [0, 172]]), lines([[[-200, 172], [-90, 152], [0, 148], [90, 152], [200, 172]]], 5)) + cloth(sym([[0, 22], [58, 16], [90, 46], [104, 138, 1], [0, 150]]), lines([[[-40, 22], [0, 46], [44, 22]], [[-78, 60], [-84, 110]]], 6)),
     detail: `<path d="${sym([[0, 118], [100, 104, 1], [105, 136, 1], [0, 149]])}" fill="#242222" stroke="#111" stroke-width="2.5"/>` + line([[-90, 118], [0, 130], [90, 118]], 3, '#57504c', 1),
   }),
-  fishnets: () => ({ main: both((() => { const id = `c${uid++}`; const d = curve([[0, 916, 1], [60, 890], [126, 876, 1], ...LEG_OUT.slice(1, -1), ...FOOT.slice(1, -1), ...LEG_IN.slice(1), [2, 940]].map(([x, y, k]) => [CX + x, y, k]), true); let net = ''; for (let y = 700; y < 1800; y += 24) net += `M480 ${y}l170 150M480 ${y + 150}l170 -150`; return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${net}" clip-path="url(#${id})" fill="none" stroke="#d6d6d6" stroke-width="3.4"/><path d="${d}" fill="none" stroke="#c4c4c4" stroke-width="3"/>` })()) }),
+  fishnets: () => ({ main: both((() => { const id = `c${uid++}`; const d = curve([[0, 916, 1], [60, 890], [126, 876, 1], ...LEG_OUT.slice(1), ...FOOT, ...LEG_IN, [2, 940]].map(([x, y, k]) => [CX + x, y, k]), true); let net = ''; for (let y = 700; y < 1800; y += 24) net += `M480 ${y}l170 150M480 ${y + 150}l170 -150`; return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${net}" clip-path="url(#${id})" fill="none" stroke="#d6d6d6" stroke-width="3.4"/><path d="${d}" fill="none" stroke="#c4c4c4" stroke-width="3"/>` })()) }),
 })
 /* ---------- end of the statement pieces ---------- */
 
-/* ---------- fabric textures: 128 px repeating greys, 128 = no change ---------- */
+/* ---------- fabric textures: 256 px repeating greys, 128 = no change ---------- */
 
-function texture(fn) {
-  const S = 128
-  const buf = Buffer.alloc(S * S)
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) buf[y * S + x] = Math.max(0, Math.min(255, 128 + fn(x, y) * 127))
-  return sharp(buf, { raw: { width: S, height: S, channels: 1 } }).png().toBuffer()
+// Each is a small landscape, lit from the upper left like the clothes.
+const TILE = 256
+function texture(height, depth) {
+  const h = new Float32Array(TILE * TILE)
+  for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) h[y * TILE + x] = height(x, y)
+  const at = (x, y) => h[((y + TILE) % TILE) * TILE + ((x + TILE) % TILE)]
+  const buf = Buffer.alloc(TILE * TILE)
+  for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
+    const slope = (at(x + 1, y) - at(x - 1, y)) * 0.6 + (at(x, y + 1) - at(x, y - 1)) * 0.8
+    buf[y * TILE + x] = Math.max(0, Math.min(255, 128 + depth[0] * 127 * slope + depth[1] * 127 * at(x, y)))
+  }
+  return sharp(buf, { raw: { width: TILE, height: TILE, channels: 1 } }).png().toBuffer()
 }
-const hash = (x, y) => {
-  const v = Math.sin((x & 127) * 127.1 + (y & 127) * 311.7) * 43758.5453
+const hash = (x, y, k = 0) => {
+  const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453
   return (v - Math.floor(v)) * 2 - 1
 }
-const soft = (x, y, c) => {
-  const [i, j] = [Math.floor(x / c), Math.floor(y / c)]
-  const [u, v] = [x / c - i, y / c - j].map((t) => t * t * (3 - 2 * t))
-  const m = 128 / c
-  const h = (a, b) => hash((a % m) + 3, (b % m) * 5 + 1)
+// Smooth random hills, cw by ch pixels each, that repeat with the tile.
+const hills = (x, y, cw, ch = cw, k = 0) => {
+  const [mx, my] = [TILE / cw, TILE / ch]
+  const [i, j] = [Math.floor(x / cw), Math.floor(y / ch)]
+  const [u, v] = [x / cw - i, y / ch - j].map((t) => t * t * (3 - 2 * t))
+  const h = (a, b) => hash(((a % mx) + mx) % mx, ((b % my) + my) % my, k)
   return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v
+}
+// Pebbles: distance to the nearest edge between scattered points.
+const pebbles = (x, y, c) => {
+  const m = TILE / c
+  let [a, b] = [9, 9]
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    const [p, q] = [Math.floor(x / c) + i, Math.floor(y / c) + j]
+    const [r, s] = [((p % m) + m) % m, ((q % m) + m) % m]
+    const d = Math.hypot(p + 0.5 + hash(r, s, 1) * 0.42 - x / c, q + 0.5 + hash(r, s, 2) * 0.42 - y / c)
+    if (d < a) [a, b] = [d, a]
+    else if (d < b) b = d
+  }
+  return Math.min(1, (b - a) * 3.2)
 }
 const TAU = Math.PI * 2
 const FABRICS = {
-  cotton: (x, y) => hash(x, y) * 0.3 + soft(x, y, 4) * 0.2,
-  linen: (x, y) => soft(x, y * 4, 4) * 0.45 + soft(x * 4, y, 4) * 0.45 + hash(x, y) * 0.15,
-  denim: (x, y) => Math.sin(((x + y) / 8) * TAU) * 0.45 + soft(x * 2, y, 4) * 0.4 + hash(x, y) * 0.2,
-  silk: (x, y) => soft(x, y, 32) * 0.25,
-  wool: (x, y) => soft(x, y, 4) * 0.6 + soft(x, y, 8) * 0.4 + hash(x, y) * 0.2,
-  knit: (x, y) => { const u = (x % 16) / 16; return Math.cos(((y + Math.abs(u - 0.5) * 20) / 16) * TAU) * 0.55 - (u < 0.1 || u > 0.9 ? 0.45 : 0) },
-  leather: (x, y) => Math.abs(soft(x, y, 8)) * 0.9 - 0.3 + soft(x, y, 4) * 0.25,
+  // Plain weave, fine and even
+  cotton: [(x, y) => Math.sin((x / 8) * TAU) * Math.sin((y / 8) * TAU) * 0.6 + hills(x, y, 4) * 0.35 + hills(x, y, 32) * 0.25, [0.26, 0.12]],
+  // Uneven threads both ways, with a thick one here and there
+  linen: [(x, y) => { const [a, b] = [hills(x, y, 32, 4, 1), hills(x, y, 4, 32, 2)]; return a * 0.6 + b * 0.6 + Math.max(0, hills(x, y, 64, 4, 3) - 0.45) * 1.6 + Math.max(0, hills(x, y, 4, 64, 4) - 0.45) * 1.6 }, [0.3, 0.3]],
+  // Diagonal ribs, worn in long vertical streaks
+  denim: [(x, y) => Math.sin(((x + y) / 8) * TAU) * 0.55 + hills(x, y, 4, 32, 5) * 0.4 + hills(x, y, 4, 4, 6) * 0.3, [0.28, 0.34]],
+  // Hardly any grain: its light comes from the folds
+  silk: [(x, y) => hills(x, y, 128, 64, 7) * 0.7 + hills(x, y, 64, 4, 8) * 0.12, [0.3, 0.1]],
+  // Short fibers in every direction
+  wool: [(x, y) => hills(x, y, 16, 4, 9) * 0.28 + hills(x, y, 4, 16, 10) * 0.28 + hills(x, y, 4, 4, 11) * 0.5 + hash(x, y, 12) * 0.2, [0.26, 0.2]],
+  // Rows of V-shaped stitches
+  knit: [(x, y) => { const u = (x % 16) / 16; const v = (((y + Math.abs(u - 0.5) * 18) % 16) + 16) % 16 / 16; const arm = Math.sin(Math.min(1, Math.abs(u - 0.5) * 2.1) * Math.PI); return arm * (0.45 + 0.55 * Math.sin(v * Math.PI)) + hills(x, y, 4, 4, 13) * 0.08 }, [0.42, 0.42]],
+  // Small pebbles with fine creases between them
+  leather: [(x, y) => pebbles(x, y, 8) * 0.55 + hills(x, y, 64, 64, 14) * 0.25, [0.32, 0.2]],
 }
 
 /* ---------- prints: 280 px repeating tiles in their own colors ---------- */
@@ -861,7 +919,7 @@ save('avatar/tuck-mask.png', png(`<path d="${sym([[0, 708, 1], [94, 708, 1], [11
 for (const [id, make] of Object.entries(ITEMS)) {
   const { main, detail, back } = make()
   const legs = LEGGED.test(id)
-  const shin = /sneakers|flats|loafers|heels|boots/.test(id) ? both(`<path d="${curve([...LEG_OUT, ...LEG_IN].map(([x, y]) => [CX + x, y]), true)}"/>`) : ''
+  const shin = /sneakers|flats|loafers|heels|boots/.test(id) ? both(`<path d="${curve(LIMB.map(([x, y]) => [CX + x, y]), true)}"/>`) : ''
   save(`items/${id}.png`, png(main, legs, CLOTH_SHADE, shin))
   if (detail) save(`items/${id}.detail.png`, png(detail, legs, CLOTH_SHADE, legs ? shin + main : ''))
   if (back) save(`items/${id}.back.png`, png(back, legs))
@@ -943,7 +1001,7 @@ for (const [id, { upper, detail }] of Object.entries(PAIRS)) {
   save(`items/${id}.pair.png`, pair(upper, 0.86))
   if (detail) save(`items/${id}.pair.detail.png`, pair(detail, 0.86))
 }
-for (const [id, fn] of Object.entries(FABRICS)) save(`fabrics/${id}.png`, () => texture(fn))
+for (const [id, fn] of Object.entries(FABRICS)) save(`fabrics/${id}.png`, () => texture(...fn))
 for (const [id, make] of Object.entries(PRINTS)) {
   const art = make()
   save(`prints/${id}.png`, () => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${P}" height="${P}">${art}</svg>`)).png().toBuffer())

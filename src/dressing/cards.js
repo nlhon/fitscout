@@ -1,5 +1,5 @@
 // A finished look as a card: its name, trade code and picture.
-import { CHARACTERS, CONFLICTS, HAIR, HAIR_COLORS, ITEMS, PRINTS, SKINS } from './catalog.js'
+import { CHARACTERS, CONFLICTS, HAIR, HAIR_COLORS, ITEMS, PRINTS, RETIRED, SKINS } from './catalog.js'
 import { isColor } from './color.js'
 import { drawPortrait, makeCanvas, plainDecor } from './art.js'
 import { rivalLook, traits } from './judge.js'
@@ -30,6 +30,8 @@ export function cleanLook(id, look) {
 
 /** Someone's hair, tidied: only what the lists know, and no scarf on those who never had one. */
 export function cleanPerson({ who, hair, dye, skin }) {
+  const gone = Object.hasOwn(RETIRED, who ?? '') && RETIRED[who]
+  if (gone) [who, skin, hair] = [gone.who, skin ?? gone.skin, HAIR.some((h) => h.id === hair && h.id !== 'own' && h.id !== 'scarf') ? hair : gone.hair]
   const c = CHARACTERS.find((p) => p.id === who) ?? CHARACTERS[0]
   const tone = SKINS.some((s) => s.id === skin) ? skin : null
   let style = HAIR.some((h) => h.id === hair) && (hair !== 'scarf' || c.scarf) ? hair : 'own'
@@ -51,7 +53,7 @@ const sum = (text) => {
   return (h >>> 0).toString(36).slice(-4).padStart(4, '0')
 }
 // Codes from before hairstyles have no hair in them: she is as she was painted.
-const asPainted = (who) => (CHARACTERS.find((c) => c.id === who).scarf ? 'scarf' : 'own')
+const asPainted = (who) => (CHARACTERS.find((c) => c.id === who)?.scarf ? 'scarf' : 'own')
 const hairCode = ({ who, hair, dye, skin }) => (skin ? [hair, dye, skin] : hair === asPainted(who) && !dye ? [] : [hair, dye])
 export function encode(card) {
   const items = Object.values(card.worn).sort().map((id) => {
@@ -67,7 +69,7 @@ export function decode(text) {
   if (!m || sum(m[1]) !== m[2]) return null
   try {
     const [who, name, items, hair, dye, skin] = JSON.parse(atob(m[1].replaceAll('-', '+').replaceAll('_', '/')))
-    if (!CHARACTERS.some((c) => c.id === who) || !(name[0] in FIRST) || !(name[1] in LAST)) return null
+    if (!(CHARACTERS.some((c) => c.id === who) || Object.hasOwn(RETIRED, who)) || !(name[0] in FIRST) || !(name[1] in LAST)) return null
     const [worn, looks] = [{}, {}]
     for (const [id, color, shade, fabric, print, over] of items) {
       const look = cleanLook(id, { color, shade, fabric, print, over })

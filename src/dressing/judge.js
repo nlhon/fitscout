@@ -1,7 +1,8 @@
-// How a look is judged for a challenge: four marks out of 25, each with what
-// worked and what would help. No pictures here, so it can be tuned on its own.
-import { CLOSET, FABRICS, ITEMS } from './catalog.js'
-import { swatch } from './color.js'
+// How a look is judged for a challenge: four marks out of 25. Every point that is
+// lost has a reason, and every reason can be explained and put right, in the
+// voice of a stylist who teaches. No pictures here, so it can be tuned alone.
+import { CLOSET, CONFLICTS, FABRICS, ITEMS, PRINTS } from './catalog.js'
+import { colorName, swatch } from './color.js'
 
 export const MARKS = [
   { id: 'creativity', name: 'Creativity' },
@@ -51,15 +52,16 @@ const WARMTH = { hot: [0.5, 3.3], warm: [1.8, 5.2], mild: [5, 8.8], cool: [8.2, 
 
 /* ---------- colors ---------- */
 
+// why: the color theory. use: how to use it with real clothes.
 export const SCHEMES = {
-  neutral: { name: 'Neutrals', fit: 0.8, why: 'Black, white, grey, denim and earth tones go with everything. Different textures keep them from looking flat.' },
-  one: { name: 'One color', fit: 1, why: 'One color in several shades makes one long, calm line.' },
-  accent: { name: 'One accent', fit: 1, why: 'Quiet neutrals and one color: the eye knows where to look.' },
-  near: { name: 'Neighbors', fit: 1, why: 'These colors sit next to each other on the color wheel, so they blend. This is called analogous.' },
-  opposite: { name: 'Opposites', fit: 0.95, why: 'These colors sit across from each other on the color wheel, so each makes the other look brighter. This is called complementary.' },
-  contrast: { name: 'Contrast', fit: 0.78, why: 'Two colors some way apart. It works best when one is the lead and the other a small touch.' },
-  triad: { name: 'Three-way', fit: 0.85, why: 'Three colors spread evenly around the color wheel. Let one lead, and use the others in small touches.' },
-  mix: { name: 'Many', fit: 0.45, why: 'Many colors compete here. Choose one to lead, repeat it once, and let the rest be neutral.' },
+  neutral: { name: 'All neutrals', fit: 0.8, why: 'Black, white, grey, denim, and earth tones have so little color that they never clash. With no color to look at, the eye goes to shape and texture instead.', use: 'Wearing all neutrals? Mix something matte, something shiny, and something rough, or it can look flat.' },
+  one: { name: 'One color', fit: 1, why: 'One color from head to toe is called monochromatic. Nothing cuts the outline in half, so the eye travels straight up to your face.', use: 'Want to look taller or calmer? Wear one color in light and dark shades.' },
+  accent: { name: 'One accent', fit: 1, why: 'Quiet neutrals and a single color. The eye always goes to the brightest spot first, so you decide what people notice.', use: 'Put the accent where you want attention: a scarf brings it to your face, a shoe takes it to your walk.' },
+  near: { name: 'Neighbors', fit: 1, why: 'These colors sit side by side on the color wheel, which is called analogous. They share a base color, so they blend the way leaves or a sunset do.', use: 'Unsure what goes with a favorite color? Take one step either way on the color wheel.' },
+  opposite: { name: 'Opposites', fit: 0.95, why: 'These colors face each other on the color wheel, which is called complementary. Each makes the other look brighter, so the outfit has energy.', use: 'Wear opposites in unequal amounts. Mostly one and a touch of the other looks chosen, while half and half can look like a uniform.' },
+  contrast: { name: 'Contrast', fit: 0.78, why: 'These two colors are too far apart to blend and too close to spark. The eye jumps between them.', use: 'When two colors argue, let one take most of the outfit and shrink the other to a shoe or a bag.' },
+  triad: { name: 'Three-way', fit: 0.85, why: 'Three colors spread evenly around the color wheel, which is called a triad. It is lively, and it needs a clear leader.', use: 'Borrow a rule from interior design: about 60% main color, 30% second color, 10% accent.' },
+  mix: { name: 'Many colors', fit: 0.45, why: 'Several colors ask for attention at once, so the eye finds no place to rest and people remember the noise, not you.', use: 'Pick your favorite color in the outfit, repeat it once, and make everything else neutral.' },
 }
 const gap = (a, b) => Math.abs(((a - b + 540) % 360) - 180)
 // Metals, denim blue and earth tones go with everything, and so do black and white.
@@ -86,16 +88,25 @@ function schemeOf(pieces) {
 const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v))
 const list = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`)
 const upper = (s) => s.slice(0, 1).toUpperCase() + s.slice(1)
+const clothName = (f) => FABRICS[f].name.toLowerCase()
 const names = (pieces) => list(pieces.map((p) => p.name))
 
-/** The words for what a look says. how: what gets you there. */
+// reads: how it often comes across. why: the psychology of it. off: what is
+// missing. by: the piece that does the work. use: something for real life.
+const largest = (r, test) => r.pieces.find(test)
 export const MOODS = {
-  strong: { name: 'Sure', reads: 'sure of yourself', how: 'Tailored pieces, darker shades and a clear light and dark contrast look sure of themselves.' },
-  soft: { name: 'Soft', reads: 'warm and open', how: 'Knit, silk, flowing shapes and lighter shades look warm and open.' },
-  bold: { name: 'Bold', reads: 'bold', how: 'One statement piece or one bright color makes a look bold.' },
-  calm: { name: 'Calm', reads: 'calm', how: 'Two or three quiet colors and few extras look calm.' },
-  play: { name: 'Playful', reads: 'playful', how: 'A print, a bright color or a fun shape makes a look playful.' },
-  polish: { name: 'Polished', reads: 'polished', how: 'Dressier shoes, a bag and one piece of jewelry finish a look.' },
+  strong: { name: 'Sure', reads: 'sure of yourself', off: 'Could look more sure of itself', by: (r) => largest(r, (p) => p.is.has('tailored')), does: 'clear lines are often read as clear decisions',
+    why: 'Straight seams, a firm shoulder, and dark next to light draw clear lines, and people often read clear lines as clear decisions.', use: 'On a day you need courage, start with the piece that has the most structure and build around it.' },
+  soft: { name: 'Soft', reads: 'warm and open', off: 'Could look warmer', by: (r) => largest(r, (p) => p.is.has('romantic') || ['silk', 'knit', 'wool'].includes(p.look.fabric)), does: 'soft surfaces and shapes that move look approachable',
+    why: 'Knit, silk, light shades, and shapes that move look touchable, and what looks touchable often comes across as approachable.', use: 'When you want people to open up, wear something soft near your face, such as a knit or a silk scarf.' },
+  bold: { name: 'Bold', reads: 'bold', off: 'Could be bolder', by: (r) => r.statements[0] ?? largest(r, (p) => p.vivid > 0.5), does: 'people remember one strong thing',
+    why: 'People remember one strong thing, not ten small ones. A single brave color or shape gives them something to remember you by.', use: 'Feeling shy about a bold piece? Keep the rest quiet, and wear it at home for an hour first. It will feel like yours by the time you leave.' },
+  calm: { name: 'Calm', reads: 'calm', off: 'Could look calmer', by: () => null, does: 'few colors and few extras leave the attention on you',
+    why: 'Every bright color, print, and extra asks for a look. With fewer of them, attention settles on your face and your words.', use: 'When you will be the one talking, keep the brightest thing in the outfit close to your face.' },
+  play: { name: 'Playful', reads: 'playful', off: 'Could be more playful', by: (r) => largest(r, (p) => p.look.print !== 'plain') ?? largest(r, (p) => p.is.has('playful')), does: 'a little surprise invites people to talk to you',
+    why: 'A print, a bright color, or an unexpected shape is a small surprise. It gives people an easy reason to smile and start talking.', use: 'Wear one conversation starter to a party. It does half the introductions for you.' },
+  polish: { name: 'Polished', reads: 'polished', off: 'Could look more finished', by: (r) => r.has('bag') ?? largest(r, (p) => ['necklace', 'bracelet', 'belt'].includes(p.slot)), does: 'finishing touches show that you thought it through',
+    why: 'Shoes, a bag, and one piece of jewelry are small, but people read them as care, and care is often taken for competence.', use: 'Before you leave, check three things: shoes, bag, one extra. That is what turns clothes into an outfit.' },
 }
 
 function read(card) {
@@ -107,7 +118,7 @@ function read(card) {
     const { h, c } = swatch(look.color)
     const neutral = isNeutral(look)
     return {
-      id, look, slot: it.slot, name: it.name.toLowerCase(), hue: h, neutral, area: AREA[it.slot] ?? 0.4, small: SMALL.includes(it.slot),
+      id, look, item: it, slot: it.slot, name: it.name.toLowerCase(), hue: h, neutral, area: AREA[it.slot] ?? 0.4, small: SMALL.includes(it.slot),
       warm: warm * keeps, dressy: clamp(dressy + lifts, 0, 4), is: new Set(notes.split(' ')),
       vivid: neutral ? 0 : clamp((c * (1 - Math.abs(look.shade - 50) / 75)) / 0.19),
       own: look.color !== it.color || Math.abs(look.shade - it.shade) > 12 || look.fabric !== it.fabrics[0] || look.print !== (it.print ?? 'plain'),
@@ -141,53 +152,64 @@ function read(card) {
 /* ---------- what the place asks for ---------- */
 
 const thin = (r) => r.has('shoes')?.is.has('thin')
+// yes: what works. off: the short reason for lost points. why: the lesson.
 const RULES = {
-  tailored: { ok: (r) => r.pieces.some((p) => p.area >= 2 && p.is.has('tailored')), yes: 'The tailored piece gives a sharp line.', no: 'Add one tailored piece, such as a blazer, a button shirt or pleated trousers.' },
-  long: { ok: (r) => r.pieces.some((p) => p.is.has('long')), yes: 'A long hem is what black tie asks for.', no: 'Black tie usually means a long dress.' },
-  grass: { ok: (r) => !thin(r), yes: 'These shoes will not sink into the lawn.', no: 'Thin heels sink into grass. Try flats, a block heel or boots.' },
-  notwhite: { ok: (r) => !r.pieces.some((p) => p.area >= 3 && p.look.shade < 12 && p.look.print === 'plain'), yes: 'White is left to the couple.', no: 'White and ivory are for the couple. Choose a color.' },
-  bag: { ok: (r) => r.has('bag'), yes: 'There is a bag for what you carry.', no: 'You have things to carry. Add a bag.' },
-  statement: { ok: (r) => r.statements.length || r.bright > 0.55, yes: 'There is something to remember.', no: 'This is a night for one statement piece, such as big jewelry or a strong shape.' },
-  easy: { ok: (r) => !thin(r), yes: 'The shoes are ready for anything.', no: 'Thin heels are hard work here. Try flats or boots.' },
-  walk: { ok: (r) => r.has('shoes') && !r.has('shoes').is.has('thin') && !r.has('shoes').is.has('open'), yes: 'You can walk far in these shoes.', no: 'You walk a lot today. Try sneakers, loafers, flats or boots.' },
-  stand: { ok: (r) => !thin(r), yes: 'You can stand all night in these shoes.', no: 'Three hours in thin heels is long. Boots or a platform are kinder.' },
-  plain: { ok: (r) => !r.pieces.some((p) => p.area >= 2 && p.look.print !== 'plain'), yes: 'Plain color stays clear from the back row.', no: 'Choose plain colors for the large pieces. Prints flicker on screen.' },
+  tailored: { ok: (r) => r.pieces.some((p) => p.area >= 2 && p.is.has('tailored')), yes: 'You brought a tailored piece, and that sharp line speaks before you do.', off: 'No tailored piece', why: 'Tailoring means shoulders and seams that hold their own shape. It makes everything around it look more deliberate.', no: 'Add one tailored piece, such as a blazer, a button shirt, or pleated trousers.' },
+  long: { ok: (r) => r.pieces.some((p) => p.is.has('long')), yes: 'A floor-length hem is exactly what black tie asks for.', off: 'No long hem for black tie', why: 'Black tie is a promise to the host that you made an effort. For a dress, the long hem is the clearest sign of it.', no: 'Black tie usually means a long dress.' },
+  grass: { ok: (r) => !thin(r), yes: 'These shoes will stay on top of the lawn, so you can move and enjoy yourself.', off: 'Thin heels on grass', why: 'A thin heel puts your weight on a tiny point, and it sinks into grass. You would spend the party on tiptoe.', no: 'Try flats, a block heel, or boots.' },
+  notwhite: { ok: (r) => !r.pieces.some((p) => p.area >= 3 && p.look.shade < 12 && p.look.print === 'plain'), yes: 'You left white to the couple. That is good manners in cloth.', off: 'White at a wedding', why: 'At many weddings white belongs to the couple. In photos, even a pale cream can look white.', no: 'Choose a color for the largest piece.' },
+  bag: { ok: (r) => r.has('bag'), yes: 'You have a bag for what you need to carry, so your hands are free.', off: 'Nothing to carry things in', why: 'Full hands make anyone look rushed. A bag lets you arrive with your hands free and your shoulders down.', no: 'Add a bag.' },
+  statement: { ok: (r) => r.statements.length || r.bright > 0.55, yes: 'There is something here to remember you by.', off: 'Nothing to remember it by', why: 'In a full room, people keep one picture of you. A strong shape, big jewelry, or one brave color decides which picture that is.', no: 'Add one statement piece.' },
+  easy: { ok: (r) => !thin(r), yes: 'You can say yes to anything in these shoes.', off: 'Thin heels are hard work here', why: 'You look at ease when you are at ease. If you are watching your step, everyone can see it.', no: 'Try flats or boots.' },
+  walk: { ok: (r) => r.has('shoes') && !r.has('shoes').is.has('thin') && !r.has('shoes').is.has('open') && (!r.has('shoes').is.has('heel') || r.has('shoes').is.has('boots')), yes: 'You can walk far in these shoes, and a steady walk looks confident.', off: 'Hard shoes for a long walk', why: 'Sore feet change your walk, your posture, and your mood. A closed shoe with a steady base protects all three.', no: 'Try sneakers, loafers, flats, or boots.' },
+  stand: { ok: (r) => !thin(r), yes: 'You can stand all night in these shoes.', off: 'Thin heels for three hours', why: 'Standing still is harder on your feet than walking. A wider heel spreads your weight.', no: 'Boots or a platform are kinder.' },
+  plain: { ok: (r) => !r.pieces.some((p) => p.area >= 2 && p.look.print !== 'plain'), yes: 'Plain color stays clear from the last row, so people watch you and not your clothes.', off: 'A busy print on a big screen', why: 'Fine prints can flicker on camera, and from far away they blur. Blocks of plain color stay clear.', no: 'Choose plain colors for the large pieces.' },
 }
 
 /* ---------- the four marks ---------- */
 
-// Each judge gives { part: 0 to 1, good, tip }. tip is empty when there is nothing to add.
+// Each judge gives { good, rule, issues }. good: what works. rule: something to
+// use in real life. An issue is [cost, short reason, why it matters, what to do].
+// Costs are shares of the mark, and what is left of 1 becomes the points.
+const LAYERS = 'Layer up in threes: something thin on the skin, something warm over it, and something that stops wind and rain on top.'
+const BRIMS = ['wide-brim-hat', 'bucket-hat', 'ball-cap']
 function weather(r, w) {
   const [lo, hi] = WARMTH[w.feel]
   const issues = []
+  const add = (...issue) => issues.push(issue)
   const legs = r.has('legwear')?.is.has('playful') === false || r.pieces.some((p) => p.is.has('boots') && p.id !== 'ankle-boots') || (r.has('bottom') && r.has('bottom').warm > 2) || r.pieces.some((p) => p.is.has('long'))
-  if (r.warm < lo) issues.push([(lo - r.warm) / (lo * 0.75 + 1.5), !r.has('outer') ? `Too light for ${w.temp}. Add a coat or jacket, or layer a knit.` : !legs ? `Bare legs are cold at ${w.temp}. Add tights, trousers or tall boots.` : `Still a little cold for ${w.temp}. Wool and knit hold more warm air than cotton or silk.`])
+  if (r.warm < lo) {
+    const cost = (lo - r.warm) / (lo * 0.75 + 1.5)
+    if (!r.has('outer')) add(cost, `Too light for ${w.temp}`, 'Layers keep you warm by trapping air between them, so two light pieces can beat one thick one. When you are cold, your shoulders creep up, and that hides your confidence.', 'Add a coat or jacket.')
+    else if (!legs) add(cost, `Bare legs at ${w.temp}`, 'A coat cannot make up for bare legs. When half of you is cold, all of you feels cold.', 'Add tights, trousers, or tall boots.')
+    else add(cost, `A little cold for ${w.temp}`, 'Wool and knit are full of tiny air pockets that hold your warmth. Smooth cotton and silk have very few.', 'Change one large piece to wool or knit.')
+  }
   // A coat can come off again, so its warmth counts for less. In rain and snow it stays.
   const coat = r.has('outer')
   const wet = w.rain || w.snow
   const most = r.pieces.filter((p) => p !== coat).sort((a, b) => b.warm - a.warm)[0]
   const under = Math.max(0, r.warm - (coat?.warm ?? 0) - hi)
   const over = Math.min(0.6, (under + 0.4 * (r.warm - hi - under)) / 6)
-  if (r.warm > hi) issues.push([over, coat && wet && most ? `Warm for ${w.temp}. Keep the ${coat.name} for the ${w.rain ? 'rain' : 'snow'}, and wear something lighter than the ${most.name}.` : coat ? `Too warm for ${w.temp}. Leave off the ${coat.name}, or choose a lighter one.` : `Too warm for ${w.temp}. Linen, cotton and silk let the heat out.`])
+  if (r.warm > hi) add(over, `Too warm for ${w.temp}`, 'When you are too hot you tug at your clothes, and people notice that before they notice the outfit.', coat && wet && most ? `Keep the ${coat.name} for the ${w.rain ? 'rain' : 'snow'}, and wear something lighter than the ${most.name}.` : coat ? `Leave off the ${coat.name}, or choose a lighter one.` : 'Choose linen, cotton, or silk.')
   const shoes = r.has('shoes')
   if (w.rain) {
-    if (shoes?.is.has('open')) issues.push([0.22, 'Open shoes let the rain in. Try boots or loafers.'])
-    if (!r.has('outer')) issues.push([0.2, 'Bring a coat or jacket for the rain.'])
+    if (shoes?.is.has('open')) add(0.22, 'Open shoes in the rain', 'Wet feet stay cold for hours, and wet leather loses its shape. A closed shoe looks after you and itself.', 'Try boots or loafers.')
+    if (!coat) add(0.2, 'No coat for the rain', 'A coat is the first thing people see on a rainy day, so let it be part of the outfit and not an afterthought.', 'Add a trench or a jacket.')
     const silk = r.pieces.find((p) => ['outer', 'shoes', 'bag', 'hat'].includes(p.slot) && p.look.fabric === 'silk')
-    if (silk) issues.push([0.12, `Silk spots in the rain. Make the ${silk.name} leather or cotton.`])
+    if (silk) add(0.12, `Silk ${silk.name} in the rain`, 'Water can leave rings on silk that do not come out easily.', `Make the ${silk.name} leather or cotton.`)
   }
-  if (w.snow && !shoes?.is.has('boots')) issues.push([0.25, 'Snow calls for boots.'])
-  if (w.sun && !r.has('hat') && !r.pieces.some((p) => p.is.has('shades'))) issues.push([0.12, 'There is no shade. Add a hat or sunglasses.'])
-  if (w.wind && r.has('hat')?.id === 'wide-brim-hat') issues.push([0.12, 'The wind will take that wide brim.'])
+  if (w.snow && !shoes?.is.has('boots')) add(0.25, 'No boots for the snow', 'Snow comes over the edge of a low shoe and melts there. A boot closes that gap.', 'Wear boots.')
+  if (w.sun && !BRIMS.includes(r.has('hat')?.id) && !r.pieces.some((p) => p.is.has('shades'))) add(0.12, 'No shade from the sun', 'If you squint, your face looks tense. A brim or sunglasses lets it relax, and protects your skin and eyes.', 'Add a hat with a brim, or sunglasses.')
+  if (w.wind && r.has('hat')?.id === 'wide-brim-hat') add(0.12, 'A wide brim in the wind', 'A wide brim works like a sail. You would hold on to it all day.', 'Try a beret or a head wrap.')
   const heavy = ['hot', 'warm'].includes(w.feel) && r.pieces.find((p) => p.area >= 2 && ['wool', 'knit', 'leather'].includes(p.look.fabric))
-  if (heavy) issues.push([w.feel === 'hot' ? 0.2 : 0.1, `${upper(FABRICS[heavy.look.fabric].name.toLowerCase())} holds heat. Make the ${heavy.name} ${ITEMS.get(heavy.id).fabrics.find((f) => ['linen', 'cotton', 'silk'].includes(f)) ?? 'a lighter piece'}.`])
-  issues.sort((a, b) => b[0] - a[0])
+  if (heavy) add(w.feel === 'hot' ? 0.2 : 0.1, `${upper(clothName(heavy.look.fabric))} holds the heat`, 'Air has to pass through a fabric to cool you. Linen has the most open weave, so it stays comfortable even though it creases.', `Make the ${heavy.name} ${heavy.item.fabrics.find((f) => ['linen', 'cotton', 'silk'].includes(f)) ?? 'a lighter piece'}.`)
   const layers = [...r.pieces].filter((p) => p.warm >= 1).sort((a, b) => b.warm - a.warm).slice(0, 2)
   const right = r.warm >= lo && r.warm <= hi
+  const hot = ['hot', 'warm'].includes(w.feel)
   return {
-    part: 1 - issues.reduce((t, [cost]) => t + cost, 0),
-    good: right ? (['hot', 'warm'].includes(w.feel) ? 'Light enough to stay cool.' : `Warm enough: ${names(layers)}.`) : w.rain && coat ? `The ${coat.name} keeps the rain off.` : '',
-    tip: issues[0]?.[1] ?? '',
+    issues,
+    good: right ? (hot ? 'This is light enough to keep you cool, and comfort shows in how you stand.' : layers.length && w.feel !== 'mild' ? `The ${names(layers)} will keep you warm, so you can stand tall instead of hunching.` : 'This is the right weight for a mild day. You can forget about the weather and enjoy yourself.') : w.rain && coat ? `The ${coat.name} keeps the rain off, so you arrive as put together as you left.` : '',
+    rule: w.rain || w.snow || ['cool', 'cold'].includes(w.feel) ? LAYERS : hot ? 'On a hot day, read the fabric label before you look at the cut. Linen, cotton, and silk let air through. Many polyesters do not.' : 'On a mild day, dress for the coldest hour you will be outside, with a top layer that looks good on and off.',
   }
 }
 
@@ -197,35 +219,45 @@ function event(r, c) {
   const off = r.pieces.map((p) => ({ p, by: p.dressy < lo ? p.dressy - lo : p.dressy > hi ? p.dressy - hi : 0 })).filter((o) => Math.abs(o.by) > 0.15).sort((a, b) => Math.abs(b.by) * b.p.area - Math.abs(a.by) * a.p.area)
   const mean = off.reduce((t, { p, by }) => t + p.area * (Math.abs(by) - 0.15), 0) / r.pieces.reduce((t, p) => t + p.area, 1)
   const worst = Math.max(0, ...off.map((o) => Math.abs(o.by)))
-  const rules = c.rules.map((id) => ({ ...RULES[id], met: !!RULES[id].ok(r) }))
-  const broken = rules.filter((x) => !x.met)
-  const casual = off.filter((o) => o.by < 0).slice(0, 2)
-  const fancy = off.filter((o) => o.by > 0).slice(0, 2)
-  const dress = casual.length && (!fancy.length || casual[0] === off[0]) ? `Too casual here: ${names(casual.map((o) => o.p))}.` : fancy.length ? `Dressier than the event: ${names(fancy.map((o) => o.p))}.` : ''
+  const met = c.rules.map((id) => RULES[id]).filter((x) => x.ok(r))
+  const level = LEVELS[Math.round((lo + hi) / 2)]
+  const issues = c.rules.map((id) => RULES[id]).filter((x) => !x.ok(r)).map((x) => [0.2, x.off, x.why, x.no])
+  if (off.length) {
+    const low = off[0].by < 0
+    const which = names(off.filter((o) => o.by < 0 === low).slice(0, 2).map((o) => o.p))
+    issues.push(low
+      ? [mean * 0.8 + worst * 0.14, `Too casual here: ${which}`, `This room is ${level}. People often read your level of dress as how much the moment matters to you, so matching it is a quiet way of showing respect.`, `Swap the ${which} for something dressier.`]
+      : [mean * 0.8 + worst * 0.14, `Too dressy here: ${which}`, `This room is ${level}. When you are much dressier than everyone else, people can feel a distance before you say hello.`, `Swap the ${which} for something more relaxed.`])
+  }
+  if (r.missing.length) issues.push([r.missing.length * 0.3, `Not finished: no ${list(r.missing).replace(/\ba /g, '')}`, 'An outfit is judged as a whole, so a gap is the first thing the eye finds.', `Add ${list(r.missing)}.`])
   return {
-    part: 1 - mean * 0.8 - worst * 0.14 - broken.length * 0.2 - r.missing.length * 0.3,
-    good: rules.find((x) => x.met)?.yes ?? (off.length ? '' : `${upper(LEVELS[Math.round((lo + hi) / 2)])} is right for this event.`),
-    tip: r.missing.length ? `The look needs ${list(r.missing)}.` : mean > 0.3 && dress ? dress : broken[0]?.no ?? dress,
+    issues,
+    good: met[0]?.yes ?? (off.length ? '' : `${upper(level)} is the right level for this room. You look like you belong here.`),
+    rule: lo + hi > 6 ? 'For formal events, get three things right and the rest follows: the length of the hem, the quality of the fabric, and the shoes.' : lo + hi > 4.4 ? 'Not sure what to wear? Picture what people there wear on a normal day, and go one step dressier. One step shows respect. Three steps can look like a costume.' : 'For relaxed plans, let the fabric be casual and keep the fit neat. That is the difference between relaxed and careless.',
   }
 }
 
 function goal(r, c) {
   const got = c.moods.map((id) => ({ id, v: clamp(r.moods[id] / 0.7) }))
-  const [low, high] = [...got].sort((a, b) => a.v - b.v)
-  const mood = (got[0].v + got[1].v) / 2
   const point = r.statements.length === 1 || r.statements.length === 2 ? 1 : r.statements.length > 2 ? 0.45 : r.bright > 0.45 || r.prints.length === 1 ? 0.8 : 0.35
-  const finish = 0.5 * +!!r.has('bag') + 0.5 * +(r.extras >= 1 && r.extras <= 3)
-  const best = [
-    [point, r.statements.length > 2 ? `${r.statements.length} statement pieces compete. Let one be the star.` : 'Best dressed looks have one star. Add a statement piece, or one strong color.'],
-    [SCHEMES[r.scheme].fit, SCHEMES[r.scheme].why],
-    [finish, r.extras > 3 ? `${r.extras} small extras are a lot. Take one off.` : !r.has('bag') ? 'Finish the look with a bag.' : 'One small extra, such as jewelry or a belt, finishes the look.'],
+  const scheme = SCHEMES[r.scheme]
+  const whole = r.missing.length ? 0.6 : 1
+  const third = (0.38 / 3) * whole
+  const issues = [
+    ...got.map(({ id, v }) => [0.31 * whole * (1 - v), MOODS[id].off, MOODS[id].why, '']),
+    [third * (1 - point), r.statements.length > 2 ? `${r.statements.length} statement pieces compete` : 'No clear star', 'Think of an outfit as a photograph. It needs one focal point, and everything else is there to support it.', r.statements.length > 2 ? 'Choose one star, and make the others quiet.' : 'Add one statement piece.'],
+    [third * (1 - scheme.fit), `Colors: ${scheme.name.toLowerCase()}`, scheme.why, scheme.use],
+    [third * 0.5 * +!r.has('bag'), 'No bag', 'A bag repeats a color or a texture lower down, which makes the outfit look planned.', 'Add a bag.'],
+    [third * 0.5 * +!(r.extras >= 1 && r.extras <= 3), r.extras > 3 ? `${r.extras} small extras` : 'No finishing touch', r.extras > 3 ? 'Each extra pulls the eye somewhere new. Past three, they cancel each other out.' : 'One small thing near your face or wrist tells people that you finished on purpose.', r.extras > 3 ? 'Take one off.' : 'Add jewelry or a belt.'],
   ]
-  const weak = best.reduce((a, b) => (b[0] < a[0] ? b : a))
-  const part = (0.62 * mood + 0.38 * (best.reduce((t, [v]) => t + v, 0) / 3)) * (r.missing.length ? 0.6 : 1)
+  if (whole < 1) issues.push([0.4, 'The look is not finished', 'Until the basics are there, people see what is missing and not what you wanted to say.', `Add ${list(r.missing)}.`])
+  const shown = got.filter((g) => g.v > 0.7)
+  const by = shown.map((g) => MOODS[g.id].by(r)).find(Boolean)
+  const told = shown.length && (MOODS[shown[0].id].by(r) ? shown[0] : shown.find((g) => g.id === 'calm') ?? shown[0])
   return {
-    part,
-    good: high.v > 0.7 ? `The look reads as ${got.filter((g) => g.v > 0.7).map((g) => MOODS[g.id].reads).join(' and ')}.` : '',
-    tip: part > 0.93 ? '' : low.v < 0.8 || low.v < weak[0] ? MOODS[low.id].how : weak[1],
+    issues,
+    good: told ? `You come across as ${list(shown.map((g) => MOODS[g.id].reads))}.${by && told.id !== 'calm' ? ` Thank the ${by.name}: ${MOODS[told.id].does}.` : ` ${upper(MOODS[told.id].does)}.`}` : '',
+    rule: MOODS[[...got].sort((a, b) => a.v - b.v)[0].id].use,
   }
 }
 
@@ -234,32 +266,137 @@ function creativity(r) {
   const levels = r.pieces.filter((p) => p.area >= 1).map((p) => p.dressy)
   const highLow = levels.length > 1 && Math.max(...levels) - Math.min(...levels) >= 0.9
   const colors = { neutral: 0.45, mix: 0.4, one: 0.85, accent: 0.8, near: 1, opposite: 1, contrast: 0.75, triad: 1 }[r.scheme]
+  const cloths = list(r.cloth.slice(0, 3).map(clothName))
+  const whole = r.missing.length ? 0.6 : 1
+  // [weight, how well, what works, short reason, why it matters, what to do]
   const parts = [
-    [0.28, clamp(own / 4), `${own === 1 ? 'One piece' : `${own} pieces`} got a new color, print or fabric.`, 'Make it yours: tap a piece and change its color, print or fabric.'],
-    [0.26, colors, `The colors follow a plan: ${SCHEMES[r.scheme].name.toLowerCase()}.`, 'Give your colors a plan: one accent with neutrals, two neighbors, or two opposites on the color wheel.'],
-    [0.2, clamp((r.cloth.length - 1) / 3), `${upper(list(r.cloth.slice(0, 3).map((f) => FABRICS[f].name.toLowerCase())))} together give the look texture.`, 'Mix textures: something smooth next to something rough, such as silk with denim or knit with leather.'],
-    [0.14, r.prints.length === 1 || (r.prints.length === 2 && r.scheme !== 'mix') || r.statements.length ? 1 : 0.2, r.statements.length ? `The ${r.statements[0].name} makes a statement.` : 'The print adds a story.', 'Try one print or one unusual shape.'],
-    [0.12, highLow ? 1 : 0.25, 'Mixing dressy and casual pieces looks personal.', 'Try mixing one dressy piece with one casual piece.'],
+    [0.28, clamp(own / 4), `You changed ${own === 1 ? 'one piece' : `${own} pieces`} to suit you. That is the difference between wearing clothes and having a style.`, own ? `Only ${own} ${own === 1 ? 'piece is' : 'pieces are'} made your own` : 'Everything is as it came off the rack', 'Style is a set of choices. When you choose the color and the fabric yourself, the outfit starts to say something only you would say.', 'Tap a piece and change its color, print, or fabric.'],
+    [0.26, colors, `Your colors follow a plan, ${SCHEMES[r.scheme].name.toLowerCase()}, so they look chosen.`, r.scheme === 'mix' ? 'Too many colors' : r.scheme === 'contrast' ? 'Two colors that argue' : 'Color could do more', r.scheme === 'mix' || r.scheme === 'contrast' ? SCHEMES[r.scheme].why : 'You are playing it safe with color. One more color that is related to the first adds depth without adding risk.', 'Try two neighbors or two opposites on the color wheel.'],
+    [0.2, clamp((r.cloth.length - 1) / 3), `You mixed ${cloths}. Different surfaces catch the light differently, and that looks rich even in quiet colors.`, r.cloth.length === 1 ? `Everything is ${cloths}` : 'Room for more texture', 'Texture is the quiet way to look interesting. Smooth next to rough gives the eye something to discover up close.', 'Mix something smooth with something rough, such as silk with denim.'],
+    [0.14, r.prints.length === 1 || (r.prints.length === 2 && r.scheme !== 'mix') || r.statements.length ? 1 : 0.2, r.statements.length ? `The ${r.statements[0].name} gives the look its own signature.` : 'The print gives the look its own signature.', r.prints.length > 1 ? 'The prints compete' : 'No print or special shape', 'One unexpected thing is enough to make an outfit yours. It works because the rest is calm.', 'Try one print or one unusual shape.'],
+    [0.12, highLow ? 1 : 0.25, 'You mixed dressy with casual. It looks confident, because you are not hiding behind a dress code.', 'Everything is equally dressy', 'Stylists call it high and low: one dressy piece beside one relaxed piece. It keeps an outfit from looking like a set you bought together.', 'Mix one dressy piece with one casual piece.'],
   ]
-  const by = (score) => parts.reduce((a, b) => (score(b) > score(a) ? b : a))
-  const [top, low] = [by((p) => p[0] * p[1]), by((p) => p[0] * (1 - p[1]))]
-  const part = parts.reduce((t, [w, v]) => t + w * v, 0) * (r.missing.length ? 0.6 : 1)
+  const top = parts.reduce((a, b) => (b[0] * b[1] > a[0] * a[1] ? b : a))
+  const issues = parts.map(([weight, v, , ...words]) => [weight * (1 - v) * whole, ...words])
+  if (whole < 1) issues.push([0.4, 'The look is not finished', 'Finish the basics first. Surprises work best on top of something complete.', `Add ${list(r.missing)}.`])
   return {
-    part,
+    issues,
     good: r.pieces.length && top[1] > 0.6 ? top[2] : '',
-    tip: part > 0.93 ? '' : low[3],
+    rule: 'Getting dressed and it feels plain? Change just one thing: a color, a texture, or a shape. One is a signature. Three is a costume.',
   }
 }
 
+const JUDGES = { creativity: (r) => creativity(r), weather: (r, c, w) => weather(r, w), event: (r, c) => event(r, c), goal: (r, c) => goal(r, c) }
+
 /**
- * The marks for a look: { total, scheme, marks: { creativity: { value, good, tip }, ... } }.
- * w is one of the challenge's weathers.
+ * The marks for a look: { total, scheme, marks: { creativity: { value, good, rule,
+ * issues: [{ lost, label, why, fix }] }, ... } }, where value and every lost add
+ * up to 25. w is one of the challenge's weathers.
  */
 export function judge(card, challenge, w) {
   const r = read(card)
-  const parts = { creativity: creativity(r), weather: weather(r, w), event: event(r, challenge), goal: goal(r, challenge) }
-  const marks = Object.fromEntries(MARKS.map(({ id }) => [id, { ...parts[id], value: r.pieces.length ? Math.round(FULL * Math.max(0.08, clamp(parts[id].part) ** STRICT)) : 0 }]))
+  const marks = {}
+  for (const { id } of MARKS) {
+    const { issues, ...words } = JUDGES[id](r, challenge, w)
+    const real = issues.filter(([cost]) => cost > 0.0001).sort((a, b) => b[0] - a[0])
+    const cost = real.reduce((t, [c]) => t + c, 0)
+    const value = r.pieces.length ? Math.round(FULL * Math.max(0.08, clamp(1 - cost) ** STRICT)) : 0
+    // Share out the lost points in whole numbers that add up.
+    let [left, rest] = [FULL - value, cost]
+    const shared = real.map(([c, label, why, fix]) => {
+      const lost = rest > 0 ? Math.round((left * c) / rest) : 0
+      left -= lost
+      rest -= c
+      return { lost, label, why, fix }
+    })
+    marks[id] = { ...words, value, issues: shared.filter((x) => x.lost > 0) }
+  }
   return { marks, scheme: r.scheme, total: MARKS.reduce((t, { id }) => t + marks[id].value, 0) }
+}
+
+/* ---------- advice: changes that were tried on ---------- */
+
+const asSold = (it) => ({ color: it.color, shade: it.shade, fabric: it.fabrics[0], print: it.print ?? 'plain', over: false })
+const TRY_COLORS = ['Emerald', 'Red', 'Cobalt', 'Mustard', 'Rose', 'Teal', 'Orange', 'Violet', 'Azure', 'Olive']
+// Every single change to a look: another piece, one more, one less, a new color, fabric or print.
+function changes(card) {
+  const all = []
+  const put = (worn, looks, words, texture) => all.push({ card: { ...card, worn, looks }, words, texture })
+  const has = Object.values(card.worn)
+  const cloth = has.map((id) => card.looks[id].fabric)
+  for (const it of ITEMS.values()) {
+    if (has.includes(it.id)) continue
+    const worn = { ...card.worn }
+    const out = [it.slot, ...(CONFLICTS[it.slot] ?? [])].filter((s) => worn[s]).map((s) => { const id = worn[s]; delete worn[s]; return ITEMS.get(id).name.toLowerCase() })
+    worn[it.slot] = it.id
+    const name = `the ${it.name.toLowerCase()}`
+    put(worn, { ...card.looks, [it.id]: asSold(it) }, out.length ? `Swap the ${list(out)} for ${name}.` : `Add ${name}.`, cloth.includes(it.fabrics[0]) ? '' : clothName(it.fabrics[0]))
+  }
+  for (const [slot, id] of Object.entries(card.worn)) {
+    const [it, look] = [ITEMS.get(id), card.looks[id]]
+    const name = it.name.toLowerCase()
+    const turn = (patch, words) => put(card.worn, { ...card.looks, [id]: { ...look, ...patch } }, words)
+    if (!['dress', 'top', 'bottom', 'shoes'].includes(slot)) { const { [slot]: _, ...worn } = card.worn; put(worn, card.looks, `Leave off the ${name}.`) }
+    for (const f of it.fabrics) if (f !== look.fabric) turn({ fabric: f }, `Make the ${name} in ${clothName(f)}.`)
+    if (look.fabric !== 'metal') {
+      for (const color of TRY_COLORS) if (color !== look.color) turn({ color, shade: 50 }, `Make the ${name} ${color.toLowerCase()}.`)
+      turn({ color: 'Grey', shade: 92 }, `Make the ${name} black.`)
+      if (look.shade < 60) turn({ shade: 74 }, `Take the ${name} darker, to a deep ${colorName(look.color).toLowerCase()}.`)
+      if (look.shade > 40) turn({ shade: 28 }, `Take the ${name} lighter, to a pale ${colorName(look.color).toLowerCase()}.`)
+    }
+    if (it.printable) for (const print of Object.keys(PRINTS)) if (print !== look.print) turn({ print }, print === 'plain' ? `Make the ${name} plain.` : `Give the ${name} a ${PRINTS[print].name.toLowerCase().replace(/s$/, '')} print.`)
+  }
+  return all
+}
+/**
+ * For the biggest loss in each mark, the one change that helps most, tried on and
+ * judged again: { creativity: { words, gain, mark }, ... }. gain: points on the total,
+ * mark: on this mark. A mark that no single change helps is left out.
+ */
+export function advise(card, challenge, w) {
+  const now = judge(card, challenge, w)
+  const best = {}
+  if (!Object.keys(card.worn).length) return best
+  const used = new Set()
+  const tried = changes(card).map((c) => ({ ...c, then: judge(c.card, challenge, w) }))
+  for (const { id } of [...MARKS].sort((a, b) => now.marks[a.id].value - now.marks[b.id].value)) {
+    const issue = now.marks[id].issues[0]
+    if (!issue) continue
+    let top = 0
+    for (const { words, texture, then } of tried) {
+      const gain = then.total - now.total
+      const mark = then.marks[id].value - now.marks[id].value
+      const less = issue.lost - (then.marks[id].issues.find((x) => x.label === issue.label || x.why === issue.why)?.lost ?? 0)
+      // It has to help with the reason that is explained, and with the whole look.
+      if (gain < 1 || mark < 1 || less < Math.max(1, issue.lost * 0.3) || used.has(words)) continue
+      const score = less * 3 + mark * 2 + gain
+      if (score > top) [top, best[id]] = [score, { words: id === 'creativity' && texture ? `${words} The ${texture} is a new texture here.` : words, gain, mark }]
+    }
+    if (best[id]) used.add(tried.find((t) => best[id].words.startsWith(t.words)).words)
+  }
+  return best
+}
+
+/* ---------- fit and proportion ---------- */
+
+const LOOSE = new Set(['boxy-tee', 'crew-sweater', 'drape-top', 'wide-jeans', 'pleated-trousers', 'cargo-pants', 'pleated-midi', 'bubble-skirt'])
+const SHORT = new Set(['crop-jacket', 'bomber', 'faux-fur'])
+const FULL_DRESS = new Set(['balloon-mini', 'skater-dress', 'tiered-maxi', 'shirt-dress'])
+/** What the shapes do together: { see, use }. It gives no points. */
+export function proportion(card) {
+  const { top, bottom, dress, outer, belt } = card.worn
+  const name = (id) => ITEMS.get(id).name.toLowerCase()
+  if (dress) return belt
+    ? { see: `The ${name(belt)} marks a waist on the ${name(dress)}, so the shape reads as two clear parts.`, use: 'A dress that feels like a sack often needs a belt, not a smaller size.' }
+    : FULL_DRESS.has(dress)
+      ? { see: `The ${name(dress)} has its volume in one place. Keep what goes over it short or slim, so that shape stays the star.`, use: 'With a full skirt, choose a jacket that ends at the waist.' }
+      : { see: `The ${name(dress)} makes one long, unbroken line from shoulder to hem.`, use: 'Check a long line from the side as well. The shoulder seam should sit at the end of your shoulder, because that is the hardest thing to alter.' }
+  if (!top || !bottom) return null
+  if (outer && SHORT.has(outer)) return { see: `The ${name(outer)} ends near the waist, which leaves a long, clear line below.`, use: 'Where a hem ends, the eye stops. Choose that spot on purpose.' }
+  if (card.looks[top].over) return { see: `The ${name(top)} hangs over the ${name(bottom)}, which splits the outfit in half. That looks relaxed.`, use: 'Tuck in just the front and the split moves up to about one third, two thirds. Most eyes like that better than half and half.' }
+  if (LOOSE.has(top) && LOOSE.has(bottom)) return { see: `The ${name(top)} and the ${name(bottom)} are both roomy. Tucking in keeps a waist, so the volume looks chosen.`, use: 'When everything is loose, show one narrow point: a wrist, an ankle, or the waist.' }
+  if (LOOSE.has(top) !== LOOSE.has(bottom)) { const [wide, slim] = LOOSE.has(top) ? [top, bottom] : [bottom, top]; return { see: `You paired the roomy ${name(wide)} with the closer ${name(slim)}, and one balances the other.`, use: 'Volume on one half, a closer fit on the other. It is the easiest balance to repeat with clothes you own.' } }
+  return { see: `The ${name(top)} is tucked in, so the outfit divides into about one third above and two thirds below.`, use: 'Try the rule of thirds in your mirror: tuck, then untuck, and see how the balance moves.' }
 }
 
 /** A look in four words, for its card. */

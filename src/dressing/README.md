@@ -21,7 +21,6 @@ placeholder with the same name; no code changes are needed.
 | `avatar/<character>/loose.png` | The head without its scarf, for characters with `scarf: true`. |
 | `hair/<style>.png`, `<style>.back.png` | A hairstyle in greys, in front of the face and behind the body. Drawn 1000 wide for a head facing forward, eyes at 500, 300. **Grey 190** becomes the hair color. |
 | `hair/<style>.skin.png` | The skin that shows in the partings, in greys, for styles with `skin: true`. |
-| `hair/<style>.side.png`, `.side.back.png`, `.side.skin.png` | The same style drawn in profile, looking right, the eye at 500, 300. For styles with `side: true`, on characters with a `side` fit. |
 | `avatar/<character>/hair-back.png` | Her own hair behind the body, for characters with `hairBack: true`. |
 | `avatar/tuck-mask.png` | Any solid shape. Tops are erased here when tucked in. Redraw it if your figure has a different pose. |
 | `items/<id>.png` | The clothing item, in greys. This is the part that gets tinted. |
@@ -45,6 +44,11 @@ Rules for the drawings:
   match. The script never draws hair.
 - Paint tintable parts in greys. **Grey 220** becomes exactly the chosen color,
   darker greys become folds, lighter greys become highlights.
+
+The light is added when an item is colored, so draw only outlines and folds.
+`relief()` in `art.js` rounds each piece and lights it from the upper left, and
+`FABRICS` in `catalog.js` says how much each cloth rounds, mirrors light and shows
+its weave. `SHADOWS` in `art.js` is the shadow a piece throws on what is under it.
 
 `npm run art` redraws only placeholders whose files are missing.
 `npm run art -- --force` overwrites everything, **including your own art**.
@@ -86,7 +90,12 @@ colors of her own clothes are put aside; they are what is saved, and they come b
 - `judge.js` gives four marks out of 25: creativity, weather, event, and goal and
   best dressed. It uses fixed rules, not AI. `FACTS` says how warm and how dressy
   each piece is and what it says; add a line there for a new item (`unknown()`
-  lists the ones without). Every mark comes with what worked and what would help.
+  lists the ones without). Each lost point has a reason, and together they add up
+  to 25. The words are a stylist's: what works, why it matters, and a rule for
+  real clothes. Keep them about the clothes, never the body, and say "often read
+  as" where taste or culture decides. `advise()` tries on every single change and
+  only suggests one that raises the total, so the points it names are exact.
+  `proportion()` explains the shapes and gives no points.
 - The rival wears the best of a few house looks. Each win adds one more to choose
   from, so rivals get better, up to a limit.
 

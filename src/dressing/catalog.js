@@ -39,43 +39,44 @@ export const DRAW_ORDER = [
 // glasses, hat: [x and y of the middle of the eyes or brow, width, height, tilt].
 // hair: [x, y, width to the left and right of that, height, tilt].
 // fit: the same for the styles with sheet: true. turned: she looks to the left,
-// so those are turned round. side: the same for the styles drawn in profile.
+// so those are turned round.
 // color, skin: her own hair and skin color. scarf: she was painted wearing one.
 export const CHARACTERS = [
   { id: 'copper', look: 'copper waves', hairBack: true, glasses: [452, 296, 1.16, 1.16, -0.23], hat: [474, 196, 1.12, 1.04, -0.17], hair: [452, 303, 0.97, 1.03, 1.1, -0.23], fit: [449, 296, 1.15, 1.03, 1.02, -0.17], turned: true, color: [214, 84, 40], skin: [239, 191, 164] },
   { id: 'fringe', look: 'green eyes and freckles', hairBack: true, glasses: [508, 306, 1.28, 1.24, 0], hat: [504, 214, 1.24, 1.16, 0], hair: [508, 313, 1, 1, 1, 0], fit: [510, 303, 1.04, 1.12, 1.05, 0], color: [92, 58, 54], skin: [247, 220, 205] },
   { id: 'bun', look: 'big black curls and rose earrings', scarf: true, glasses: [505, 303, 0.88, 0.96, -0.06], hat: [478, 232, 1.16, 1.14, -0.04], hair: [505, 312, 0.76, 0.62, 0.97, -0.05], fit: [508, 304, 0.89, 0.97, 0.95, -0.05], color: [52, 42, 36], skin: [203, 123, 88] },
-  { id: 'curls', look: 'big Afro and gold hoops', scarf: true, glasses: [570, 330, 0.62, 0.86, 0.12], hat: [508, 240, 1.2, 1.18, -0.2], hair: [566, 334, 1.1, 0.34, 0.94, 0.06], fit: [566, 326, 0.85, 0.42, 0.85, 0.05], side: [545, 327, 0.7, 0.88, 0.8, 0], color: [62, 52, 38], skin: [186, 102, 80] },
   { id: 'silver', look: 'silver hair and gold earrings', scarf: true, glasses: [516, 296, 1.12, 1.12, -0.03], hat: [490, 190, 1.3, 1.3, 0.04], hair: [516, 303, 1.12, 0.68, 1.07, -0.03], fit: [507, 297, 1.02, 1.17, 1.02, -0.03], color: [226, 221, 214], skin: [242, 170, 118] },
   { id: 'raven', look: 'long black hair and gold hoops', hairBack: true, glasses: [516, 293, 1.0, 1.04, 0.14], hat: [496, 190, 1.2, 1.12, 0.1], hair: [519, 300, 1.12, 0.78, 1.05, 0.12], fit: [517, 291, 1.12, 1.2, 1.05, 0.2], color: [54, 44, 42], skin: [241, 168, 117] },
 ]
+// Characters that are no longer in the game, and who stands in for them, so
+// that old looks and trade codes still open.
+export const RETIRED = { curls: { who: 'bun', skin: 'caramel', hair: 'afro' } }
 // public/wardrobe/hair/<id>.png in front of the face, <id>.back.png behind the
 // body. In greys, for a head that faces forward with its eyes at 500, 300.
 // 'own' is the hair she was painted with, and 'scarf' the same under a scarf.
 // skin: <id>.skin.png is the skin that shows in the partings.
 // skin: there is also a picture of the partings.
 // sheet: drawn on a head that looks to the right, with the eyes level and their
-// middle at 500, 300. side: also drawn in profile, as <id>.side.png, with the
-// eye at 500, 300, and sideBack: with <id>.side.back.png behind.
+// middle at 500, 300.
 export const HAIR = [
   { id: 'own', name: 'Her own' },
   { id: 'scarf', name: 'Head scarf' },
-  { id: 'waves', name: 'Loose waves', sheet: true, side: true, sideBack: true },
-  { id: 'curly', name: 'Big curls', sheet: true, side: true, sideBack: true },
-  { id: 'swept', name: 'Swept back', sheet: true, side: true, sideBack: true },
-  { id: 'long', name: 'Side part', sheet: true, side: true, sideBack: true },
-  { id: 'sleek', name: 'Shoulder', sheet: true, side: true, sideBack: true },
-  { id: 'fringe', name: 'Fringe', sheet: true, side: true, sideBack: true },
-  { id: 'afro', name: 'Afro', side: true, sideBack: true },
-  { id: 'flow', name: 'Long waves', sheet: true, side: true, sideBack: true },
-  { id: 'silk', name: 'Long straight', sheet: true, side: true, sideBack: true },
-  { id: 'coils', name: 'Long curls', sheet: true, side: true, sideBack: true },
-  { id: 'braids', name: 'Box braids', sheet: true, side: true, sideBack: true, skin: true },
-  { id: 'ringlets', name: 'Curly braids', sheet: true, side: true, sideBack: true, skin: true },
-  { id: 'locs', name: 'Locs', side: true, sideBack: true, skin: true },
-  { id: 'bob', name: 'Bob', sheet: true, side: true, sideBack: true },
-  { id: 'crop', name: 'Short curls', sheet: true, side: true },
-  { id: 'knots', name: 'Bantu knots', sheet: true, side: true, skin: true },
+  { id: 'waves', name: 'Loose waves', sheet: true },
+  { id: 'curly', name: 'Big curls', sheet: true },
+  { id: 'swept', name: 'Swept back', sheet: true },
+  { id: 'long', name: 'Side part', sheet: true },
+  { id: 'sleek', name: 'Shoulder', sheet: true },
+  { id: 'fringe', name: 'Fringe', sheet: true },
+  { id: 'afro', name: 'Afro' },
+  { id: 'flow', name: 'Long waves', sheet: true },
+  { id: 'silk', name: 'Long straight', sheet: true },
+  { id: 'coils', name: 'Long curls', sheet: true },
+  { id: 'braids', name: 'Box braids', sheet: true, skin: true },
+  { id: 'ringlets', name: 'Curly braids', sheet: true, skin: true },
+  { id: 'locs', name: 'Locs', skin: true },
+  { id: 'bob', name: 'Bob', sheet: true },
+  { id: 'crop', name: 'Short curls', sheet: true },
+  { id: 'knots', name: 'Bantu knots', sheet: true, skin: true },
 ]
 // Skin colors for an avatar made to look like the player. Only add to the end.
 export const SKINS = [
@@ -174,19 +175,21 @@ export const RAIL_ORDER = ['hat', 'glasses', 'necklace', 'scarf', 'outer', 'top'
 export const CONFLICTS = { dress: ['top', 'bottom'], top: ['dress'], bottom: ['dress'] }
 
 // texture: file in public/wardrobe/fabrics. grain: how strongly it shows.
-// contrast: depth of folds. gloss: strength of highlights.
+// contrast: depth of the drawn folds. gloss: strength of the drawn highlights.
+// volume: how much it rounds from light into shadow. shine: how much it mirrors
+// the light.
 export const FABRICS = {
-  cotton: { name: 'Cotton', texture: 'cotton', grain: 0.12, contrast: 1, gloss: 0.4 },
-  linen: { name: 'Linen', texture: 'linen', grain: 0.32, contrast: 0.95, gloss: 0.25 },
-  denim: { name: 'Denim', texture: 'denim', grain: 0.36, contrast: 1.1, gloss: 0.3 },
-  silk: { name: 'Silk', texture: 'silk', grain: 0.3, contrast: 1.45, gloss: 1.6 },
-  wool: { name: 'Wool', texture: 'wool', grain: 0.4, contrast: 0.85, gloss: 0.1 },
-  knit: { name: 'Knit', texture: 'knit', grain: 0.4, contrast: 0.9, gloss: 0.2 },
-  leather: { name: 'Leather', texture: 'leather', grain: 0.2, contrast: 1.5, gloss: 1.9 },
-  metal: { name: 'Metal', contrast: 1.6, gloss: 2 },
-  enamel: { name: 'Enamel', contrast: 1, gloss: 1.2 },
-  sheer: { name: 'Sheer', contrast: 1, gloss: 0.4, alpha: 0.72 },
-  opaque: { name: 'Opaque', contrast: 1, gloss: 0.4 },
+  cotton: { name: 'Cotton', texture: 'cotton', grain: 0.24, contrast: 1, gloss: 0.4, volume: 0.3 },
+  linen: { name: 'Linen', texture: 'linen', grain: 0.42, contrast: 1, gloss: 0.3, volume: 0.28 },
+  denim: { name: 'Denim', texture: 'denim', grain: 0.42, contrast: 1.1, gloss: 0.5, volume: 0.32 },
+  silk: { name: 'Silk', texture: 'silk', grain: 0.5, contrast: 1.35, gloss: 1.1, volume: 0.55, shine: 0.42 },
+  wool: { name: 'Wool', texture: 'wool', grain: 0.5, contrast: 0.9, gloss: 0.3, volume: 0.34 },
+  knit: { name: 'Knit', texture: 'knit', grain: 0.6, contrast: 0.95, gloss: 0.35, volume: 0.36 },
+  leather: { name: 'Leather', texture: 'leather', grain: 0.5, contrast: 1.35, gloss: 1, volume: 0.5, shine: 0.5 },
+  metal: { name: 'Metal', contrast: 1.6, gloss: 2, volume: 0.45, shine: 0.6 },
+  enamel: { name: 'Enamel', contrast: 1, gloss: 1.2, volume: 0.3, shine: 0.45 },
+  sheer: { name: 'Sheer', contrast: 1, gloss: 0.4, volume: 0.35, alpha: 0.72 },
+  opaque: { name: 'Opaque', contrast: 1, gloss: 0.4, volume: 0.35 },
 }
 
 const CLOTH = ['cotton', 'linen', 'silk', 'denim', 'wool']
