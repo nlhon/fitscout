@@ -19,7 +19,8 @@ outfit aside and brings back the other's. Points, levels and decoration are shar
 - Clothes never mix: `fits(id, him)` says whether a piece belongs to a side. Pieces
   listed with `shared()` are in both departments.
 - Characters with `him: true` share one male body. They have only their own hair so
-  far, and a photo avatar uses the women's faces.
+  far. `him-<name>/head.png` is the head as painted; `face.png` (no hair or beard) and
+  `hair.png` are the same head in two layers, used when hair or skin takes another color.
 - Men's looks at the end of `OUTFITS` open at the same levels as the women's. Only
   pieces with `star: true` are designer pieces.
 - `HIS` in `judge.js` holds the rules that differ in menswear, such as black tie.
@@ -92,7 +93,9 @@ outline that the placeholder trousers, tights and boots are cut to cover.
 
 **Me** in the character sheet, and **Wear it** on a card, open `photo.js`. It
 picks the closest face, hair and colors from the art above, so the avatar always
-matches the game. It does not draw a new face. Skin colors are `SKINS` in
+matches the game. It does not draw a new face. The player chooses
+between the women's and the men's faces, and has one photo avatar in each department
+(`me` and `meHim` in the save). Skin colors are `SKINS` in
 `catalog.js`; `toned()` in `art.js` recolors `face.png` and `body.png`.
 
 As a Claude artifact with the `sample` capability (images on), the photo is sent

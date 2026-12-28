@@ -36,8 +36,9 @@ export function cleanPerson({ who, hair, dye, skin }) {
   const gone = Object.hasOwn(RETIRED, who ?? '') && RETIRED[who]
   if (gone) [who, skin, hair] = [gone.who, skin ?? gone.skin, HAIR.some((h) => h.id === hair && h.id !== 'own' && h.id !== 'scarf') ? hair : gone.hair]
   const c = CHARACTERS.find((p) => p.id === who) ?? CHARACTERS[0]
-  if (c.him) return { who: c.id, skin: null, hair: 'own', dye: null } // men have only their own hair so far
   const tone = SKINS.some((s) => s.id === skin) ? skin : null
+  // Men have only their own hair so far, in any color.
+  if (c.him) return { who: c.id, skin: tone, hair: 'own', dye: HAIR_COLORS.some((h) => h.id === dye) ? dye : null }
   let style = HAIR.some((h) => h.id === hair) && (hair !== 'scarf' || c.scarf) ? hair : 'own'
   // Her own hair is painted together with her own skin, so another skin color needs another hairstyle.
   if (tone && (style === 'own' || style === 'scarf')) style = 'waves'

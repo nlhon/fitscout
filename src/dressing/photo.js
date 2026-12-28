@@ -1,10 +1,7 @@
 // Turns the player into an avatar in the style of the game. A photo is only used
 // to choose the closest face, hair and colors from the game's own art. It is
 // never stored, and the avatar can be changed by hand.
-import { CHARACTERS as ALL, HAIR, HAIR_COLORS, SKINS } from './catalog.js'
-
-// The faces for a photo avatar take any hairstyle and skin color. The men's cannot yet.
-const CHARACTERS = ALL.filter((c) => !c.him)
+import { CHARACTERS, HAIR, HAIR_COLORS, isHim, SKINS } from './catalog.js'
 import { drawFace, makeCanvas } from './art.js'
 import { cleanPerson } from './cards.js'
 
@@ -16,8 +13,16 @@ const FACES = {
   silver: 'wide brown eyes, straight black brows, full lips, round cheeks',
   raven: 'narrow almond eyes in light brown, soft arched brows, slim chin',
 }
+const MEN = {
+  'him-curls': 'big loose curls, mustache and light stubble',
+  'him-crop': 'very short tight curls, clean shaven, strong brows, full lips',
+  'him-parted': 'straight hair parted in the middle, clean shaven, narrow almond eyes',
+  'him-copper': 'wavy, full hair, clean shaven, freckles, green eyes',
+  'him-locs': 'shoulder-length locs, short full beard',
+  'him-waves': 'swept back waves, mustache and stubble beard, hazel eyes',
+}
 const STYLES = HAIR.filter((h) => h.id !== 'own' && h.id !== 'scarf')
-const START = { who: 'silver', hair: 'waves', dye: 'brown', skin: 'golden' }
+const START = [{ who: 'silver', hair: 'waves', dye: 'brown', skin: 'golden' }, { who: 'him-waves', dye: 'brown', skin: 'golden' }] // of each department
 
 // Claude, where the page is allowed to ask. Null everywhere else.
 let asking
@@ -94,14 +99,19 @@ async function match(ask, photo) {
   const blob = await new Promise((done) => photo.toBlob(done, 'image/jpeg', 0.85))
   const list = (items) => items.map((i) => `${i.id} (${i.name})`).join(', ')
   const { text } = await ask(`This photo was chosen by a player of a dress-up game to make a cartoon avatar. Pick the closest parts from the game's art. Judge only what is visible: hair, colors and drawn features. Do not identify the person or describe anything else.
+The avatar can be drawn with one of two sets of faces, and the player chooses the set, so always pick the closest one from both.
 face: ${Object.entries(FACES).map(([id, about]) => `${id} (${about})`).join('; ')}
-hair: ${list(STYLES)}
+hair, to go with that face: ${list(STYLES)}
+man, a face with its own hair and beard, where the shape of the hair and beard counts most: ${Object.entries(MEN).map(([id, about]) => `${id} (${about})`).join('; ')}
 dye: ${list(HAIR_COLORS)}
 skin, from lightest to darkest: ${list(SKINS)}. Allow for the light in the photo.
-If no single face can be seen, answer {"face":null}. Answer with JSON only, using the ids: {"face":"","hair":"","dye":"","skin":""}`, { images: [blob], cache: false })
+If no single face can be seen, answer {"face":null}. Answer with JSON only, using the ids: {"face":"","hair":"","man":"","dye":"","skin":""}`, { images: [blob], cache: false })
   const got = JSON.parse(/\{[^{}]*\}/.exec(text)[0])
   const known = (items, id) => (items.some((i) => i.id === id) ? id : undefined)
-  return { who: known(CHARACTERS, got.face), hair: known(STYLES, got.hair), dye: known(HAIR_COLORS, got.dye), skin: known(SKINS, got.skin) }
+  const colors = { dye: known(HAIR_COLORS, got.dye), skin: known(SKINS, got.skin) }
+  const of = (side, id) => known(CHARACTERS.filter((c) => !!c.him === side), id)
+  // One for each department, as the player may change to the other.
+  return [{ who: of(false, got.face), hair: known(STYLES, got.hair), ...colors }, { who: of(true, got.man), ...colors }]
 }
 
 /** hooks: done(person) when the player is happy with it. */
@@ -111,6 +121,9 @@ export function createMaker(dialog, hooks) {
   const heading = dialog.querySelector('h2')
   const live = dialog.querySelector('#maker-say')
   let me = null
+  let both = [] // what was made of the photo for each department
+  let side = 0 // whose faces: 0 the women's, 1 the men's
+  let fixed = false // a card needs an avatar of its own side
   let photo = null
   let spot = null
   let after = null
@@ -124,6 +137,25 @@ export function createMaker(dialog, hooks) {
     b.textContent = text
     b.addEventListener('click', act)
     return b
+  }
+  // Whose faces to choose from. Only the player decides that, never the photo.
+  function sides(change) {
+    const box = Object.assign(document.createElement('div'), { className: 'sides' })
+    box.setAttribute('role', 'group')
+    box.setAttribute('aria-label', 'Faces and clothes')
+    box.hidden = fixed
+    box.append(...['Women', 'Men'].map((name, i) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: name })
+      b.setAttribute('aria-pressed', i === side)
+      b.addEventListener('click', () => {
+        if (i === side) return
+        side = i
+        change()
+        view.querySelector('.sides [aria-pressed=true]').focus({ preventScroll: true })
+      })
+      return b
+    }))
+    return box
   }
   function picker(text, cls) {
     const label = Object.assign(document.createElement('label'), { className: `btn pickfile ${cls}`, textContent: text })
@@ -142,8 +174,10 @@ export function createMaker(dialog, hooks) {
     words.textContent = 'Choose a clear photo of your face. The game makes an avatar of you in its own drawing style, and you can try every look on.'
     small.textContent = 'Your photo is not saved.'
     told = null
-    view.replaceChildren(words, small)
-    row.replaceChildren(button('No photo', () => { photo = null; me = cleanPerson(START); edit() }), picker('Choose a photo', 'main'))
+    const pick = sides(() => { for (const [i, b] of [...pick.children].entries()) b.setAttribute('aria-pressed', i === side) })
+    view.replaceChildren(words, pick, small)
+    both = []
+    row.replaceChildren(button('No photo', () => { photo = null; me = cleanPerson(START[side]); edit() }), picker('Choose a photo', 'main'))
     const ask = await claude()
     if (mine !== turn) return
     told = ask
@@ -165,10 +199,11 @@ export function createMaker(dialog, hooks) {
     photo = full
     const quick = guess(photo)
     spot = quick.spot
-    me = cleanPerson({ ...START, ...(quick.skin && { skin: quick.skin }), ...(quick.dye && { dye: quick.dye }) })
+    both = START.map((one) => cleanPerson({ ...one, ...(quick.skin && { skin: quick.skin }), ...(quick.dye && { dye: quick.dye }) }))
+    me = both[side]
     edit()
     if (!ask) {
-      live.textContent = quick.skin ? 'Colors matched. Now pick your hair and the closest face.' : 'No face found, so pick what looks like you.'
+      live.textContent = quick.skin ? side ? 'Colors matched. Now pick the closest face.' : 'Colors matched. Now pick your hair and the closest face.' : 'No face found, so pick what looks like you.'
       return
     }
     view.querySelector('.mirror').classList.add('busy')
@@ -176,14 +211,15 @@ export function createMaker(dialog, hooks) {
     try {
       const found = await match(ask, photo)
       if (mine !== turn) return
-      if (!found.who) live.textContent = 'No clear face in this photo. Try another one, or pick what looks like you.'
+      if (!found[side].who) live.textContent = 'No clear face in this photo. Try another one, or pick what looks like you.'
       else {
-        me = cleanPerson({ ...me, ...Object.fromEntries(Object.entries(found).filter(([, v]) => v)) })
+        both = both.map((one, i) => cleanPerson({ ...one, ...Object.fromEntries(Object.entries(found[i]).filter(([, v]) => v)) }))
+        me = both[side]
         edit()
         live.textContent = 'Here you are. Change anything that is not right.'
       }
     } catch {
-      if (mine === turn) live.textContent = 'Only the colors could be matched. Pick your hair and the closest face.'
+      if (mine === turn) live.textContent = side ? 'Only the colors could be matched. Pick the closest face.' : 'Only the colors could be matched. Pick your hair and the closest face.'
     }
     view.querySelector('.mirror')?.classList.remove('busy')
   }
@@ -207,9 +243,9 @@ export function createMaker(dialog, hooks) {
     big.setAttribute('aria-label', 'Your avatar')
     mirror.append(big)
     const rows = [
-      ['who', 'Face', 'faces', CHARACTERS.map((c) => ({ id: c.id, label: FACES[c.id] }))],
+      ['who', side ? 'Face, hair and beard' : 'Face', 'faces', CHARACTERS.filter((c) => !!c.him === !!side).map((c) => ({ id: c.id, label: side ? MEN[c.id] : FACES[c.id] }))],
       ['skin', 'Skin', 'paints', SKINS],
-      ['hair', 'Hair', 'faces', STYLES],
+      ...(side ? [] : [['hair', 'Hair', 'faces', STYLES]]), // men have only the hair they were painted with
       ['dye', 'Hair color', 'paints', HAIR_COLORS],
     ].map(([key, name, cls, items]) => {
       const box = Object.assign(document.createElement('div'), { className: cls })
@@ -245,7 +281,13 @@ export function createMaker(dialog, hooks) {
           if (on && first) box.scrollLeft = b.offsetLeft - box.clientWidth / 2 + b.offsetWidth / 2
         }
     }
-    view.replaceChildren(mirror, ...rows.flatMap((r) => [r.title, r.box]))
+    const change = sides(() => {
+      both[1 - side] = me
+      // The colors go along to the other faces.
+      me = cleanPerson({ ...(both[side] ?? START[side]), skin: me.skin, dye: me.dye })
+      edit()
+    })
+    view.replaceChildren(mirror, change, ...rows.flatMap((r) => [r.title, r.box]))
     view.scrollTop = 0
     row.replaceChildren(button(photo ? 'Other photo' : 'Use a photo', start), button('This is me', () => {
       const next = after
@@ -264,8 +306,12 @@ export function createMaker(dialog, hooks) {
   })
   return {
     /** person: the avatar to change, or null to start with a photo. then: called when it is done. */
-    open(person, then = null) {
+    /** him: which faces to start with. only: no others. */
+    open(person, { then = null, him = false, only = false } = {}) {
       after = then
+      side = +(person ? isHim(person.who) : him)
+      fixed = only
+      both = []
       dialog.showModal()
       if (person) {
         me = person

@@ -20,7 +20,7 @@ const [room, stage, avatar, rail, cast, closet, grip, tabs, chips, grid, editor,
 
 const KEY = 'dressing-room-v1'
 // other: who is dressed on the other side, women or men, and what they wear.
-const state = { ...cleanPerson({}), other: null, worn: {}, looks: {}, owned: [], me: null, decor: plainDecor(), tipSeen: false, swiped: false, dragged: false }
+const state = { ...cleanPerson({}), other: null, worn: {}, looks: {}, owned: [], me: null, meHim: null,  decor: plainDecor(), tipSeen: false, swiped: false, dragged: false }
 // Designer looks first, then one tab for each kind of clothes.
 const DEPARTMENTS = [CLOSET, CLOSET_MEN].map((closet) => [{ name: 'Designer', groups: [] }, ...closet])
 let TABS = DEPARTMENTS[0]
@@ -81,7 +81,7 @@ function restore() {
     const clean = cleanLook(id, look)
     if (clean) state.looks[id] = clean
   }
-  if (saved.me?.skin) state.me = cleanPerson(saved.me)
+  for (const mine of ['me', 'meHim']) if (saved[mine]?.skin && isHim(saved[mine].who) === (mine === 'meHim')) state[mine] = cleanPerson(saved[mine])
   // Saves from before the store: what she wore or had colored is hers.
   if (Array.isArray(saved.owned)) state.owned = [...new Set(saved.owned.filter((id) => ITEMS.has(id) && isOpen(id)))]
   else state.owned = FIRST_CLOSET
@@ -175,7 +175,9 @@ const PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4.2
 
 const person = () => cleanPerson(state)
 const same = (a, b) => !!a && !!b && ['who', 'hair', 'dye', 'skin'].every((k) => a[k] === b[k])
-const isMe = () => same(state.me, person())
+// The player has a photo avatar in each department.
+const meOf = (side) => state[side ? 'meHim' : 'me']
+const isMe = () => same(meOf(him()), person())
 function paintAvatar() {
   const names = RAIL_ORDER.filter((s) => state.worn[s]).map((s) => ITEMS.get(state.worn[s]).name)
   avatar.setAttribute('aria-label', names.length ? `Avatar wearing ${names.join(', ')}` : 'Avatar in a plain base layer')
@@ -298,28 +300,20 @@ function renderMe() {
     $('dyes').innerHTML = [{ id: '', name: 'Natural' }, ...HAIR_COLORS].map((h) => `<button type="button" class="paint" data-dye="${h.id}" aria-label="${h.name}"></button>`).join('')
   }
   const c = CHARACTERS.find((p) => p.id === state.who)
-  // Men have only their own hair so far, and a photo avatar takes the women's faces.
-  $('hair').hidden = $('dyes').hidden = him()
-  for (const b of cast.children) b.hidden = isHim(b.dataset.who) !== him()
-  if (him()) {
-    for (const b of cast.children) if (!b.hidden) {
-      b.setAttribute('aria-pressed', b.dataset.who === state.who)
-      drawFace(b.firstChild, cleanPerson({ who: b.dataset.who }))
-    }
-    $('bare').disabled = !state.worn.hat
-    return
-  }
+  $('hair').hidden = him() // men have only their own hair so far
+  for (const b of cast.children) b.hidden = b.dataset.who !== 'me' && isHim(b.dataset.who) !== him()
   const me = cast.children[0]
-  me.classList.toggle('new', !state.me)
-  me.setAttribute('aria-label', state.me ? 'Me. Tap again to change.' : 'Make an avatar of me from a photo')
+  const made = meOf(him())
+  me.classList.toggle('new', !made)
+  me.setAttribute('aria-label', made ? 'Me. Tap again to change.' : 'Make an avatar of me from a photo')
   me.lastChild.textContent = 'Me'
   me.setAttribute('aria-pressed', isMe())
-  if (state.me) drawFace(me.firstChild, state.me)
+  if (made) drawFace(me.firstChild, made)
   for (const b of [...cast.children].slice(1).filter((x) => !x.hidden)) {
     b.setAttribute('aria-pressed', b.dataset.who === state.who && !state.skin)
     drawFace(b.firstChild, cleanPerson({ who: b.dataset.who }))
   }
-  for (const b of $('hair').children) {
+  if (!him()) for (const b of $('hair').children) {
     b.hidden = (b.dataset.hair === 'scarf' && (!c.scarf || !!state.skin)) || (b.dataset.hair === 'own' && !!state.skin)
     b.setAttribute('aria-pressed', b.dataset.hair === state.hair)
     if (!b.hidden) drawFace(b.firstChild, cleanPerson({ ...person(), hair: b.dataset.hair }))
@@ -368,7 +362,7 @@ function restylePerson(patch, text) {
   if (patch.who) cross(isHim(patch.who))
   const mine = isMe() && !patch.who
   Object.assign(state, cleanPerson({ ...person(), ...patch }))
-  if (mine) state.me = person()
+  if (mine) state[him() ? 'meHim' : 'me'] = person()
   paintAvatar()
   renderMe()
   save()
@@ -799,16 +793,17 @@ function receive() {
 
 const deck = createDeck($('deck'), {
   // Trying on in the mirror sense: on the player's own avatar, on the one in the closet, or as on the card.
-  // Clothes stay on their side, so a card of a man dresses the last man, and he has no photo avatar.
+  // Clothes stay on their side, so a card of a man dresses the last man, or the player as one.
   choices: (card) => [
-    ...(isHim(card.who) ? [] : [{ on: 'me', name: 'Me', about: state.me ? 'Your photo avatar' : 'Make an avatar from your photo first' }]),
-    ...(isMe() && !isHim(card.who) ? [] : [{ on: 'avatar', name: 'My avatar', about: 'The face and hair stay, only the clothes change' }]),
+    { on: 'me', name: 'Me', about: meOf(isHim(card.who)) ? 'Your photo avatar' : 'Make an avatar from your photo first' },
+    ...(isMe() && isHim(card.who) === him() ? [] : [{ on: 'avatar', name: 'My avatar', about: 'The face and hair stay, only the clothes change' }]),
     { on: 'card', name: 'The whole look', about: 'Face, hair and clothes, as on the card' },
   ],
   wear(card, on) {
-    if (on === 'me' && !state.me) return maker.open(null, () => deck.wear(card, 'me'))
-    cross(isHim(card.who))
-    if (on !== 'avatar') Object.assign(state, on === 'me' ? state.me : cleanPerson(card))
+    const side = isHim(card.who)
+    if (on === 'me' && !meOf(side)) return maker.open(null, { then: () => deck.wear(card, 'me'), him: side, only: true })
+    cross(side)
+    if (on !== 'avatar') Object.assign(state, on === 'me' ? meOf(side) : cleanPerson(card))
     const worn = openPart(card.worn)
     const shut = Object.values(card.worn).filter((id) => !isOpen(id))
     // Where a locked piece leaves a gap, her own clothes stay on.
@@ -853,7 +848,7 @@ const deck = createDeck($('deck'), {
 
 const maker = createMaker($('maker'), {
   done(made) {
-    state.me = made
+    state[isHim(made.who) ? 'meHim' : 'me'] = made
     restylePerson(made, 'This is you')
     if (home) closetRoom.render()
   },
@@ -960,8 +955,9 @@ cast.addEventListener('click', (e) => {
   const b = e.target.closest('button')
   if (!b) return
   if (b.dataset.who !== 'me') return become(b.dataset.who)
-  if (!state.me || isMe()) return maker.open(state.me)
-  restylePerson(state.me, 'This is you')
+  const made = meOf(him())
+  if (!made || isMe()) return maker.open(made, { him: him() })
+  restylePerson(made, 'This is you')
 })
 const onFigure = (e) => {
   const box = avatar.getBoundingClientRect()

@@ -287,6 +287,7 @@ function fitted(art, canvas, [cx, cy, left, right, tall, turn], size, turned = f
 
 // A face or body in another skin color. Shadows, lips and blush keep their
 // difference from the skin; whites, eyes and gold are left alone.
+const WARM = [0.82, 1.04, 1.18] // shadows on a man's skin stay warm
 const tones = { full: new Map(), small: new Map() }
 function toned(art, painted, skin, key, name, size) {
   if (!art || !skin) return art
@@ -307,24 +308,27 @@ function toned(art, painted, skin, key, name, size) {
   const hue = (r, g, b) => (r - g) / Math.max(1, r - b)
   const ramp = (a, b, v) => Math.min(1, Math.max(0, (v - a) / (b - a)))
   const body = name !== 'face'
-  // A body's skin as it was painted: the middle one of all skin-like colors.
+  const him = key.startsWith('him-')
+  const cloth = (r, g, b) => him && body && hue(r, g, b) < 0.3 // his olive shorts are no skin
+  // A body's skin, or a man's face, as it was painted: the middle one of all skin-like colors.
   const found = [[], [], []]
   const step = 4 * (size < 1 ? 3 : 37)
-  if (body) for (let p = 0; p < data.length; p += step)
-    if (data[p + 3] > 200 && data[p] > data[p + 1] && data[p + 1] > data[p + 2] && sat(data[p], data[p + 2]) > 0.08) for (let i = 0; i < 3; i++) found[i].push(data[p + i])
+  if (body || him) for (let p = 0; p < data.length; p += step)
+    if (data[p + 3] > 200 && data[p] > data[p + 1] && data[p + 1] > data[p + 2] && sat(data[p], data[p + 2]) > 0.08 && !cloth(data[p], data[p + 1], data[p + 2])) for (let i = 0; i < 3; i++) found[i].push(data[p + i])
   const from = !found[0].length ? painted : found.map((list) => list.sort((a, b) => a - b)[list.length >> 1])
   const [base, own, tint] = [lum(from), sat(from[0], from[2]), hue(...from)]
   const rest = 0.7 * Math.min(1, Math.max(0.3, lum(skin) / base)) // softer blush on darker skin
+  const gleam = 1 - (lum(skin) / 255) ** 2 // pale skin has little room to get lighter
   const out = new ImageData(new Uint8ClampedArray(data), width, height)
   for (let p = 0; p < data.length; p += 4) {
     const [r, g, b] = [data[p], data[p + 1], data[p + 2]]
-    if (!data[p + 3] || r < g || r < b) continue
+    if (!data[p + 3] || r < g || r < b || cloth(r, g, b)) continue
     const s = sat(r, Math.min(g, b))
     const w = body ? ramp(0.035, 0.07, s) : ramp(own * 0.2, own * 0.45, s) * Math.max(1 - ramp(own + 0.25, own + 0.4, s), ramp(tint - 0.1, tint, hue(r, g, b))) * (s < 0.24 ? 1 : ramp(tint - 0.22, tint - 0.1, hue(r, g, b)))
     if (!w) continue
     const t = (r * 0.3 + g * 0.59 + b * 0.11) / base
     for (let i = 0; i < 3; i++) {
-      const lit = t <= 1 ? skin[i] * t : skin[i] + (255 - skin[i]) * Math.min(1, (t - 1) * 0.8)
+      const lit = him ? skin[i] * (t <= 1 ? t ** WARM[i] : 1 + (Math.min(t, 1.35) - 1) * gleam) : t <= 1 ? skin[i] * t : skin[i] + (255 - skin[i]) * Math.min(1, (t - 1) * 0.8)
       const v = lit + (data[p + i] - from[i] * t) * rest
       out.data[p + i] = data[p + i] + (v - data[p + i]) * w
     }
@@ -334,6 +338,42 @@ function toned(art, painted, skin, key, name, size) {
   kept.set(key, made)
   if (kept.size > (size < 1 ? 30 : 4)) kept.delete(kept.keys().next().value)
   return made
+}
+
+// Painted hair in greys, for dye(). levels: how light its darkest, middle and lightest parts are.
+function greyed(data, [lo, mid, hi], skip) {
+  const grey = new Uint8ClampedArray(data)
+  for (let p = 0; p < data.length; p += 4) {
+    if (skip?.(p)) { grey[p + 3] = 0; continue }
+    const v = data[p] * 0.3 + data[p + 1] * 0.59 + data[p + 2] * 0.11
+    grey[p] = v < mid ? 45 + ((v - lo) / Math.max(1, mid - lo)) * 145 : 190 + ((v - mid) / Math.max(1, hi - mid)) * 62
+  }
+  return grey
+}
+
+// A man's head in another skin or hair color, put together from his face and
+// his hair and beard.
+function remade(face, hair, color) {
+  const [x, y] = [Math.min(face.x, hair.x), Math.min(face.y, hair.y)]
+  const [w, h] = [Math.max(face.x + face.w, hair.x + hair.w) - x, Math.max(face.y + face.h, hair.y + hair.h) - y]
+  let own = hair.canvas
+  if (color) {
+    const { width, height, data } = hair.data
+    const lums = []
+    for (let p = 0; p < data.length; p += 4) if (data[p + 3] > 200) lums.push(data[p] * 0.3 + data[p + 1] * 0.59 + data[p + 2] * 0.11)
+    lums.sort((a, b) => a - b)
+    // Theirs is painted nearly black, so its few dark shades are spread out evenly.
+    const [lo, hi] = [lums[(lums.length * 0.03) | 0], lums[(lums.length * 0.98) | 0]]
+    const grey = new Uint8ClampedArray(data)
+    for (let p = 0; p < data.length; p += 4) grey[p] = 105 + 135 * Math.min(1, Math.max(0, (data[p] * 0.3 + data[p + 1] * 0.59 + data[p + 2] * 0.11 - lo) / Math.max(1, hi - lo))) ** 0.55
+    own = dye(grey, width, height, color)
+  }
+  const c = makeCanvas(w, h)
+  const ctx = c.getContext('2d')
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(face.canvas, face.x - x, face.y - y, face.w, face.h)
+  ctx.drawImage(own, hair.x - x, hair.y - y, hair.w, hair.h)
+  return { x, y, w, h, canvas: c }
 }
 
 // Her own hair in another color: everything in the picture that is not face.
@@ -349,13 +389,7 @@ function redyed(head, face, color) {
   let n = 0
   for (let p = 0; p < data.length; p += 4) if (data[p + 3] > 200 && !isFace(p)) { counts[lum(data, p) | 0]++; n++ }
   const level = (share) => { let t = 0; for (let v = 0; v < 256; v++) if ((t += counts[v]) >= n * share) return v; return 255 }
-  const [lo, mid, hi] = [level(0.03), level(0.5), level(0.98)]
-  const grey = new Uint8ClampedArray(data)
-  for (let p = 0; p < data.length; p += 4) {
-    if (isFace(p)) { grey[p + 3] = 0; continue }
-    const v = lum(data, p)
-    grey[p] = v < mid ? 45 + ((v - lo) / Math.max(1, mid - lo)) * 145 : 190 + ((v - mid) / Math.max(1, hi - mid)) * 62
-  }
+  const grey = greyed(data, [level(0.03), level(0.5), level(0.98)], isFace)
   const c = makeCanvas(width, height)
   const ctx = c.getContext('2d')
   ctx.drawImage(head.canvas, 0, 0)
@@ -389,6 +423,10 @@ async function makeParts(who, hair, tone, skinId, size, figure) {
   const flesh = SKINS.find((s) => s.id === skinId)?.rgb
   const inSkin = (art, name) => toned(art, c.skin, flesh, `${who}|${name}|${skinId}`, name, size)
   const body = inSkin(await of(figure), figure)
+  if (c.him && (flesh || color)) {
+    const [face, own] = await Promise.all([of('face'), of('hair')])
+    return { 'avatar/body': body, 'avatar/head': face && own && remade(inSkin(face, 'face'), own, color) }
+  }
   if (hair === 'scarf' || hair === 'own') {
     let [head, back] = await Promise.all([of(hair === 'own' && c.scarf ? 'loose' : 'head'), c.hairBack ? of('hair-back') : undefined])
     if (color && head && hair === 'own') {
@@ -423,7 +461,7 @@ const figureFor = (worn) => { const has = (flag) => Object.values(worn).some((id
 
 // Everything the figure needs, ready to paint in one go.
 async function figure(person, worn, lookOf) {
-  const layers = { who: person.who }
+  const layers = { who: person.who, skin: person.skin }
   await Promise.all([
     ...Object.entries(worn).map(async ([slot, id]) => {
       layers[slot] = await dressed(ITEMS.get(id), lookOf(id))
@@ -572,7 +610,7 @@ function paintFigure(ctx, layers, worn, lookOf) {
         put(t, aside.canvas, aside)
         ctx.drawImage(c, 0, 0)
       } else put(ctx, layer.main, layer.art.main)
-      const skin = layer.art.skin && character(layers.who)?.skin
+      const skin = layer.art.skin && (SKINS.find((k) => k.id === layers.skin)?.rgb ?? character(layers.who)?.skin)
       if (skin) put(ctx, flesh(layer.art.skin, skin), layer.art.skin)
       if (layer.art.detail) put(ctx, layer.art.detail.canvas, layer.art.detail)
       ctx.restore()
@@ -656,7 +694,7 @@ export async function drawOutfit(canvas, { worn, looks }) {
 /** Draws a person's face and hair into a small round button. */
 export async function drawFace(canvas, person, zoom = 1) {
   const key = (canvas.dataset.key = JSON.stringify(person))
-  const made = await parts(person, true)
+  const made = await parts(person, canvas.width < 300)
   if (canvas.dataset.key !== key) return
   const ctx = canvas.getContext('2d')
   const him = isHim(person.who) // his head is higher and smaller

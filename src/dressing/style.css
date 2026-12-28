@@ -350,6 +350,7 @@ canvas { display: block; }
 #cast span { display: block; margin-top: 4px; }
 #maker-view { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-auto-rows: max-content; align-content: safe center; gap: 12px; padding: 4px 0 12px; }
 #maker-view p { margin: 0 24px; font-size: 15px; line-height: 1.45; text-align: center; text-wrap: balance; }
+#maker-view .sides { margin: 0 16px; }
 #maker-view h3 { margin: 2px 16px -8px; font-size: 13px; font-weight: 600; }
 #maker-say { flex: none; margin: 0; padding: 0 16px 10px; font-size: 14px; text-align: center; }
 #maker-say:empty { display: none; }

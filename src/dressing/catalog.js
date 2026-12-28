@@ -50,13 +50,14 @@ export const CHARACTERS = [
   { id: 'bun', look: 'big black curls and rose earrings', scarf: true, glasses: [505, 303, 0.88, 0.96, -0.06], hat: [478, 232, 1.16, 1.14, -0.04], hair: [505, 312, 0.76, 0.62, 0.97, -0.05], fit: [508, 304, 0.89, 0.97, 0.95, -0.05], color: [52, 42, 36], skin: [203, 123, 88] },
   { id: 'silver', look: 'silver hair and gold earrings', scarf: true, glasses: [516, 296, 1.12, 1.12, -0.03], hat: [490, 190, 1.3, 1.3, 0.04], hair: [516, 303, 1.12, 0.68, 1.07, -0.03], fit: [507, 297, 1.02, 1.17, 1.02, -0.03], color: [226, 221, 214], skin: [242, 170, 118] },
   { id: 'raven', look: 'long black hair and gold hoops', hairBack: true, glasses: [516, 293, 1.0, 1.04, 0.14], hat: [496, 190, 1.2, 1.12, 0.1], hair: [519, 300, 1.12, 0.78, 1.05, 0.12], fit: [517, 291, 1.12, 1.2, 1.05, 0.2], color: [54, 44, 42], skin: [241, 168, 117] },
-  // The men share one body, bodies and clothes of their own, and have only their own hair.
-  { id: 'him-curls', him: true, look: 'brown curls and a mustache', glasses: [452, 206, 0.74, 0.8, -0.03], hat: [490, 128, 0.98, 0.9, -0.04], skin: [216, 135, 82] },
-  { id: 'him-crop', him: true, look: 'short black hair', glasses: [456, 188, 0.74, 0.8, -0.06], hat: [488, 116, 0.86, 0.86, -0.05], skin: [143, 73, 44] },
-  { id: 'him-parted', him: true, look: 'black hair parted in the middle', glasses: [551, 207, 0.74, 0.8, 0.05], hat: [513, 122, 0.98, 0.88, 0.05], skin: [243, 170, 116] },
-  { id: 'him-copper', him: true, look: 'copper curls and freckles', glasses: [455, 210, 0.74, 0.8, -0.06], hat: [490, 128, 0.98, 0.9, -0.05], skin: [240, 164, 123] },
-  { id: 'him-locs', him: true, look: 'black locs and a beard', glasses: [557, 204, 0.74, 0.8, 0.03], hat: [512, 116, 0.94, 0.88, 0.05], skin: [165, 90, 51] },
-  { id: 'him-waves', him: true, look: 'brown waves and stubble', glasses: [555, 209, 0.74, 0.8, 0.05], hat: [516, 126, 0.96, 0.88, 0.05], skin: [216, 137, 86] },
+  // The men share one body and clothes of their own. They have only the hair they were painted
+  // with, but it is a picture apart, so that hair and skin can take other colors.
+  { id: 'him-curls', him: true, look: 'brown curls and a mustache', glasses: [452, 206, 0.74, 0.8, -0.03], hat: [490, 128, 0.98, 0.9, -0.04], color: [70, 45, 36], skin: [216, 135, 82] },
+  { id: 'him-crop', him: true, look: 'short black hair', glasses: [456, 188, 0.74, 0.8, -0.06], hat: [488, 116, 0.86, 0.86, -0.05], color: [46, 38, 38], skin: [143, 73, 44] },
+  { id: 'him-parted', him: true, look: 'black hair parted in the middle', glasses: [551, 207, 0.74, 0.8, 0.05], hat: [513, 122, 0.98, 0.88, 0.05], color: [50, 42, 42], skin: [243, 170, 116] },
+  { id: 'him-copper', him: true, look: 'copper curls and freckles', glasses: [455, 210, 0.74, 0.8, -0.06], hat: [490, 128, 0.98, 0.9, -0.05], color: [176, 78, 36], skin: [240, 164, 123] },
+  { id: 'him-locs', him: true, look: 'black locs and a beard', glasses: [557, 204, 0.74, 0.8, 0.03], hat: [512, 116, 0.94, 0.88, 0.05], color: [52, 41, 38], skin: [165, 90, 51] },
+  { id: 'him-waves', him: true, look: 'brown waves and stubble', glasses: [555, 209, 0.74, 0.8, 0.05], hat: [516, 126, 0.96, 0.88, 0.05], color: [98, 64, 46], skin: [216, 137, 86] },
 ]
 export const isHim = (who) => !!CHARACTERS.find((c) => c.id === who)?.him
 /** Whether an item is made for this side: the men's (true) or the women's. */
