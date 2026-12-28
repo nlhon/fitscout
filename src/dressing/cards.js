@@ -1,6 +1,7 @@
 // A finished look as a card: its name, trade code and picture.
 import { CHARACTERS, CONFLICTS, HAIR, HAIR_COLORS, ITEMS, PRINTS, RETIRED, SKINS } from './catalog.js'
 import { isColor } from './color.js'
+import { lookWorn } from './designer.js'
 import { drawPortrait, makeCanvas, plainDecor } from './art.js'
 import { rivalLook, traits } from './judge.js'
 
@@ -157,6 +158,17 @@ async function paint(card, scale = 1) {
   ctx.clip()
   await drawPortrait(ctx, art, card, card.worn, (id) => card.looks[id], defaultLook, decor)
   ctx.restore()
+  if (lookWorn(card.worn)) {
+    ctx.font = `650 21px ${FONT}`
+    ctx.letterSpacing = '3px'
+    const w = ctx.measureText('DESIGNER').width + 30
+    ctx.fillStyle = '#111'
+    ctx.fillRect(art.x + 20, art.y + 20, w, 40)
+    ctx.fillStyle = '#fff'
+    ctx.textAlign = 'left'
+    ctx.fillText('DESIGNER', art.x + 36, art.y + 48)
+    ctx.letterSpacing = '0px'
+  }
   ctx.strokeStyle = '#111'
   ctx.lineWidth = 4
   ctx.beginPath()
@@ -195,5 +207,5 @@ async function paint(card, scale = 1) {
 /** The card in words, for people who cannot see the picture. */
 export function describe(card) {
   const wearing = Object.values(card.worn).map((id) => ITEMS.get(id).name).join(', ')
-  return `${title(card)}. Wearing ${wearing}. ${traits(card).map(([name, word]) => `${name}: ${word}`).join(', ')}.`
+  return `${title(card)}. ${lookWorn(card.worn) ? 'Designer look. ' : ''}Wearing ${wearing}. ${traits(card).map(([name, word]) => `${name}: ${word}`).join(', ')}.`
 }

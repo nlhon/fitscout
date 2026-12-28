@@ -3,6 +3,7 @@
 // voice of a stylist who teaches. No pictures here, so it can be tuned alone.
 import { CLOSET, CONFLICTS, FABRICS, ITEMS, PRINTS } from './catalog.js'
 import { colorName, swatch } from './color.js'
+import { isOpen } from './designer.js'
 
 export const MARKS = [
   { id: 'creativity', name: 'Creativity' },
@@ -28,6 +29,10 @@ const FACTS = {
   'column-maxi': [2.4, 3.4, 'tailored long'], 'tiered-maxi': [2.5, 1.9, 'romantic long'], 'slit-gown': [2.4, 3.6, 'statement long'],
   'crop-jacket': [2.4, 1.8, 'playful'], bomber: [2.8, 1.3, 'playful'], 'faux-fur': [4.5, 2.6, 'statement playful'], blazer: [2.5, 2.6, 'tailored'], 'power-blazer': [2.5, 2.8, 'statement tailored'],
   trench: [3.4, 2.5, 'tailored'], 'wool-coat': [5, 2.5, 'tailored'], duster: [1.5, 2.1, 'romantic'], cape: [4, 3, 'statement'], cardigan: [2.8, 1.7, 'romantic'],
+  'quilted-coat': [5, 3.2, 'statement tailored'], 'puffer-vest': [4.2, 1.8, 'statement playful'], 'rib-capelet': [2.8, 2.7, 'statement'], 'two-tone-blazer': [2.6, 3.1, 'statement tailored'],
+  'cape-trench': [3.2, 2.7, 'statement tailored'], 'knit-cape-dress': [3.4, 2.9, 'statement romantic'], 'goddess-gown': [2.2, 3.9, 'statement romantic long'], 'draped-gown': [1.9, 3.5, 'statement romantic'],
+  'wrap-trousers': [2.4, 2.6, 'tailored'], 'column-trousers': [2.4, 2.7, 'tailored'], 'knit-boots': [2.4, 2.4, 'heel boots statement'], 'wrap-boots': [2.7, 2.5, 'heel boots statement'],
+  'pyramid-bag': [0, 2.8, 'statement tailored'], 'envelope-clutch': [0, 3.6, 'statement'], satchel: [0, 2.5, 'tailored'], 'mini-bag': [0, 2.7, 'tailored'], 'pouch-bag': [0, 2.8, 'statement'], 'facet-bag': [0, 3.1, 'statement'], 'flap-bag': [0, 2.6, 'tailored'],
   'low-sneakers': [1, 1, ''], 'chunky-sneakers': [1, 0.9, 'playful'], 'ballet-flats': [0.6, 2, 'romantic'], loafers: [1, 2.3, 'tailored'],
   'pointed-heels': [0.5, 3, 'thin tailored'], 'strappy-heels': [0.2, 3.1, 'thin open romantic'], 'platform-heels': [0.4, 2.6, 'heel statement playful'], 'slingback-heels': [0.3, 2.9, 'thin open romantic'], 'lace-up-heels': [0.2, 2.9, 'thin open statement romantic'], 'ball-heels': [0.3, 2.7, 'heel open statement'],
   'ankle-boots': [1.6, 2.1, 'heel boots tailored'], 'knee-boots': [2.2, 2.2, 'heel boots tailored'], 'thigh-boots': [2.8, 2.5, 'heel boots statement'],
@@ -325,7 +330,7 @@ function changes(card) {
   const has = Object.values(card.worn)
   const cloth = has.map((id) => card.looks[id].fabric)
   for (const it of ITEMS.values()) {
-    if (has.includes(it.id)) continue
+    if (has.includes(it.id) || !isOpen(it.id)) continue
     const worn = { ...card.worn }
     const out = [it.slot, ...(CONFLICTS[it.slot] ?? [])].filter((s) => worn[s]).map((s) => { const id = worn[s]; delete worn[s]; return ITEMS.get(id).name.toLowerCase() })
     worn[it.slot] = it.id
@@ -379,9 +384,9 @@ export function advise(card, challenge, w) {
 
 /* ---------- fit and proportion ---------- */
 
-const LOOSE = new Set(['boxy-tee', 'crew-sweater', 'drape-top', 'wide-jeans', 'pleated-trousers', 'cargo-pants', 'pleated-midi', 'bubble-skirt'])
-const SHORT = new Set(['crop-jacket', 'bomber', 'faux-fur'])
-const FULL_DRESS = new Set(['balloon-mini', 'skater-dress', 'tiered-maxi', 'shirt-dress'])
+const LOOSE = new Set(['boxy-tee', 'crew-sweater', 'drape-top', 'wide-jeans', 'pleated-trousers', 'cargo-pants', 'wrap-trousers', 'column-trousers', 'pleated-midi', 'bubble-skirt'])
+const SHORT = new Set(['crop-jacket', 'bomber', 'faux-fur', 'rib-capelet'])
+const FULL_DRESS = new Set(['knit-cape-dress', 'balloon-mini', 'skater-dress', 'tiered-maxi', 'shirt-dress'])
 /** What the shapes do together: { see, use }. It gives no points. */
 export function proportion(card) {
   const { top, bottom, dress, outer, belt } = card.worn
@@ -417,9 +422,9 @@ const any = (from) => from[Math.floor(Math.random() * from.length)]
 const NEUTRALS = [['Grey', 92], ['Grey', 6], ['Stone', 14], ['Sand', 28], ['Camel', 48], ['Cocoa', 70], ['Slate', 60]]
 const LEADS = ['Red', 'Tomato', 'Orange', 'Mustard', 'Emerald', 'Teal', 'Azure', 'Cobalt', 'Violet', 'Magenta', 'Rose', 'Clay', 'Olive']
 
-/** An outfit from the whole wardrobe in colors that were chosen together: { worn, looks }. */
+/** An outfit from everything the player could wear, in colors that were chosen together: { worn, looks }. */
 export function houseLook() {
-  const by = (slot) => any([...ITEMS.values()].filter((it) => it.slot === slot)).id
+  const by = (slot) => any([...ITEMS.values()].filter((it) => it.slot === slot && isOpen(it.id))).id
   const slots = [...(Math.random() < 0.4 ? ['dress'] : ['top', 'bottom']), 'shoes', ...Object.entries({ outer: 0.55, bag: 0.8, necklace: 0.3, bracelet: 0.2, hat: 0.2, glasses: 0.2, scarf: 0.15, legwear: 0.2, belt: 0.15, gloves: 0.08 }).filter(([, chance]) => Math.random() < chance).map(([s]) => s)]
   const worn = Object.fromEntries(slots.map((s) => [s, by(s)]))
   const lead = any(LEADS)

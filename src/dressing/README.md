@@ -25,7 +25,7 @@ placeholder with the same name; no code changes are needed.
 | `avatar/tuck-mask.png` | Any solid shape. Tops are erased here when tucked in. Redraw it if your figure has a different pose. |
 | `items/<id>.png` | The clothing item, in greys. This is the part that gets tinted. |
 | `items/<id>.detail.png` | Optional. Buttons, soles, buckles: drawn on top in their own colors. |
-| `items/<id>.back.png` | Optional, greys. The part behind the figure, such as a coat lining. |
+| `items/<id>.back.png` | Optional, greys, for outerwear and dresses. The part behind the figure, such as a coat lining or a train. |
 | `items/<id>.pair.png`, `.pair.detail.png` | Shoes only: a pair seen from the side, for the closet shelf and the store. Any size. |
 | `prints/<name>.png` | A repeating transparent tile in its own colors, laid over the tinted cloth. |
 | `rooms/<part>.png` | The closet in see-through layers of the same size, 3:4. `wall`, `floor`, `inside` and `furniture` are in greys and take any color; the others keep theirs. `paper-*` and `rug-*` are choices. |
@@ -99,6 +99,25 @@ colors of her own clothes are put aside; they are what is saved, and they come b
 - The rival wears the best of a few house looks. Each win adds one more to choose
   from, so rivals get better, up to a limit.
 
+## Designer looks and levels
+
+The wardrobe has two tiers. Basic pieces are open to everyone. Designer looks are
+`OUTFITS` in `catalog.js`: each has a level, and its `painted` pieces open with it.
+
+- `designer.js` has the points, `LEVELS`, and `hasLook()`, the only place that
+  decides who has a look. Three looks come with the game, already in the closet;
+  one more opens at each level from 2 to 6.
+- A first score on a challenge counts in full, then only getting better does, plus
+  10 for playing again and 25 for beating the rival. Losing still earns points, and
+  points are never taken away or left to chance.
+- Locked looks can be tried on in the store, not kept, worn in challenges, or
+  worn from a card. New ones go straight to the closet, shown with the result.
+- Designer pieces give no extra points. Rivals and the stylist's tips use only
+  what the player has.
+- To sell looks later, `record.granted` already opens a look by id. It is kept in the
+  browser, where anyone can change it, so real sales need accounts and a server
+  that checks each purchase.
+
 ## Cards
 
 A card holds a character with her hair, an outfit and a name. It is shown in the
@@ -113,8 +132,9 @@ once people have cards.
 
 Add a line to `CLOSET` in `catalog.js` with an id that matches the file name.
 Set `detail: true` or `back: true` if those PNGs exist, and `tuck: true` for
-tops that can be tucked. `bare: true` hides the base layer's straps, and
-`fresh: true` marks it New in the store: take that off when it no longer is. Colors come from the names in `color.js`.
+tops that can be tucked. `bare: true` hides the base layer's straps.
+`painted: true` is for art cut from a painted picture, which has its own light and
+folds, so the game adds less. Colors come from the names in `color.js`.
 Characters, prints and fabrics are listed in `catalog.js`. All characters share
 one pose, so every item fits all of them.
 
@@ -127,5 +147,5 @@ The stacking order is `DRAW_ORDER` in `catalog.js`.
 
 No account and no network calls beyond the page's own files, except the photo
 likeness described above when Claude is available. The character,
-the clothes, the closet and which tips were seen are kept in this browser's local storage.
+the clothes, the closet, points and which tips were seen are kept in this browser's local storage.
 So are saved cards and the best results in challenges. Card names are picked from a list, never typed.

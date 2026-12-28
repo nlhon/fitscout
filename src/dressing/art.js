@@ -127,9 +127,12 @@ function relief(art) {
   return (art.relief = { w, pad, lit, shine })
 }
 
-function tint(art, look, texture, print) {
-  const fabric = FABRICS[look.fabric]
+function tint(art, look, texture, print, painted) {
+  // A painted picture has its folds and light already, so it gets less of both.
+  const cloth = FABRICS[look.fabric]
+  const fabric = painted ? { ...cloth, contrast: 1, gloss: 1, volume: (cloth.volume ?? 0.3) * 0.35, shine: (cloth.shine ?? 0) * 0.3, grain: (cloth.grain ?? 0) * 0.5 } : cloth
   const color = rgb(look.color, look.shade)
+  const [cool, sheen] = painted ? [[1, 1, 1], 10] : [[1.06, 1.03, 0.9], 46]
   const dark = 1 - (color[0] * 0.3 + color[1] * 0.59 + color[2] * 0.11) / 255
   // Look-up table: light on the cloth, 0 to 2 where 1 is the chosen color.
   const lut = new Uint8ClampedArray(512 * 3)
@@ -137,9 +140,9 @@ function tint(art, look, texture, print) {
     const t = v / 256
     for (let i = 0; i < 3; i++) {
       // Shadows are a little cooler than the cloth.
-      const lit = t <= 1 ? color[i] * t ** [1.06, 1.03, 0.9][i] : color[i] + (255 - color[i]) * Math.min(1, (t - 1) * 1.6 * fabric.gloss)
+      const lit = t <= 1 ? color[i] * t ** cool[i] : color[i] + (255 - color[i]) * Math.min(1, (t - 1) * 1.6 * fabric.gloss)
       // A little sheen keeps folds visible on near-black clothes.
-      lut[v * 3 + i] = lit + 46 * dark ** 3 * t ** 3
+      lut[v * 3 + i] = lit + sheen * dark ** 3 * t ** 3
     }
   }
   // White marks would vanish on pale cloth, so those prints turn dark there.
@@ -206,7 +209,7 @@ async function dressed(item, look, onShelf = false) {
     const { texture } = FABRICS[look.fabric]
     const tex = texture ? await load(`fabrics/${texture}`, (t) => t) : null
     const print = look.print === 'plain' ? null : await load(`prints/${look.print}`, (t) => t)
-    hit = { key, art, main: tint(art.main, look, tex, print), back: art.back && tint(art.back, look, null) }
+    hit = { key, art, main: tint(art.main, look, tex, print, item.painted), back: art.back && tint(art.back, look, null, null, item.painted) }
     tinted.set(id, hit)
   }
   return hit
@@ -530,6 +533,27 @@ export async function drawThumb(canvas, item, look) {
   if (back) put(ctx, layer.back, back)
   put(ctx, layer.main, main)
   if (detail) put(ctx, detail.canvas, detail)
+}
+
+/** Draws a whole outfit without anyone in it, into a tile. */
+export async function drawOutfit(canvas, { worn, looks }) {
+  const lookOf = (id) => looks[id]
+  const layers = {}
+  await Promise.all([
+    ...Object.entries(worn).map(async ([slot, id]) => { layers[slot] = await dressed(ITEMS.get(id), looks[id]) }),
+    drawing('avatar/tuck-mask').then((m) => { layers['avatar/tuck-mask'] = m }),
+  ])
+  if (!canvas.isConnected) return
+  const whole = makeCanvas(CANVAS.w, CANVAS.h)
+  paintFigure(whole.getContext('2d'), layers, worn, lookOf)
+  const boxes = Object.values(worn).flatMap((id, i) => { const l = layers[Object.keys(worn)[i]]; return l ? [l.art.main, l.art.back].filter(Boolean) : [] })
+  const [x0, y0] = [Math.min(...boxes.map((b) => b.x)), Math.min(...boxes.map((b) => b.y))]
+  const [w, h] = [Math.max(...boxes.map((b) => b.x + b.w)) - x0, Math.max(...boxes.map((b) => b.y + b.h)) - y0]
+  const k = Math.min((canvas.width * 0.9) / w, (canvas.height * 0.93) / h)
+  const ctx = canvas.getContext('2d')
+  ctx.imageSmoothingQuality = 'high'
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.drawImage(whole, x0, y0, w, h, (canvas.width - w * k) / 2, (canvas.height - h * k) / 2, w * k, h * k)
 }
 
 /** Draws a person's face and hair into a small round button. */

@@ -140,8 +140,15 @@ canvas { display: block; }
 .add[aria-pressed='true'] svg { background: var(--ink); stroke: #fff; box-shadow: none; }
 .add:not([aria-pressed='true']) .tick, .add[aria-pressed='true'] .plus { display: none; }
 .tile .pic { position: relative; display: block; aspect-ratio: 1; background: var(--tile); }
+.tile.whole .pic { aspect-ratio: 11 / 18; }
 .tile.on .pic { background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink); }
-.fresh { position: absolute; left: 6px; bottom: 6px; padding: 2px 6px; background: #fff; font-size: 11px; font-weight: 600; }
+.badge { position: absolute; left: 6px; bottom: 6px; padding: 3px 7px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 600; }
+.badge.shut-off { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.add .lock { display: block; padding: 3px; stroke-width: 1.7; }
+.progress { grid-column: 1 / -1; padding-top: 10px; font-size: 14px; }
+.progress p { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.progress .how { font-size: 13px; color: #555; }
+:is(.progress, .reward) > i { display: block; height: 5px; margin: 8px 0 7px; background: linear-gradient(var(--ink), var(--ink)) 0 0 / calc(var(--part) * 100%) 100% no-repeat #dedede; }
 .tile .name { display: block; padding-top: 5px; font-size: 13px; }
 .edit { display: none; position: absolute; left: 7px; top: 9px; width: 26px; height: 26px; background: var(--ink); place-items: center; }
 .on .edit { display: grid; }
@@ -372,6 +379,14 @@ canvas { display: block; }
 .lesson { padding: 12px 14px 14px; background: var(--tile); }
 #deck-view .lesson p, #deck-view .note p, #deck-view .said { margin: 0; text-align: left; line-height: 1.45; text-wrap: pretty; max-width: none; }
 #deck-view .lesson { display: grid; gap: 7px; }
+.reward { width: 100%; padding: 14px; box-shadow: inset 0 0 0 1px var(--ink); }
+.reward ul { margin: 6px 0 0; padding: 0; list-style: none; font-size: 15px; }
+.reward li { display: flex; justify-content: space-between; padding: 3px 0; }
+#deck-view .reward p { margin: 0; text-align: left; }
+.unlock { display: grid; grid-template-columns: 42% 1fr; gap: 14px; align-items: center; margin-bottom: 14px; }
+.unlock canvas { width: 100%; background: var(--tile); }
+.unlock > div { display: grid; gap: 8px; justify-items: start; }
+.unlock b { font-size: 22px; line-height: 1.15; }
 /* One mark, explained */
 .notes { width: 100%; border-bottom: 1px solid var(--line); }
 #deck .note { border-top: 1px solid var(--line); font-size: 15px; }

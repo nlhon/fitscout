@@ -10,6 +10,7 @@ export const FIGURE = { x: 230, y: 30, w: 540, h: 2140, chin: 408, waist: 790, a
 export const DRAW_ORDER = [
   'avatar/hair-back',
   'outer.back',
+  'dress.back',
   'avatar/body',
   'legwear',
   'shoes',
@@ -205,13 +206,14 @@ const item = (id, name, fabrics, color, shade, flags = {}) => ({ id, name, fabri
 const D = { detail: true }
 const B = { back: true }
 const T = { tuck: true }
-const N = { fresh: true } // says New in the store
+// Cut from a painted picture, which has its own light: the added light stays low.
+const P = { painted: true }
 
 export const CLOSET = [
   { name: 'Tops', groups: [
     { name: 'Statement', slot: 'top', items: [
-      item('corset-top', 'Corset top', ['silk', 'leather', 'denim', 'cotton'], 'Magenta', 58, { ...D, ...N, bare: true }),
-      item('drape-top', 'One-shoulder drape', ['silk', 'knit', 'linen'], 'Violet', 52, { ...T, ...N, bare: true }),
+      item('corset-top', 'Corset top', ['silk', 'leather', 'denim', 'cotton'], 'Magenta', 58, { ...D, bare: true }),
+      item('drape-top', 'One-shoulder drape', ['silk', 'knit', 'linen'], 'Violet', 52, { ...T, bare: true }),
     ] },
     { name: 'Tees', slot: 'top', items: [
       item('boxy-tee', 'Boxy tee', CLOTH, 'Grey', 4, T),
@@ -236,15 +238,17 @@ export const CLOSET = [
       item('wide-jeans', 'Wide jeans', ['denim', 'cotton', 'leather'], 'Slate', 32, D),
     ] },
     { name: 'Trousers', slot: 'bottom', items: [
+      item('wrap-trousers', 'Wrap-front trousers', ['wool', 'linen', 'silk', 'cotton'], 'Camel', 30, P),
+      item('column-trousers', 'Column trousers', ['wool', 'silk', 'linen', 'cotton'], 'Camel', 6, P),
       item('pleated-trousers', 'Pleated trousers', ['wool', 'linen', 'cotton', 'silk'], 'Camel', 45),
       item('slim-pants', 'Slim pants', ['cotton', 'wool', 'leather', 'silk'], 'Pink', 40, { print: 'leopard' }),
-      item('cargo-pants', 'Satin cargos', ['silk', 'cotton', 'leather'], 'Sage', 48, { ...D, ...N }),
+      item('cargo-pants', 'Satin cargos', ['silk', 'cotton', 'leather'], 'Sage', 48, D),
     ] },
     { name: 'Skirts', slot: 'bottom', items: [
       item('mini-skirt', 'Mini skirt', ['denim', 'leather', 'wool', 'cotton'], 'Red', 55),
       item('pleated-midi', 'Pleated midi', ['silk', 'wool', 'cotton'], 'Leaf', 66),
       item('slip-skirt', 'Slip skirt', ['silk', 'linen', 'cotton'], 'Sand', 26),
-      item('bubble-skirt', 'Bubble skirt', ['silk', 'cotton', 'denim'], 'Orange', 46, N),
+      item('bubble-skirt', 'Bubble skirt', ['silk', 'cotton', 'denim'], 'Orange', 46),
     ] },
     { name: 'Shorts', slot: 'bottom', items: [
       item('tailored-shorts', 'Tailored shorts', ['linen', 'cotton', 'denim', 'leather'], 'Olive', 56),
@@ -252,35 +256,43 @@ export const CLOSET = [
   ] },
   { name: 'Dresses', groups: [
     { name: 'Mini', slot: 'dress', items: [
+      item('knit-cape-dress', 'Cape-sleeve knit', ['knit', 'wool', 'silk'], 'Camel', 6, { ...B, ...P }),
       item('shift-mini', 'Shift mini', CLOTH, 'Amber', 44),
       item('skater-dress', 'Skater dress', CLOTH, 'Pink', 46, { print: 'floral' }),
-      item('balloon-mini', 'Bow balloon mini', ['silk', 'cotton', 'leather'], 'Cobalt', 52, { ...N, bare: true }),
+      item('balloon-mini', 'Bow balloon mini', ['silk', 'cotton', 'leather'], 'Cobalt', 52, { bare: true }),
     ] },
     { name: 'Midi', slot: 'dress', items: [
+      item('draped-gown', 'Draped cobalt dress', ['silk', 'cotton', 'leather'], 'Cobalt', 70, { ...D, ...P, bare: true }),
       item('slip-midi', 'Slip midi', ['silk', 'linen', 'cotton'], 'Violet', 34, { bare: true }),
       item('shirt-dress', 'Shirt dress', CLOTH, 'Azure', 60, D),
     ] },
     { name: 'Maxi', slot: 'dress', items: [
+      item('goddess-gown', 'One-shoulder cape gown', ['silk', 'knit', 'cotton'], 'Grey', 90, { ...D, ...B, ...P, bare: true }),
       item('column-maxi', 'Column maxi', ['silk', 'wool', 'cotton'], 'Red', 64, { bare: true }),
       item('tiered-maxi', 'Tiered maxi', ['cotton', 'linen', 'silk'], 'Yellow', 36),
-      item('slit-gown', 'High-slit gown', ['silk', 'knit', 'metal'], 'Emerald', 62, { ...D, ...N, bare: true }),
+      item('slit-gown', 'High-slit gown', ['silk', 'knit', 'metal'], 'Emerald', 62, { ...D, bare: true }),
     ] },
   ] },
   { name: 'Outerwear', groups: [
     { name: 'Jackets', slot: 'outer', items: [
+      item('puffer-vest', 'Hooded puffer vest', ['cotton', 'silk', 'leather'], 'Camel', 8, { ...D, ...B, ...P }),
+      item('rib-capelet', 'Ribbed capelet', ['knit', 'wool', 'leather'], 'Cocoa', 70, { ...D, ...B, ...P }),
       item('crop-jacket', 'Crop jacket', ['denim', 'leather', 'cotton'], 'Slate', 46, { ...D, ...B }),
       item('bomber', 'Bomber', ['silk', 'cotton', 'leather'], 'Olive', 70, { ...D, ...B }),
-      item('faux-fur', 'Faux fur jacket', ['wool', 'knit'], 'Pink', 34, { ...B, ...N }),
+      item('faux-fur', 'Faux fur jacket', ['wool', 'knit'], 'Pink', 34, B),
     ] },
     { name: 'Blazers', slot: 'outer', items: [
+      item('two-tone-blazer', 'Two-tone tail blazer', ['wool', 'silk', 'cotton'], 'Stone', 92, { ...D, ...B, ...P }),
       item('blazer', 'Blazer', COAT, 'Cocoa', 58, { ...D, ...B }),
-      item('power-blazer', 'Power blazer', COAT, 'Red', 56, { ...D, ...B, ...N }),
+      item('power-blazer', 'Power blazer', COAT, 'Red', 56, { ...D, ...B }),
     ] },
     { name: 'Coats', slot: 'outer', items: [
+      item('quilted-coat', 'Quilted gown coat', ['silk', 'leather', 'cotton'], 'Blush', 82, { ...D, ...B, ...P }),
+      item('cape-trench', 'Cape trench', ['cotton', 'wool', 'leather'], 'Camel', 32, { ...D, ...B, ...P }),
       item('trench', 'Trench coat', ['cotton', 'leather', 'wool'], 'Sand', 44, { ...D, ...B }),
       item('wool-coat', 'Wool coat', COAT, 'Amber', 50, { ...B, print: 'leopard' }),
       item('duster', 'Long duster', ['linen', 'silk', 'cotton'], 'Gold', 44, B),
-      item('cape', 'Cape', ['wool', 'silk', 'leather'], 'Camel', 50, { ...D, ...B, ...N }),
+      item('cape', 'Cape', ['wool', 'silk', 'leather'], 'Camel', 50, { ...D, ...B }),
     ] },
     { name: 'Cardigans', slot: 'outer', items: [
       item('cardigan', 'Cardigan', WARM, 'Mauve', 40, { ...D, ...B }),
@@ -298,64 +310,73 @@ export const CLOSET = [
     { name: 'Heels', slot: 'shoes', items: [
       item('pointed-heels', 'Pointed heels', SHOE, 'Magenta', 52),
       item('strappy-heels', 'Strappy heels', SHOE, 'Gold', 48),
-      item('platform-heels', 'Platform heels', SHOE, 'Violet', 54, { ...D, ...N }),
-      item('slingback-heels', 'Slingback heels', SHOE, 'Emerald', 56, { ...D, ...N }),
-      item('lace-up-heels', 'Lace-up heels', SHOE, 'Red', 56, N),
-      item('ball-heels', 'Gold ball mules', SHOE, 'Grey', 88, { ...D, ...N }),
+      item('platform-heels', 'Platform heels', SHOE, 'Violet', 54, D),
+      item('slingback-heels', 'Slingback heels', SHOE, 'Emerald', 56, D),
+      item('lace-up-heels', 'Lace-up heels', SHOE, 'Red', 56),
+      item('ball-heels', 'Gold ball mules', SHOE, 'Grey', 88, D),
     ] },
     { name: 'Boots', slot: 'shoes', items: [
+      item('knit-boots', 'Cable-knit boots', ['knit', 'leather', 'silk'], 'Camel', 6, { ...D, ...P }),
+      item('wrap-boots', 'Wrapped tall boots', SHOE, 'Grey', 90, { ...D, ...P }),
       item('ankle-boots', 'Ankle boots', SHOE, 'Grey', 90, D),
       item('knee-boots', 'Knee boots', SHOE, 'Camel', 66, D),
-      item('thigh-boots', 'Thigh-high boots', ['leather', 'silk', 'denim'], 'Grey', 92, N),
+      item('thigh-boots', 'Thigh-high boots', ['leather', 'silk', 'denim'], 'Grey', 92),
     ] },
   ] },
   { name: 'Accessories', groups: [
     { name: 'Handbags', slot: 'bag', items: [
-      item('top-handle-bag', 'Top-handle bag', ['leather', 'silk', 'denim'], 'Tomato', 58, { ...D, ...N }),
-      item('chain-bag', 'Quilted chain bag', ['leather', 'silk', 'denim'], 'Grey', 90, { ...D, ...N }),
-      item('crescent-bag', 'Crescent bag', ['leather', 'silk', 'knit'], 'Violet', 44, { ...D, ...N }),
-      item('box-clutch', 'Box clutch', ['metal', 'silk', 'leather'], 'Teal', 56, { ...D, ...N }),
-      item('bucket-bag', 'Bucket bag', ['leather', 'cotton', 'denim'], 'Mustard', 52, { ...D, ...N }),
+      item('pyramid-bag', 'Pyramid bag', ['leather', 'silk', 'denim'], 'Blush', 82, { ...D, ...P }),
+      item('envelope-clutch', 'Envelope clutch', ['leather', 'silk'], 'Cocoa', 72, { ...D, ...P }),
+      item('satchel', 'Lock satchel', ['leather', 'silk', 'denim'], 'Cocoa', 72, { ...D, ...P }),
+      item('mini-bag', 'Slim mini tote', ['leather', 'silk', 'denim'], 'Grey', 88, { ...D, ...P }),
+      item('pouch-bag', 'Draped pouch', ['leather', 'silk'], 'Grey', 90, { ...D, ...P }),
+      item('facet-bag', 'Faceted bag', ['leather', 'silk'], 'Grey', 90, { ...D, ...P }),
+      item('flap-bag', 'Envelope-flap bag', ['leather', 'cotton', 'denim'], 'Camel', 31, { ...D, ...P }),
+      item('top-handle-bag', 'Top-handle bag', ['leather', 'silk', 'denim'], 'Tomato', 58, D),
+      item('chain-bag', 'Quilted chain bag', ['leather', 'silk', 'denim'], 'Grey', 90, D),
+      item('crescent-bag', 'Crescent bag', ['leather', 'silk', 'knit'], 'Violet', 44, D),
+      item('box-clutch', 'Box clutch', ['metal', 'silk', 'leather'], 'Teal', 56, D),
+      item('bucket-bag', 'Bucket bag', ['leather', 'cotton', 'denim'], 'Mustard', 52, D),
       item('shoulder-bag', 'Shoulder bag', ['leather', 'denim', 'silk'], 'Emerald', 62, D),
       item('canvas-tote', 'Canvas tote', ['cotton', 'leather', 'denim'], 'Sand', 18),
     ] },
     { name: 'Necklaces', slot: 'necklace', items: [
-      item('chunky-chain', 'Chunky chain', METAL, 'Gold', 46, N),
-      item('layered-chains', 'Layered chains', METAL, 'Gold', 40, N),
-      item('crystal-choker', 'Crystal choker', METAL, 'Sky', 30, N),
-      item('bib-necklace', 'Statement collar', ['enamel', 'metal'], 'Turquoise', 48, N),
+      item('chunky-chain', 'Chunky chain', METAL, 'Gold', 46),
+      item('layered-chains', 'Layered chains', METAL, 'Gold', 40),
+      item('crystal-choker', 'Crystal choker', METAL, 'Sky', 30),
+      item('bib-necklace', 'Statement collar', ['enamel', 'metal'], 'Turquoise', 48),
       item('pearl-necklace', 'Pearls', ['enamel', 'metal'], 'Sand', 6),
       item('pendant', 'Pendant', METAL, 'Teal', 50),
     ] },
     { name: 'Bracelets', slot: 'bracelet', items: [
-      item('bangle-stack', 'Stacked bangles', METAL, 'Gold', 46, N),
-      item('sculpted-cuff', 'Sculpted cuffs', METAL, 'Grey', 28, N),
+      item('bangle-stack', 'Stacked bangles', METAL, 'Gold', 46),
+      item('sculpted-cuff', 'Sculpted cuffs', METAL, 'Grey', 28),
     ] },
     { name: 'Hats', slot: 'hat', items: [
-      item('wide-brim-hat', 'Wide-brim hat', ['wool', 'linen', 'leather'], 'Camel', 40, { ...D, ...N }),
+      item('wide-brim-hat', 'Wide-brim hat', ['wool', 'linen', 'leather'], 'Camel', 40, D),
       item('head-wrap', 'Head wrap', ['cotton', 'silk', 'linen'], 'Grey', 2),
       item('beret', 'Beret', ['wool', 'leather', 'cotton'], 'Tomato', 58),
       item('bucket-hat', 'Bucket hat', ['cotton', 'denim', 'leather'], 'Lime', 40),
       item('ball-cap', 'Ball cap', ['cotton', 'denim', 'leather'], 'Blue', 60),
     ] },
     { name: 'Eyewear', slot: 'glasses', items: [
-      item('shield-shades', 'Shield shades', ['enamel', 'metal'], 'Grey', 40, { ...D, ...N }),
+      item('shield-shades', 'Shield shades', ['enamel', 'metal'], 'Grey', 40, D),
       item('round-glasses', 'Round glasses', METAL, 'Gold', 46, D),
       item('cat-sunglasses', 'Cat-eye shades', ['enamel', 'metal'], 'Red', 58, D),
     ] },
     { name: 'Gloves', slot: 'gloves', items: [
-      item('opera-gloves', 'Opera gloves', ['silk', 'leather', 'knit'], 'Grey', 90, N),
+      item('opera-gloves', 'Opera gloves', ['silk', 'leather', 'knit'], 'Grey', 90),
     ] },
     { name: 'Belts', slot: 'belt', items: [
-      item('corset-belt', 'Corset belt', ['leather', 'silk', 'denim'], 'Grey', 88, { ...D, ...N }),
-      item('chain-belt', 'Chain belt', METAL, 'Gold', 46, N),
+      item('corset-belt', 'Corset belt', ['leather', 'silk', 'denim'], 'Grey', 88, D),
+      item('chain-belt', 'Chain belt', METAL, 'Gold', 46),
       item('slim-belt', 'Slim belt', ['leather', 'cotton', 'silk'], 'Cocoa', 74, D),
     ] },
     { name: 'Scarves', slot: 'scarf', items: [
       item('neck-scarf', 'Neck scarf', ['silk', 'wool', 'cotton'], 'Orange', 48),
     ] },
     { name: 'Legwear', slot: 'legwear', items: [
-      item('fishnets', 'Fishnets', ['opaque', 'knit'], 'Grey', 90, N),
+      item('fishnets', 'Fishnets', ['opaque', 'knit'], 'Grey', 90),
       item('tights', 'Tights', ['opaque', 'sheer', 'knit'], 'Grey', 88, { print: 'dots' }),
     ] },
   ] },
@@ -365,6 +386,27 @@ export const ITEMS = new Map()
 for (const cat of CLOSET)
   for (const group of cat.groups)
     for (const it of group.items) ITEMS.set(it.id, Object.assign(it, { slot: group.slot, printable: !it.fabrics.includes('enamel') }))
+
+// The designer looks, put on with one tap. Each opens at a level (designer.js),
+// together with its painted pieces; the rest of its pieces are basic. The first
+// piece leads. A piece is its id, or has a color, shade and fabric of its own.
+const look = (level, id, name, pieces) => {
+  const all = pieces.map((p) => [p].flat())
+  return {
+    id, name, level, pieces: all.map(([p]) => p).filter((p) => ITEMS.get(p).painted), worn: Object.fromEntries(all.map(([p]) => [ITEMS.get(p).slot, p])), lead: all[0][0],
+    looks: Object.fromEntries(all.map(([p, color = ITEMS.get(p).color, shade = ITEMS.get(p).shade, fabric = ITEMS.get(p).fabrics[0]]) => [p, { color, shade, fabric, print: 'plain', over: false }])),
+  }
+}
+export const OUTFITS = [
+  look(1, 'autumn-layers', 'Autumn layers', ['rib-capelet', ['turtleneck', 'Camel', 6], 'wrap-trousers', 'satchel', ['ankle-boots', 'Cocoa', 80]]),
+  look(1, 'city-puffer', 'City puffer', ['puffer-vest', ['turtleneck', 'Grey', 100], ['mini-skirt', 'Grey', 100, 'wool'], 'wrap-boots', 'mini-bag']),
+  look(1, 'desert-trench', 'Desert trench', ['cape-trench', ['ribbed-tank', 'Cocoa', 80, 'knit'], 'column-trousers', 'flap-bag', ['strappy-heels', 'Gold', 48]]),
+  look(2, 'power-tails', 'Power tails', ['two-tone-blazer', ['ribbed-tank', 'Grey', 100], ['slim-pants', 'Camel', 6], 'pouch-bag', ['ankle-boots', 'Cocoa', 84]]),
+  look(3, 'winter-white', 'Winter white', ['knit-cape-dress', 'knit-boots', ['sculpted-cuff', 'Gold', 46]]),
+  look(4, 'cobalt-hour', 'Cobalt hour', ['draped-gown', 'facet-bag', ['strappy-heels', 'Grey', 98], ['sculpted-cuff', 'Gold', 46]]),
+  look(5, 'grand-entrance', 'Grand entrance', ['quilted-coat', ['column-trousers', 'Grey', 90], 'pyramid-bag', 'ankle-boots']),
+  look(6, 'gala-goddess', 'Gala goddess', ['goddess-gown', 'envelope-clutch', ['strappy-heels', 'Gold', 48, 'leather'], ['sculpted-cuff', 'Gold', 46]]),
+]
 
 export const STARTER = ['wool-coat', 'turtleneck', 'straight-jeans', 'ankle-boots']
 // What is in the closet on the first visit. The rest is in the store.
