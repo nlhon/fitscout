@@ -92,7 +92,7 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
     const hung = all.filter((p) => p.rail).map((p) => p.rail)
     const shod = all.filter((p) => ROOM.shoes.includes(p.box)).length
     const free = hanging().at[hung.length]
-    await drawRoom(scene.getContext('2d'), hooks.decor(), free ? [...hung, free] : hung)
+    await drawRoom(scene.getContext('2d'), hooks.decor(), free ? [...hung, free] : hung, hooks.him())
     if (mine !== drawing) return
     const focus = document.activeElement?.closest?.('#pieces button')?.dataset
     const extra = []

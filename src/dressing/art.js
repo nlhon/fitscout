@@ -746,7 +746,7 @@ export async function railSize(item) {
 
 /* ---------- the room ---------- */
 
-export const plainDecor = () => Object.fromEntries(DECOR.map((d) => [d.id, d.color ?? d.pick]).filter(([, v]) => v))
+export const plainDecor = (him = false) => ({ ...Object.fromEntries(DECOR.map((d) => [d.id, d.color ?? d.pick]).filter(([, v]) => v)), ...(him && { style: 'loft' }) })
 
 // The room as decorated, in one picture. Kept until something changes.
 let decorated = { key: '' }
@@ -788,8 +788,8 @@ async function paintRoom(decor) {
   return c
 }
 
-/** Paints the empty room, with bare hangers at these places and her shadow. */
-export async function drawRoom(ctx, decor, hangers) {
+/** Paints the empty room, with bare hangers at these places and the shadow of who stands there. */
+export async function drawRoom(ctx, decor, hangers, him) {
   const picture = await roomPicture({ ...decor })
   ctx.imageSmoothingQuality = 'high'
   ctx.clearRect(0, 0, ROOM.w, ROOM.h)
@@ -819,7 +819,7 @@ export async function drawRoom(ctx, decor, hangers) {
   g.addColorStop(0, 'rgb(40 12 20 / 0.5)')
   g.addColorStop(1, 'rgb(40 12 20 / 0)')
   ctx.save()
-  ctx.translate(ROOM.origin.x + (CANVAS.w / 2) * ROOM.scale, ROOM.origin.y + FIGURE.floor * ROOM.scale)
+  ctx.translate(ROOM.origin.x + (CANVAS.w / 2) * ROOM.scale, ROOM.origin.y + (FIGURE.floor - (him ? 40 : 0)) * ROOM.scale)
   ctx.scale(1, 0.2)
   ctx.fillStyle = g
   ctx.fillRect(-190, -190, 380, 380)
@@ -827,16 +827,16 @@ export async function drawRoom(ctx, decor, hangers) {
 }
 
 // The closet as it appears on every card: the same clothes, in their own colors.
-let backdrop = { key: '' }
+const backdrops = new Map() // the latest one of each side
 const ON_CARD = ['tiered-maxi', 'shirt-dress', 'crew-sweater', 'wrap-blouse', 'slip-midi', 'blazer']
 const ON_HIS_CARD = ['track-top', 'suede-trucker', 'peak-blazer', 'rolled-shirt', 'chore-jacket', 'camp-shirt']
 function cardRoom(decor, lookOf, him) {
-  const key = JSON.stringify([decor, him])
-  if (backdrop.key === key) return backdrop.picture
+  const key = JSON.stringify(decor)
+  if (backdrops.get(him)?.key === key) return backdrops.get(him).picture
   const picture = (async () => {
     const c = makeCanvas(ROOM.w, ROOM.h)
     const ctx = c.getContext('2d')
-    await drawRoom(ctx, decor, ROOM.rail.at)
+    await drawRoom(ctx, decor, ROOM.rail.at, him)
     const { rail } = ROOM
     for (const [i, id] of (him ? ON_HIS_CARD : ON_CARD).entries()) {
       const layer = await dressed(ITEMS.get(id), lookOf(id))
@@ -851,7 +851,7 @@ function cardRoom(decor, lookOf, him) {
       }
     return c
   })()
-  backdrop = { key, picture }
+  backdrops.set(him, { key, picture })
   return picture
 }
 

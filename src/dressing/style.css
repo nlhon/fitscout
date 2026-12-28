@@ -212,6 +212,7 @@ canvas { display: block; }
 #choices { min-height: 92px; }
 #choices.paints { flex-wrap: wrap; justify-content: center; gap: 12px; }
 .words { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; align-items: center; padding: 0 16px; }
+.words:has(:nth-child(5)) { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); }
 .words .btn { font-size: 14px; padding: 0 4px; }
 .words .btn[aria-pressed='true'] { background: var(--ink); color: #fff; }
 .btn:disabled { opacity: 0.35; cursor: default; }

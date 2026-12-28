@@ -20,7 +20,7 @@ const [room, stage, avatar, rail, cast, closet, grip, tabs, chips, grid, editor,
 
 const KEY = 'dressing-room-v1'
 // other: who is dressed on the other side, women or men, and what they wear.
-const state = { ...cleanPerson({}), other: null, worn: {}, looks: {}, owned: [], me: null, meHim: null,  decor: plainDecor(), tipSeen: false, swiped: false, dragged: false }
+const state = { ...cleanPerson({}), other: null, worn: {}, looks: {}, owned: [], me: null, meHim: null,  decor: plainDecor(), decorHim: plainDecor(true), tipSeen: false, swiped: false, dragged: false }
 // Designer looks first, then one tab for each kind of clothes.
 const DEPARTMENTS = [CLOSET, CLOSET_MEN].map((closet) => [{ name: 'Designer', groups: [] }, ...closet])
 let TABS = DEPARTMENTS[0]
@@ -87,9 +87,9 @@ function restore() {
   else state.owned = FIRST_CLOSET
   own(Object.values(state.worn))
   if (!Array.isArray(saved.owned)) own(Object.keys(state.looks))
-  for (const { id, color, options, pick, own: painted } of DECOR) {
-    const v = saved.decor?.[id]
-    if (color ? ROOM_PAINTS.includes(v) || (painted && v === 'painted') : options ? Object.hasOwn(options, v ?? '') : pick && (v === 'on' || v === 'off')) state.decor[id] = v
+  for (const decor of ['decor', 'decorHim']) for (const { id, color, options, pick, own: painted } of DECOR) {
+    const v = saved[decor]?.[id]
+    if (color ? ROOM_PAINTS.includes(v) || (painted && v === 'painted') : options ? Object.hasOwn(options, v ?? '') : pick && (v === 'on' || v === 'off')) state[decor][id] = v
   }
   // Closets from before the hat rack get its first hats, once.
   if (!saved.hats) own(FIRST_HATS)
@@ -371,18 +371,23 @@ function restylePerson(patch, text) {
 
 /* ---------- decorating the closet ---------- */
 
+const HIS_STYLES = ['loft', 'study', 'court'] // first in his list
+// Her closet or his: each keeps its own look.
+const decor = () => (him() ? state.decorHim : state.decor)
 function renderParts() {
-  $('parts').innerHTML = decorParts(state.decor).filter((d) => d.color || d.pick).map((d) => `<button type="button" class="chip" data-part="${d.id}" aria-pressed="${d.id === part}">${d.name}</button>`).join('')
+  const parts = decorParts(decor())
+  if (!parts.some((d) => d.id === part)) part = DECOR[0].id
+  $('parts').innerHTML = parts.filter((d) => d.color || d.pick).map((d) => `<button type="button" class="chip" data-part="${d.id}" aria-pressed="${d.id === part}">${d.name}</button>`).join('')
 }
 function renderDecor() {
   renderParts()
   const d = DECOR.find((p) => p.id === part)
-  const now = state.decor[part]
+  const now = decor()[part]
   $('choices').className = d.color ? 'paints' : 'words'
   $('choices').setAttribute('aria-label', d.name)
   $('choices').innerHTML = d.color
     ? (d.own ? `<button type="button" class="paint" data-choice="painted" aria-pressed="${now === 'painted'}" aria-label="As painted" style="--paint:linear-gradient(135deg, ${d.own[0]} 50%, ${d.own[1]} 50%)"></button>` : '') + ROOM_PAINTS.slice(d.own ? 1 : 0).map((p) => { const [name, shade] = p.split(' '); return `<button type="button" class="paint" data-choice="${p}" aria-pressed="${p === now}" aria-label="${colorName(name)}, shade ${shade}" style="--paint:${css(name, +shade)}"></button>` }).join('')
-    : Object.entries(d.options ?? { on: 'Show', off: 'Hide' }).map(([id, name]) => `<button type="button" class="btn" data-choice="${id}" aria-pressed="${id === now}">${name}</button>`).join('')
+    : Object.entries(d.options ?? { on: 'Show', off: 'Hide' }).sort(([a], [b]) => (d.id === 'style' && him() ? HIS_STYLES.includes(b) - HIS_STYLES.includes(a) : 0)).map(([id, name]) => `<button type="button" class="btn" data-choice="${id}" aria-pressed="${id === now}">${name}</button>`).join('')
 }
 
 function openSheet(name) {
@@ -690,7 +695,7 @@ const closetRoom = createClosetRoom({ stage, scene: $('scene'), avatar, layer: $
   owned: owns,
   him,
   inView,
-  decor: () => state.decor,
+  decor,
   edit: (id) => openEditor(id, null),
   shop: goShopping,
   lookOf,
@@ -908,11 +913,11 @@ $('parts').addEventListener('click', (e) => {
 $('choices').addEventListener('click', (e) => {
   const b = e.target.closest('button')
   if (!b) return
-  state.decor[part] = b.dataset.choice
+  decor()[part] = b.dataset.choice
   for (const o of $('choices').children) o.setAttribute('aria-pressed', o === b)
   if (part === 'style') renderParts() // each style has its own parts
   closetRoom.render()
-  decorateCards(state.decor)
+  decorateCards(state.decor, state.decorHim)
   save()
 })
 
@@ -1093,7 +1098,7 @@ const resized = new ResizeObserver(() => {
 restore()
 TABS = DEPARTMENTS[+him()]
 receive()
-decorateCards(state.decor)
+decorateCards(state.decor, state.decorHim)
 renderTabs()
 renderChips()
 renderGrid()

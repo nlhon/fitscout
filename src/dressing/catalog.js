@@ -159,11 +159,15 @@ const painted = (style, wall, floor) => [
   { id: `${style}-cat`, name: 'Cat', file: 'cat', pick: 'off' },
 ].map((d) => ({ ...d, style }))
 export const DECOR = [
-  { id: 'style', name: 'Style', pick: 'cozy', options: { cozy: 'Cozy', glass: 'Glass', gallery: 'Gallery', boutique: 'Boutique' } },
+  { id: 'style', name: 'Style', pick: 'cozy', options: { cozy: 'Cozy', glass: 'Glass', gallery: 'Gallery', boutique: 'Boutique', loft: 'Loft', study: 'Study', court: 'Court' } },
   ...COZY.map((d) => ({ ...d, style: 'cozy' })),
   ...painted('glass', ['#77a3a0', '#d9c8b2'], ['#fbf1e6', '#c9bcae']),
   ...painted('gallery', ['#9fac98', '#e6c4aa'], ['#dbb79c', '#f7e9d8']),
   ...painted('boutique', ['#e6dcc4', '#f6efe2'], ['#e4e7e3', '#fbf8f2']),
+  // Drawn for the men, who start in the first one. Everyone can pick from all of them.
+  ...painted('loft', ['#d3ccc3', '#ff8a3c'], ['#a9a49d', '#c4bfb7']),
+  ...painted('study', ['#2f5a49', '#c9973f'], ['#b57d4e', '#7f5230']),
+  ...painted('court', ['#f4ead8', '#2f63d6'], ['#e2b271', '#f2673a']),
 ]
 // The parts of a closet in its style. The first is the style itself.
 export const decorParts = ({ style }) => DECOR.filter((d) => !d.style || d.style === style)

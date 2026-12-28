@@ -123,11 +123,11 @@ export const isFull = (cards) => cards.length >= LIMIT
 const FONT = "'Instrument Sans Variable', system-ui, sans-serif"
 const pictures = new Map()
 
-// Cards in this album are shown in this closet, however it is decorated.
-let decor = plainDecor()
-export function decorateCards(next) {
-  if (JSON.stringify(next) === JSON.stringify(decor)) return
-  decor = { ...next }
+// Cards in this album are shown in these closets, hers and his, however they are decorated.
+let decors = [plainDecor(), plainDecor(true)]
+export function decorateCards(...next) {
+  if (JSON.stringify(next) === JSON.stringify(decors)) return
+  decors = structuredClone(next)
   pictures.clear()
 }
 
@@ -161,7 +161,7 @@ async function paint(card, scale = 1) {
   ctx.beginPath()
   ctx.roundRect(art.x, art.y, art.w, art.h, 20)
   ctx.clip()
-  await drawPortrait(ctx, art, card, card.worn, (id) => card.looks[id], defaultLook, decor)
+  await drawPortrait(ctx, art, card, card.worn, (id) => card.looks[id], defaultLook, decors[+isHim(card.who)])
   ctx.restore()
   const designer = lookWorn(card.worn)
   if (designer) {

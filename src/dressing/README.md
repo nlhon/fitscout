@@ -14,7 +14,8 @@ One store with two departments. `CLOSET` in `catalog.js` is the women's,
 `CLOSET_MEN` the men's, and each has its own racks (`RACKS`, `RACKS_MEN`) and first
 closet. The switch at the top of the store and in the character sheet changes the
 department and who is dressed; `cross()` in `main.js` puts one side's person and
-outfit aside and brings back the other's. Points, levels and decoration are shared.
+outfit aside and brings back the other's. Points and levels are shared. Each side
+keeps its own closet (`decor` and `decorHim`); his starts in the Loft.
 
 - Clothes never mix: `fits(id, him)` says whether a piece belongs to a side. Pieces
   listed with `shared()` are in both departments.
