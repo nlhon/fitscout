@@ -603,9 +603,10 @@ export async function pieceCanvas(item, look, sx, sy = sx, onShelf = true) {
 const HANGS = new Set(['top', 'bottom', 'dress', 'outer', 'legwear'])
 /** How big an item is on the closet rail. */
 export async function railSize(item) {
-  const { scale, squash, step } = ROOM.rail
+  const { scale, squash, step, hats } = ROOM.rail
   if (HANGS.has(item.slot)) return [scale * squash, scale]
   const box = await itemBox(item)
+  if (box && item.slot === 'hat') return Array(2).fill(Math.min((hats.step * 0.94) / box.w, 130 / box.h))
   const k = box ? Math.min((step * 1.15) / box.w, 260 / box.h, 1.1) : 1
   return [k, k]
 }
@@ -707,7 +708,7 @@ function cardRoom(decor, lookOf) {
       const layer = await dressed(ITEMS.get(id), lookOf(id))
       if (layer) putPiece(ctx, layer, rail.at[i], rail.y + rail.drop, ...(await railSize(ITEMS.get(id))))
     }
-    for (const [places, ids] of [[ROOM.hats, ['beret', 'ball-cap', 'bucket-hat', 'head-wrap']], [ROOM.bags, ['canvas-tote', 'shoulder-bag']], [ROOM.shoes, ['low-sneakers', 'pointed-heels']]])
+    for (const [places, ids] of [[ROOM.hats, ['beret', 'ball-cap', 'bucket-hat']], [ROOM.bags, ['canvas-tote', 'shoulder-bag']], [ROOM.shoes, ['low-sneakers', 'pointed-heels']]])
       for (const [i, [x, bottom, w, h]] of places.entries()) {
         const layer = await dressed(ITEMS.get(ids[i]), lookOf(ids[i]), true)
         if (!layer) continue

@@ -2,14 +2,14 @@
 import { CANVAS, ITEMS, RACKS, ROOM } from './catalog.js'
 import { drawRoom, itemAt, pieceCanvas, railSize } from './art.js'
 
-const PER_RAIL = ROOM.rail.at.length
+const SLIP = 22 // how far a finger may slide in a tap, in pixels
 const PLUS = '<path d="M12 5v14M5 12h14"/>'
 const ARROW = '<path d="M9 5l7 7-7 7"/>'
 
 /**
  * hooks: lift() a drag began, worn() the outfit, wear(outfit) try one on, keep(id) it was changed
  * for good, lookOf(id), putOn(outfit, id) the outfit with an item added, owned(id), decor(),
- * edit(id) a worn piece was tapped, shop(slot) she wants more of these.
+ * inView(box) no button covers this place, edit(id) a worn piece was tapped, shop(slot) she wants more of these.
  */
 export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) {
   let rack = 0
@@ -17,19 +17,24 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
   let drawing = 0
 
   const inSlots = (slots) => [...ITEMS.values()].filter((it) => slots.includes(it.slot) && hooks.owned(it.id)).map((it) => it.id)
-  // Bags and hats that do not fit on their shelves hang with the extras.
-  const spare = () => [...inSlots(['bag']).slice(ROOM.bags.length), ...inSlots(['hat']).slice(ROOM.hats.length)]
+  // Bags that do not fit on their shelf hang with the extras.
+  const spare = () => inSlots(['bag']).slice(ROOM.bags.length)
+  // Hats have a rack of their own, with more room for each.
+  const hatRack = () => RACKS[rack].slots.includes('hat')
+  const hanging = () => (hatRack() ? ROOM.rail.hats : ROOM.rail)
   const railItems = () => [...inSlots(RACKS[rack].slots), ...(RACKS[rack].spare ? spare() : [])]
   const pages = (list, size) => Math.max(1, Math.ceil(list.length / size))
 
   // Every place in the closet with the item that lives there. The place of a
   // worn item stays empty, so it is clear where it came from.
   function places() {
-    page.rail = Math.min(page.rail, pages(railItems(), PER_RAIL) - 1)
+    const { at } = hanging()
+    page.rail = Math.min(page.rail, pages(railItems(), at.length) - 1)
     page.shoes = Math.min(page.shoes, pages(inSlots(['shoes']), ROOM.shoes.length) - 1)
-    const rail = railItems().slice(page.rail * PER_RAIL, (page.rail + 1) * PER_RAIL).map((id, i) => ({ id, rail: ROOM.rail.at[i] }))
-    const shelf = (key, slots, from = 0) => inSlots(slots).slice(from, from + ROOM[key].length).map((id, i) => ({ id, box: ROOM[key][i] }))
-    return [...rail, ...shelf('hats', ['hat']), ...shelf('bags', ['bag']), ...shelf('shoes', ['shoes'], page.shoes * ROOM.shoes.length)]
+    const rail = railItems().slice(page.rail * at.length, (page.rail + 1) * at.length).map((id, i) => ({ id, rail: at[i] }))
+    const shelf = (key, slots, from = 0, boxes = ROOM[key]) => inSlots(slots).slice(from, from + boxes.length).map((id, i) => ({ id, box: boxes[i] }))
+    // The shelves show some of the hats, until all of them are on the rail.
+    return [...rail, ...shelf('hats', ['hat'], 0, hatRack() ? [] : ROOM.hats.filter(hooks.inView)), ...shelf('bags', ['bag']), ...shelf('shoes', ['shoes'], page.shoes * ROOM.shoes.length)]
   }
 
   function round(data, label, x, y, icon) {
@@ -62,7 +67,8 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
         canvas = await pieceCanvas(it, hooks.lookOf(id), ...(await railSize(it)))
         if (!canvas) return null
         // A finger-wide strip each, even where clothes overlap.
-        ;[x, y, w, h] = [rail - ROOM.rail.step / 2, ROOM.rail.y - 10, ROOM.rail.step, canvas.height + ROOM.rail.drop]
+        const { step } = hanging()
+        ;[x, y, w, h] = [rail - step / 2, ROOM.rail.y - 10, step, Math.max(180, canvas.height + ROOM.rail.drop)]
         canvas.style.top = `${ROOM.rail.drop + 10 - canvas.pad}px`
       } else {
         const size = await pieceCanvas(it, hooks.lookOf(id), 1)
@@ -80,13 +86,13 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
     // An empty hanger or shelf offers a trip to the store.
     const hung = all.filter((p) => p.rail).map((p) => p.rail)
     const shod = all.filter((p) => ROOM.shoes.includes(p.box)).length
-    const free = ROOM.rail.at[hung.length]
+    const free = hanging().at[hung.length]
     await drawRoom(scene.getContext('2d'), hooks.decor(), free ? [...hung, free] : hung)
     if (mine !== drawing) return
     const focus = document.activeElement?.closest?.('#pieces button')?.dataset
     const extra = []
     const { name, slots } = RACKS[rack]
-    if (pages(railItems(), PER_RAIL) > 1) extra.push(round({ more: 'rail' }, `More ${name.toLowerCase()}`, 1384, ROOM.rail.y - 32, ARROW))
+    if (pages(railItems(), hanging().at.length) > 1) extra.push(round({ more: 'rail' }, `More ${name.toLowerCase()}`, 1384, ROOM.rail.y - 32, ARROW))
     if (free) extra.push(round({ add: slots[0] }, `Add ${name.toLowerCase()} from the store`, free, ROOM.rail.y + 150, PLUS))
     if (pages(inSlots(['shoes']), ROOM.shoes.length) > 1) extra.push(round({ more: 'shoes' }, 'More shoes', 1372, 1328, ARROW))
     if (shod < ROOM.shoes.length) extra.push(round({ add: 'shoes' }, 'Add shoes from the store', ROOM.shoes[shod][0], ROOM.shoes[shod][1] - 95, PLUS))
@@ -107,7 +113,7 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
     if (!b) return
     if (b.dataset.add) return hooks.shop(b.dataset.add)
     if (b.dataset.more) {
-      const n = b.dataset.more === 'rail' ? pages(railItems(), PER_RAIL) : pages(inSlots(['shoes']), ROOM.shoes.length)
+      const n = b.dataset.more === 'rail' ? pages(railItems(), hanging().at.length) : pages(inSlots(['shoes']), ROOM.shoes.length)
       page[b.dataset.more] = (page[b.dataset.more] + 1) % n
       return render()
     }
@@ -127,7 +133,7 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
     const r = RACKS.findIndex((q) => q.slots.includes(slot) || (q.spare && spare().includes(id)))
     if (r >= 0) {
       rack = r
-      page.rail = Math.floor(railItems().indexOf(id) / PER_RAIL)
+      page.rail = Math.floor(railItems().indexOf(id) / hanging().at.length)
     } else if (slot === 'shoes') page.shoes = Math.floor(inSlots(['shoes']).indexOf(id) / ROOM.shoes.length)
   }
 
@@ -185,6 +191,11 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
     d.source?.classList.remove('lifted')
     stage.classList.remove('dragging')
     if (!commit) return void (d.live && hooks.wear(d.before))
+    // A finger that slid a little was still a tap.
+    if (d.live && Math.hypot(d.last.clientX - d.x, d.last.clientY - d.y) < SLIP) {
+      if (!d.source) hooks.wear(d.before)
+      d.live = false
+    }
     if (!d.live) return d.source ? finishWith(d.on, d.id) : hooks.edit(d.id) // a tap
     const outfit = d.over ? d.on : d.off
     if (!d.over && !d.source) reveal(d.id)

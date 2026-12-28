@@ -92,8 +92,8 @@ canvas { display: block; }
 #bar { position: absolute; z-index: 2; inset: auto 0 0; padding: 10px 12px 14px; display: grid; gap: 10px; background: #fff; opacity: 0; visibility: hidden; }
 #room.open #bar { opacity: 1; visibility: visible; transition: opacity 0.3s 0.8s; }
 #racks { display: flex; justify-content: center; }
-#racks button { flex: 0 1 auto; height: 38px; padding: 0 10px; color: #6f6f6f; font-size: 15px; }
-#racks button[aria-pressed='true'] { color: var(--ink); background: linear-gradient(var(--ink), var(--ink)) 50% calc(100% - 5px) / calc(100% - 20px) 1px no-repeat; }
+#racks button { flex: 0 1 auto; height: 38px; padding: 0 clamp(3px, (100vw - 278px) / 14, 7.5px); color: #6f6f6f; font-size: clamp(14px, 4vw, 15px); }
+#racks button[aria-pressed='true'] { color: var(--ink); background: linear-gradient(var(--ink), var(--ink)) 50% calc(100% - 5px) / calc(100% - 14px) 1px no-repeat; }
 .pair { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 .pair button { height: 46px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--ink); }
 #play { background: var(--ink); color: #fff; }

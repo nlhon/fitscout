@@ -1,6 +1,6 @@
 import '@fontsource-variable/instrument-sans'
 import './style.css'
-import { CANVAS, CHARACTERS, CLOSET, CONFLICTS, DECOR, decorParts, FABRICS, FIGURE, FIRST_CLOSET, HAIR, HAIR_COLORS, HOUSE, ITEMS, OUTFITS, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, STARTER } from './catalog.js'
+import { CANVAS, CHARACTERS, CLOSET, CONFLICTS, DECOR, decorParts, FABRICS, FIGURE, FIRST_CLOSET, FIRST_HATS, HAIR, HAIR_COLORS, HOUSE, ITEMS, OUTFITS, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, STARTER } from './catalog.js'
 import { drawAvatar, drawFace, drawOutfit, drawThumb, itemAt, itemBox, plainDecor } from './art.js'
 import { colorName, css } from './color.js'
 import { CHALLENGES } from './challenges.js'
@@ -55,6 +55,7 @@ function keptOutfit() {
 }
 
 function restore() {
+  state.hats = true
   let saved = null
   try { saved = JSON.parse(localStorage.getItem(KEY)) } catch { /* private mode or damaged data */ }
   if (!saved?.worn) {
@@ -80,6 +81,8 @@ function restore() {
     const v = saved.decor?.[id]
     if (color ? ROOM_PAINTS.includes(v) || (painted && v === 'painted') : options ? Object.hasOwn(options, v ?? '') : pick && (v === 'on' || v === 'off')) state.decor[id] = v
   }
+  // Closets from before the hat rack get its first hats, once.
+  if (!saved.hats) own(FIRST_HATS)
   state.tipSeen = !!saved.tipSeen
   state.swiped = !!saved.swiped
   state.dragged = !!saved.dragged
@@ -127,8 +130,25 @@ async function aim() {
   const at = (o, size, c, v) => Math.min(0, Math.max(v - size * s, c - o * s))
   place(s, at(ROOM.origin.x + (t.x + t.w / 2) * ROOM.scale, w, view.x + view.w / 2, W), at(ROOM.origin.y + (t.y + t.h / 2) * ROOM.scale, h, view.y + view.h / 2, bottom))
 }
+// Which hat shelves no button covers: small screens have the buttons in front of them.
+let view = null
+let clear = ''
+function inView([cx, bottom, w, h]) {
+  if (!view) return true
+  const [left, right, top] = [view.x + (cx - w / 2) * view.k, view.x + (cx + w / 2) * view.k, view.y + (bottom - h) * view.k]
+  return ['me', 'decorate', 'cards-open'].every((id) => {
+    const b = $(id)
+    return b.offsetTop + b.offsetHeight < top + 6 || b.offsetLeft > right - 8 || b.offsetLeft + b.offsetWidth < left + 8
+  })
+}
 // Puts the room at x, y and the figure in it.
 function place(k, x, y) {
+  if (home && !editing && !panel) {
+    view = { k, x, y }
+    const now = ROOM.hats.map(inView).join()
+    if (now !== clear) closetRoom.render()
+    clear = now
+  }
   $('pieces').style.setProperty('--unit', 1 / k)
   $('scene').style.transform = $('pieces').style.transform = `translate(${x}px, ${y}px) scale(${k})`
   avatar.style.transform = `translate(${x + ROOM.origin.x * k}px, ${y + ROOM.origin.y * k}px) scale(${k * ROOM.scale})`
@@ -575,7 +595,8 @@ function goShopping(slot) {
   room.classList.remove('home', 'open')
   settleFocus()
   const i = TABS.findIndex((c) => c.groups.some((g) => g.slot === slot))
-  if (i >= 0) chooseTab(i)
+  // Accessories are many, so go straight to the right ones.
+  if (i >= 0) chooseTab(i, new Set(TABS[i].groups.map((g) => g.slot)).size > 1 ? TABS[i].groups.find((g) => g.slot === slot).name : null)
   markTiles()
   tabs.children[tab].focus({ preventScroll: true })
   aim()
@@ -602,6 +623,7 @@ function leaveStore(keep) {
 const closetRoom = createClosetRoom({ stage, scene: $('scene'), avatar, layer: $('pieces'), racks: $('racks') }, {
   worn: () => state.worn,
   owned: owns,
+  inView,
   decor: () => state.decor,
   edit: (id) => openEditor(id, null),
   shop: goShopping,
@@ -887,10 +909,10 @@ stage.addEventListener('click', (e) => {
 })
 tip.addEventListener('click', () => hideTip(true))
 
-function chooseTab(i) {
+function chooseTab(i, chip = null) {
   tab = i
   boutique = false // the tab always opens on its front page
-  group = null
+  group = chip
   renderTabs()
   renderChips()
   renderGrid()

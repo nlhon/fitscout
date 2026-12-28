@@ -58,6 +58,8 @@ The closet shows every item she owns that is not being worn, as things to drag.
 If your room has its rail or shelves elsewhere, move the positions in `ROOM` in
 `catalog.js`. The figure stands at x 900 with feet near y 2020; a phone shows
 roughly x 380 to 1420. `RACKS` says what can hang on the rail.
+All her hats are on the Hats rack; the shelves show the first ones, except where a
+button would cover them.
 
 The art script draws everything standing straight, then bends it all into one
 long-legged walking pose. `TALL`, `SLIM`, `SWAY` and `TIP` in the script control

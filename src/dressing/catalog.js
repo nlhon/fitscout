@@ -114,9 +114,9 @@ export const ROOM = {
   h: 2400,
   origin: { x: 490, y: 256 }, // where the figure's canvas starts
   scale: 0.82, // and how big it is
-  rail: { y: 402, drop: 44, scale: 0.56, squash: 0.58, step: 104, at: [456, 562, 668, 1132, 1238, 1344] },
+  rail: { y: 402, drop: 44, scale: 0.56, squash: 0.58, step: 104, at: [456, 562, 668, 1132, 1238, 1344], hats: { step: 150, at: [490, 646, 1160, 1316] } },
   // Boxes to fit things into: centre x, bottom y, width, height.
-  hats: [[520, 300, 190, 130], [1272, 300, 190, 130], [1244, 1318, 190, 120], [726, 180, 150, 84]],
+  hats: [[520, 300, 190, 112], [1272, 300, 190, 112], [1216, 1318, 180, 120]],
   bags: [[466, 1332, 110, 190], [590, 1332, 110, 190]],
   shoes: [[1244, 1560, 254, 200], [1244, 1814, 254, 212]],
 }
@@ -475,15 +475,17 @@ export const OUTFITS = [
 ]
 
 export const STARTER = ['wool-coat', 'turtleneck', 'straight-jeans', 'ankle-boots']
+export const FIRST_HATS = ['beret', 'wide-brim-hat', 'bucket-hat', 'ball-cap']
 // What is in the closet on the first visit. The rest is in the store.
-export const FIRST_CLOSET = [...STARTER, 'boxy-tee', 'button-shirt', 'wrap-blouse', 'slim-pants', 'mini-skirt', 'tailored-shorts', 'skater-dress', 'slip-midi', 'crop-jacket', 'low-sneakers', 'pointed-heels', 'loafers', 'beret', 'shoulder-bag', 'round-glasses']
+export const FIRST_CLOSET = [...STARTER, 'boxy-tee', 'button-shirt', 'wrap-blouse', 'slim-pants', 'mini-skirt', 'tailored-shorts', 'skater-dress', 'slip-midi', 'crop-jacket', 'low-sneakers', 'pointed-heels', 'loafers', ...FIRST_HATS, 'shoulder-bag', 'round-glasses']
 
 // What can hang on the closet rail, one name at a time.
-// spare: also the bags and hats that do not fit on their shelves.
+// spare: also the bags that do not fit on their shelf.
 export const RACKS = [
   { name: 'Tops', slots: ['top'] },
   { name: 'Bottoms', slots: ['bottom'] },
   { name: 'Dresses', slots: ['dress'] },
   { name: 'Coats', slots: ['outer'] },
+  { name: 'Hats', slots: ['hat'] },
   { name: 'Extras', slots: ['scarf', 'belt', 'necklace', 'bracelet', 'glasses', 'gloves', 'legwear'], spare: true },
 ]
