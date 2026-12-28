@@ -58,6 +58,9 @@ const FACTS = {
   'trail-runners': [1.1, 0.9, 'playful'], 'suede-sneakers': [1, 1.3, 'playful'], 'stripe-sneakers': [1, 1.3, ''], 'penny-loafers': [1, 2.7, 'tailored'], 'bit-loafers': [1, 2.9, 'tailored'], 'derby-shoes': [1.1, 3.2, 'tailored'],
   'chelsea-boots': [1.6, 2.8, 'boots tailored'], 'lug-boots': [2, 1.9, 'boots statement'], 'slide-sandals': [0.2, 0.8, 'open'], 'fisherman-sandals': [0.3, 1.3, 'open'], 'sling-bag': [0, 1.8, 'playful'], 'box-chain': [0, 2.3, ''],
   'steel-watch': [0, 2.6, 'tailored'], 'cord-bracelet': [0, 1.8, 'playful'], 'dress-belt': [0, 2.5, 'tailored'],
+  'stitch-cap': [0.4, 1.1, 'playful'], 'rib-beanie': [1.2, 1.2, 'playful'], 'newsboy-cap': [0.8, 2.1, 'playful'], 'felt-fedora': [0.7, 2.8, 'statement tailored'],
+  'curb-chain': [0, 2.3, 'statement'], 'facet-pendant': [0, 2.5, 'statement'], 'dial-watch': [0, 2.9, 'tailored'], 'square-belt': [0, 2.7, 'tailored'], 'brass-belt': [0, 2.3, 'statement'],
+  'crossbody-bag': [0, 2.2, 'tailored'], 'leather-briefcase': [0, 2.9, 'tailored'], 'quilted-duffel': [0, 2, 'statement playful'],
 }
 // What a fabric does to the warmth and to how dressy it is.
 const CLOTH = {
@@ -199,7 +202,7 @@ const ruleOf = (id, r) => (r.him && HIS[id]) || RULES[id]
 // use in real life. An issue is [cost, short reason, why it matters, what to do].
 // Costs are shares of the mark, and what is left of 1 becomes the points.
 const LAYERS = 'Layer up in threes: something thin on the skin, something warm over it, and something that stops wind and rain on top.'
-const BRIMS = ['wide-brim-hat', 'sun-hat', 'bucket-hat', 'ball-cap']
+const BRIMS = ['wide-brim-hat', 'sun-hat', 'bucket-hat', 'ball-cap', 'stitch-cap', 'newsboy-cap', 'felt-fedora']
 function weather(r, w) {
   const [lo, hi] = WARMTH[w.feel]
   const issues = []
@@ -227,7 +230,7 @@ function weather(r, w) {
   }
   if (w.snow && !shoes?.is.has('boots')) add(0.25, 'No boots for the snow', 'Snow comes over the edge of a low shoe and melts there. A boot closes that gap.', 'Wear boots.')
   if (w.sun && !BRIMS.includes(r.has('hat')?.id) && !r.pieces.some((p) => p.is.has('shades'))) add(0.12, 'No shade from the sun', 'If you squint, your face looks tense. A brim or sunglasses lets it relax, and protects your skin and eyes.', 'Add a hat with a brim, or sunglasses.')
-  if (w.wind && ['wide-brim-hat', 'sun-hat'].includes(r.has('hat')?.id)) add(0.12, 'A wide brim in the wind', 'A wide brim works like a sail. You would hold on to it all day.', 'Try a beret or a head wrap.')
+  if (w.wind && ['wide-brim-hat', 'sun-hat', 'felt-fedora'].includes(r.has('hat')?.id)) add(0.12, 'A wide brim in the wind', 'A wide brim works like a sail. You would hold on to it all day.', 'Try a beret or a head wrap.')
   const heavy = ['hot', 'warm'].includes(w.feel) && r.pieces.find((p) => p.area >= 2 && ['wool', 'knit', 'leather'].includes(p.look.fabric))
   if (heavy) add(w.feel === 'hot' ? 0.2 : 0.1, `${upper(clothName(heavy.look.fabric))} holds the heat`, 'Air has to pass through a fabric to cool you. Linen has the most open weave, so it stays comfortable even though it creases.', `Make the ${heavy.name} ${heavy.item.fabrics.find((f) => ['linen', 'cotton', 'silk'].includes(f)) ?? 'a lighter piece'}.`)
   const layers = [...r.pieces].filter((p) => p.warm >= 1).sort((a, b) => b.warm - a.warm).slice(0, 2)

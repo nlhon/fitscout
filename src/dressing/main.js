@@ -1,6 +1,6 @@
 import '@fontsource-variable/instrument-sans'
 import './style.css'
-import { CANVAS, CHARACTERS, CLOSET, CLOSET_MEN, CONFLICTS, DECOR, decorParts, FABRICS, FIGURE, FIRST_CLOSET, FIRST_CLOSET_MEN, FIRST_HATS, fits, HAIR, HAIR_COLORS, HOUSE, isHim, ITEMS, OUTFITS, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, STARTER, STARTER_MEN } from './catalog.js'
+import { CANVAS, CHARACTERS, CLOSET, CLOSET_MEN, CONFLICTS, DECOR, decorParts, FABRICS, FIGURE, FIRST_CLOSET, FIRST_CLOSET_MEN, FIRST_HATS, fits, HAIR, HAIR_COLORS, HOUSE, isHim, ITEMS, NEW_MEN, OUTFITS, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, STARTER, STARTER_MEN } from './catalog.js'
 import { drawAvatar, drawFace, drawOutfit, drawThumb, itemAt, itemBox, plainDecor } from './art.js'
 import { colorName, css } from './color.js'
 import { CHALLENGES } from './challenges.js'
@@ -59,7 +59,8 @@ function keptOutfit() {
 }
 
 function restore() {
-  state.hats = state.men = true
+  state.hats = true
+  state.men = 2 // which of the men's first pieces were given
   const dress = (ids) => Object.fromEntries(ids.map((id) => [ITEMS.get(id).slot, id]))
   state.other = { ...cleanPerson({ who: 'him-curls' }), worn: dress(STARTER_MEN) }
   let saved = null
@@ -94,6 +95,7 @@ function restore() {
   if (!saved.hats) own(FIRST_HATS)
   // And closets from before the men moved in get theirs.
   if (!saved.men) own(FIRST_CLOSET_MEN)
+  else if (saved.men !== 2) own(NEW_MEN)
   own(Object.values(state.other.worn))
   state.tipSeen = !!saved.tipSeen
   state.swiped = !!saved.swiped

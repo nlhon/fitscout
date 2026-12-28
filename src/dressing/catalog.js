@@ -14,6 +14,7 @@ export const DRAW_ORDER = [
   'dress.back',
   'avatar/body',
   'legwear',
+  'bracelet.under',
   'shoes',
   'gloves',
   'top.tucked',
@@ -443,15 +444,19 @@ export const CLOSET = [
 // Pieces that everyone can wear stand in both departments.
 function shared(...ids) {
   const all = CLOSET.flatMap((c) => c.groups.flatMap((g) => g.items))
-  return ids.map((id) => Object.assign(all.find((it) => it.id === id), { for: 'all' }))
+  return ids.map((id) => Object.assign(all.find((it) => it.id === id), { for: 'all', cut: /hat|cap|beret/.test(id) }))
 }
 
 // The men's department. Everything here is cut from painted outfits.
+// whole: a second drawing, <id>.pair.png, for the store and the closet, where all of it
+// shows. held: a bag that he carries by its handles.
 // cut: <id>.cut.png is where his body would show beside the piece. skin: the bare
 // skin between the straps, in greys, for his own skin color. star: a designer piece.
 const man = (id, name, fabrics, color, flags = {}) => item(id, name, fabrics, color, 50, { painted: true, for: 'him', ...flags })
 const CUT = { cut: true }
 const STAR = { star: true }
+// A hat drawn for a head that looks to the left. It turns round for the others.
+const LEFT = { left: true, cut: true }
 const OVER = { over: true }
 export const CLOSET_MEN = [
   { name: 'Tops', groups: [
@@ -543,19 +548,33 @@ export const CLOSET_MEN = [
   { name: 'Accessories', groups: [
     { name: 'Bags', slot: 'bag', items: [
       man('sling-bag', 'Sling bag', ['leather', 'cotton'], 'mix:48.6,0.003,0.287', D),
+      man('crossbody-bag', 'Leather crossbody', ['leather', 'cotton'], 'mix:286.3,0.002,0.281', { ...D, whole: true }),
+      man('leather-briefcase', 'Leather briefcase', ['leather', 'cotton'], 'mix:41.2,0.097,0.424', { ...D, held: true }),
+      man('quilted-duffel', 'Quilted duffel', ['cotton', 'leather', 'silk'], 'mix:8.9,0.062,0.299', { ...D, held: true }),
     ] },
     { name: 'Jewelry', slot: 'necklace', items: [
       man('box-chain', 'Box chain', METAL, 'mix:84.6,0.012,0.932'),
+      man('curb-chain', 'Curb chain', METAL, 'mix:67.7,0.011,0.764'),
+      man('facet-pendant', 'Faceted pendant', METAL, 'mix:80.3,0.090,0.760'),
     ] },
     { name: 'Wrist', slot: 'bracelet', items: [
       man('steel-watch', 'Steel watch', METAL, 'mix:81.8,0.011,0.834'),
+      man('dial-watch', 'Black-dial watch', METAL, 'mix:73.7,0.008,0.746', { ...D, whole: true }),
       man('cord-bracelet', 'Cord bracelet', ['cotton', 'leather'], 'mix:72.1,0.032,0.822'),
     ] },
     // The same hats and glasses as in the women's department.
-    { name: 'Hats', slot: 'hat', items: shared('ball-cap', 'bucket-hat', 'beret', 'wide-brim-hat') },
+    { name: 'Hats', slot: 'hat', items: [
+      man('stitch-cap', 'Stitched cap', ['cotton', 'leather', 'wool'], 'mix:17.5,0.006,0.297', LEFT),
+      man('rib-beanie', 'Ribbed beanie', ['knit', 'wool'], 'mix:74.7,0.027,0.888', LEFT),
+      man('newsboy-cap', 'Newsboy cap', ['wool', 'cotton', 'linen'], 'mix:12.3,0.068,0.294', LEFT),
+      man('felt-fedora', 'Felt fedora', ['wool', 'cotton'], 'mix:345.4,0.003,0.296', { ...LEFT, ...D }),
+      ...shared('ball-cap', 'bucket-hat', 'beret', 'wide-brim-hat'),
+    ] },
     { name: 'Eyewear', slot: 'glasses', items: shared('round-glasses', 'shield-shades') },
     { name: 'Belts', slot: 'belt', items: [
       man('dress-belt', 'Dress belt', ['leather'], 'mix:41.5,0.027,0.282', D),
+      man('square-belt', 'Square-buckle belt', ['leather'], 'mix:89.9,0.000,0.305', { ...D, whole: true }),
+      man('brass-belt', 'Brass-buckle belt', ['leather'], 'mix:32.2,0.030,0.306', { ...D, whole: true }),
     ] },
   ] },
 ]
@@ -632,7 +651,8 @@ export const RACKS = [
 ]
 // The same for the men's side. suit: only pieces of a suit, which hang together.
 export const STARTER_MEN = ['crew-tee', 'indigo-jeans', 'court-sneakers', 'steel-watch']
-export const FIRST_CLOSET_MEN = [...STARTER_MEN, 'boxy-crew', 'rolled-shirt', 'knit-polo', 'roll-neck', 'crease-chinos', 'field-cargos', 'chino-shorts', 'peak-blazer', 'slim-trousers', 'suede-trucker', 'chore-jacket', 'penny-loafers', 'chelsea-boots', 'slide-sandals', 'sling-bag', 'box-chain', 'dress-belt']
+export const NEW_MEN = ['stitch-cap', 'rib-beanie', 'newsboy-cap', 'felt-fedora', 'curb-chain', 'leather-briefcase', 'square-belt']
+export const FIRST_CLOSET_MEN = [...STARTER_MEN, ...NEW_MEN, 'boxy-crew', 'rolled-shirt', 'knit-polo', 'roll-neck', 'crease-chinos', 'field-cargos', 'chino-shorts', 'peak-blazer', 'slim-trousers', 'suede-trucker', 'chore-jacket', 'penny-loafers', 'chelsea-boots', 'slide-sandals', 'sling-bag', 'box-chain', 'dress-belt']
 export const RACKS_MEN = [
   { name: 'Tops', slots: ['top'] },
   { name: 'Trousers', slots: ['bottom'] },

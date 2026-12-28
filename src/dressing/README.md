@@ -42,9 +42,9 @@ placeholder with the same name; no code changes are needed.
 | `items/<id>.png` | The clothing item, in greys. This is the part that gets tinted. |
 | `items/<id>.detail.png` | Optional. Buttons, soles, buckles: drawn on top in their own colors. |
 | `items/<id>.back.png` | Optional, greys, for outerwear, dresses and men's collars. The part behind the figure, such as a coat lining or a train. |
-| `items/<id>.cut.png` | Menswear, for pieces with `cut: true`. Any solid shape: the body is erased here, so that no skin shows beside a sleeve, a leg or a shoe. |
+| `items/<id>.cut.png` | Menswear, for pieces with `cut: true`. Any solid shape: the body is erased here, so that no skin shows beside a sleeve, a leg or a shoe. For a hat, a man's hair is erased here instead, so that none sticks out above it. |
 | `items/<id>.skin.png` | Sandals with `skin: true`: the bare foot between the straps, in greys. Grey 190 becomes the skin color. |
-| `items/<id>.pair.png`, `.pair.detail.png` | Shoes only: a pair seen from the side, for the closet shelf and the store. Any size. |
+| `items/<id>.pair.png`, `.pair.detail.png` | Shoes: a pair seen from the side, for the closet shelf and the store. Also the whole belt, watch or bag, for pieces with `whole: true`. Any size. |
 | `prints/<name>.png` | A repeating transparent tile in its own colors, laid over the tinted cloth. |
 | `rooms/<part>.png` | The closet in see-through layers of the same size, 3:4. `wall`, `floor`, `inside` and `furniture` are in greys and take any color; the others keep theirs. `paper-*` and `rug-*` are choices. |
 | `rooms/<style>-wall.png`, `-floor.png`, `-room.png` | The other styles of closet, in full color, back to front. Choosing a paint recolors the wall or floor by its light and dark. Keep the rail, hat shelf, chest and shoe shelves where `ROOM` has them. |
