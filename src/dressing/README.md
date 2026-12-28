@@ -74,12 +74,24 @@ As a Claude artifact with the `sample` capability (images on), the photo is sent
 to Claude once and the screen says so. Anywhere else the colors are guessed on
 the phone and the photo goes nowhere. The photo is never stored.
 
+## The match
+
+Three rounds, each with a theme. The player brings three cards; a card and a
+number can each be used once. A round's score is the number plus `CLUE` points
+for each thing the theme asks for. The house lends cards to a player who has
+fewer than three. Themes are kept until a match starts, so there is time to dress
+for them. The winner keeps one of the rival's cards. A rival card that is only
+saved is an Idea: it can be looked at and worn, not played.
+
+All of it is in `rules.js`: `explain()` gives the four numbers and their reasons,
+`THEMES` the themes. `RIVAL` in `deck.js` sets how hard the rival tries.
+
 ## Cards
 
 A card holds a character with her hair, an outfit and a name. It is shown in the
 closet of whoever is looking at it. Its points are worked out from
-the outfit in `points()` in `cards.js`, so they cannot be edited separately. A rival's card
-can be kept too, and is marked Rival. The
+the outfit in `points()` in `rules.js`, so they cannot be edited separately. A rival's card
+won in a match is marked Rival. The
 picture can be saved or shared from **Share or trade**. A trade code contains the whole look, which means trading makes a copy: there is
 no server, so nothing proves that a card is rare or who owns it. Codes use item
 ids and the positions of the name words, so do not rename ids or reorder names
@@ -103,4 +115,4 @@ The stacking order is `DRAW_ORDER` in `catalog.js`.
 No account and no network calls beyond the page's own files, except the photo
 match described above when Claude is available. The character,
 the clothes, the closet and which tips were seen are kept in this browser's local storage.
-So are saved cards. Card names are picked from a list, never typed.
+So are saved cards and the themes of the next match. Card names are picked from a list, never typed.

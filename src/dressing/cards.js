@@ -1,7 +1,8 @@
 // A finished look as a card: its name, points, trade code and picture.
 import { CHARACTERS, CONFLICTS, HAIR, HAIR_COLORS, ITEMS, PRINTS, SKINS } from './catalog.js'
-import { PAINTS, isColor, swatch } from './color.js'
+import { PAINTS, isColor } from './color.js'
 import { drawPortrait, makeCanvas, plainDecor } from './art.js'
+import { STATS, points, suits } from './rules.js'
 
 export const CARD = { w: 750, h: 1050 }
 const LIMIT = 60
@@ -11,13 +12,6 @@ const KEY = 'dressing-room-cards-v1'
 // a card that is passed around. Only add to the ends: codes refer to them.
 const FIRST = ['Sunday', 'Rooftop', 'Paper', 'Rainy day', 'Front row', 'Corner shop', 'Backstage', 'Garden', 'Late train', 'Birthday', 'Museum', 'Holiday']
 const LAST = ['parade', 'errand', 'encore', 'postcard', 'matinee', 'riot', 'daydream', 'detour', 'picnic', 'disco', 'portrait', 'getaway']
-
-export const STATS = [
-  { id: 'bold', name: 'Bold', why: 'Bright colors and lots of prints.' },
-  { id: 'match', name: 'Match', why: 'Colors that belong together.' },
-  { id: 'layers', name: 'Layers', why: 'How many pieces she is wearing.' },
-  { id: 'feel', name: 'Feel', why: 'Different fabrics in one look.' },
-]
 
 const any = (list) => list[Math.floor(Math.random() * list.length)]
 export const newName = () => [Math.floor(Math.random() * FIRST.length), Math.floor(Math.random() * LAST.length)]
@@ -88,30 +82,12 @@ export function decode(text) {
   }
 }
 
-/* ---------- points ---------- */
+/* ---------- cards from the house ---------- */
 
-const clamp = (v) => Math.max(10, Math.min(99, Math.round(v)))
-export function points(card) {
-  const looks = Object.values(card.looks)
-  const paint = looks.map((l) => {
-    const { h, c } = swatch(l.color)
-    const vivid = c * (1 - Math.abs(l.shade - 50) / 75)
-    return { h: (h * Math.PI) / 180, vivid }
-  })
-  const total = paint.reduce((t, p) => t + p.vivid, 0)
-  const pull = Math.hypot(paint.reduce((t, p) => t + p.vivid * Math.cos(p.h), 0), paint.reduce((t, p) => t + p.vivid * Math.sin(p.h), 0))
-  const prints = looks.filter((l) => l.print !== 'plain').map((l) => l.print)
-  const kinds = new Set(prints).size
-  return {
-    bold: clamp((total / looks.length) * 330 + prints.length * 12),
-    match: clamp(28 + 66 * (total > 0.04 ? pull / total : 1) - Math.max(0, kinds - 1) * 9),
-    layers: clamp(8 + looks.length * 11),
-    feel: clamp(6 + new Set(looks.map((l) => l.fabric)).size * 19),
-  }
-}
+/** A look put together by the house. With a theme, the better dressed for it of a few. */
+export function houseCard(theme, tries = 3) {
+  if (theme) return Array.from({ length: tries }, () => houseCard()).reduce((a, b) => (suits(b, theme).bonus > suits(a, theme).bonus ? b : a))
 
-/** A look put together by the house, to play against. */
-export function houseCard() {
   const by = (slot) => any([...ITEMS.values()].filter((it) => it.slot === slot)).id
   const slots = [...(Math.random() < 0.4 ? ['dress'] : ['top', 'bottom']), 'shoes', ...['outer', 'hat', 'bag', 'glasses', 'scarf', 'legwear'].filter(() => Math.random() < 0.38)]
   const worn = Object.fromEntries(slots.map((s) => [s, by(s)]))
@@ -127,7 +103,7 @@ export function houseCard() {
 export function loadCards() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY))
-    return saved.map(({ code, from }) => ({ ...decode(code), from: ['trade', 'rival'].includes(from) ? from : 'me' })).filter((c) => c.who).slice(0, LIMIT)
+    return saved.map(({ code, from }) => ({ ...decode(code), from: ['trade', 'rival', 'idea'].includes(from) ? from : 'me' })).filter((c) => c.who).slice(0, LIMIT)
   } catch {
     return []
   }
