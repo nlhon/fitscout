@@ -199,12 +199,14 @@ function renderRail() {
 }
 
 function renderTabs() {
-  tabs.innerHTML = TABS.map((c, i) => `<button type="button" role="tab"${game && !i ? ' hidden' : ''} id="tab-${i}" aria-controls="grid" aria-selected="${i === tab}" tabindex="${i === tab ? 0 : -1}" data-i="${i}">${c.name}</button>`).join('')
+  tabs.innerHTML = TABS.map((c, i) => `<button type="button" role="tab" id="tab-${i}" aria-controls="grid" aria-selected="${i === tab}" tabindex="${i === tab ? 0 : -1}" data-i="${i}">${c.name}</button>`).join('')
   grid.setAttribute('aria-labelledby', `tab-${tab}`)
 }
+const DESIGNER = 'Designer' // the chip for a tab's designer pieces
+const piecesIn = (tab) => tab.groups.flatMap((g) => g.items)
 function renderChips() {
   chips.hidden = !tab
-  chips.innerHTML = [null, ...TABS[tab].groups.map((g) => g.name)]
+  chips.innerHTML = [null, ...(piecesIn(TABS[tab]).some((it) => isDesigner(it.id)) ? [DESIGNER] : []), ...TABS[tab].groups.map((g) => g.name)]
     .map((n) => `<button type="button" class="chip" aria-pressed="${n === group}" data-group="${n ?? ''}">${n ?? 'All'}</button>`).join('')
 }
 const badge = (house, open, tag) => `<b class="badge${open ? '' : ' shut-off'}">${open ? (house ? HOUSE.name : 'Designer') : tag}</b>`
@@ -250,10 +252,14 @@ function enter(on) {
 const outfitOf = (tile) => OUTFITS.find((o) => o.id === tile.dataset.outfit)
 const wearsAll = ({ worn }) => Object.keys({ ...worn, ...state.worn }).every((s) => worn[s] === state.worn[s])
 function renderGrid() {
-  if (!tab) return renderOutfits()
-  // In a challenge only what is open can be worn.
-  const items = TABS[tab].groups.filter((g) => !group || g.name === group).flatMap((g) => g.items).filter((it) => !game || isOpen(it.id))
-  grid.innerHTML = items.map((it) => `<div class="tile" data-id="${it.id}"><button type="button" class="try"><span class="pic"><canvas width="300" height="300"></canvas><i class="edit">${PENCIL}</i>${isDesigner(it.id) ? badge(it.house, isOpen(it.id), tagOf(it.id)) : ''}</span><span class="name">${it.name}</span></button><button type="button" class="add">${isOpen(it.id) ? PLUS : LOCK}</button></div>`).join('')
+  if (!tab && !game) return renderOutfits()
+  // In a challenge the Designer tab has single pieces: a whole look would do the
+  // dressing for the player. What is still locked comes last, to play for.
+  const items = !tab ? TABS.flatMap(piecesIn).filter((it) => isDesigner(it.id))
+    : group === DESIGNER ? piecesIn(TABS[tab]).filter((it) => isDesigner(it.id))
+    : TABS[tab].groups.filter((g) => !group || g.name === group).flatMap((g) => g.items)
+  if (game) items.sort((a, b) => isOpen(b.id) - isOpen(a.id))
+  grid.innerHTML = items.map((it) => `<div class="tile${game && !isOpen(it.id) ? ' closed' : ''}" data-id="${it.id}"><button type="button" class="try"><span class="pic"><canvas width="300" height="300"></canvas><i class="edit">${PENCIL}</i>${isDesigner(it.id) ? badge(it.house, isOpen(it.id), tagOf(it.id)) : ''}</span><span class="name">${it.name}</span></button><button type="button" class="add">${isOpen(it.id) ? PLUS : LOCK}</button></div>`).join('')
   grid.scrollTop = 0
   markTiles()
   for (const tile of grid.children) drawThumb(tile.querySelector('canvas'), ITEMS.get(tile.dataset.id), lookOf(tile.dataset.id))
@@ -276,7 +282,7 @@ function markTiles() {
     tile.classList.toggle('on', on)
     const [pick, add] = tile.children
     pick.setAttribute('aria-pressed', on)
-    pick.setAttribute('aria-label', on ? `${name}, wearing. Edit` : `Try on ${name}${isDesigner(tile.dataset.id) ? `, ${isHouse(tile.dataset.id) ? HOUSE.name : 'designer'}` : ''}`)
+    pick.setAttribute('aria-label', game && !isOpen(tile.dataset.id) ? `${name} ${howOf(tile.dataset.id)}` : on ? `${name}, wearing. Edit` : `Try on ${name}${isDesigner(tile.dataset.id) ? `, ${isHouse(tile.dataset.id) ? HOUSE.name : 'designer'}` : ''}`)
     add.setAttribute('aria-pressed', owns(tile.dataset.id))
     add.setAttribute('aria-label', isOpen(tile.dataset.id) ? `${name} in my closet` : `${name} ${howOf(tile.dataset.id)}`)
   }
@@ -349,7 +355,7 @@ function cross(side) {
   Object.assign(state, cleanPerson(there))
   const { name } = TABS[tab]
   TABS = DEPARTMENTS[+side]
-  chooseTab(Math.max(game ? 1 : 0, TABS.findIndex((c) => c.name === name)))
+  chooseTab(Math.max(0, TABS.findIndex((c) => c.name === name)))
   changed()
   renderMe()
   if (home) closetRoom.render()
@@ -509,7 +515,10 @@ function showDragTip() {
   tip.style.left = '50%'
   tip.style.top = 'calc(100% - 146px)'
 }
+let noteTimer = 0
 function showNote(words) {
+  clearTimeout(noteTimer)
+  noteTimer = setTimeout(() => tip.textContent === words && hideTip(false), 3500)
   tip.className = 'low'
   tip.textContent = words
   tip.hidden = false
@@ -948,6 +957,8 @@ grid.addEventListener('click', (e) => {
     save()
     return say(`${ITEMS.get(id).name} ${owns(id) ? 'added to' : 'taken out of'} your closet`)
   }
+  if (game && !isOpen(id)) return showNote(`${ITEMS.get(id).name} ${howOf(id)}.`)
+  if (tip.className === 'low') hideTip(false)
   const pick = tile.firstElementChild
   isWorn(id) ? openEditor(id, pick) : putOn(id)
 })
@@ -1011,8 +1022,7 @@ tabs.addEventListener('click', (e) => e.target.dataset.i && chooseTab(+e.target.
 tabs.addEventListener('keydown', (e) => {
   const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
   if (!by) return
-  const first = game ? 1 : 0
-  chooseTab(first + ((tab - first + by + TABS.length - first) % (TABS.length - first)))
+  chooseTab((tab + by + TABS.length) % TABS.length)
   tabs.children[tab].focus()
 })
 chips.addEventListener('click', (e) => {

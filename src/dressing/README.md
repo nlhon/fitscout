@@ -138,6 +138,8 @@ The wardrobe has two tiers. Basic pieces are open to everyone. Designer looks ar
   points are never taken away or left to chance.
 - Locked looks can be tried on in the store, not kept, worn in challenges, or
   worn from a card. New ones go straight to the closet, shown with the result.
+- A tab with designer pieces has a Designer chip. In a challenge the Designer tab
+  shows single pieces, the player's own first and the locked ones after them.
 - Designer pieces give no extra points. Rivals use only
   what the player has.
 - To sell looks later, `record.granted` already opens a look by id. It is kept in the
