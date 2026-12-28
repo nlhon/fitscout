@@ -520,6 +520,46 @@ function peek(art, over) {
   return cuff ? Math.max(0, cuff - art.y - art.h * 0.3) : 0
 }
 
+// Tall boots and trousers. Boots wide enough at the top go around the trousers,
+// which end inside them; any others stay under, and show from the hem down.
+const KNEE = 1350
+const TALL = 1750 // boots that reach above this are tall, trousers that reach below it are long
+const bootFits = new WeakMap() // what was worked out for a boot, by trousers
+function bootFit(boot, legs) {
+  if (!bootFits.has(boot)) bootFits.set(boot, new WeakMap())
+  const known = bootFits.get(boot)
+  if (!known.has(legs)) known.set(legs, workOut(boot, legs))
+  return known.get(legs)
+}
+function workOut(boot, legs) {
+  if (boot.y > TALL || legs.y + legs.h < TALL) return null
+  const solid = (a, x, y) => {
+    const [col, row] = [Math.round(((x - a.x) * a.data.width) / a.w), Math.round(((y - a.y) * a.data.height) / a.h)]
+    return col >= 0 && row >= 0 && col < a.data.width && row < a.data.height && a.data.data[(row * a.data.width + col) * 4 + 3] > 128
+  }
+  const ends = (a, y) => { const on = []; for (let x = 0; x < CANVAS.w; x += 2) if (solid(a, x, y)) on.push(x); return [on[0], on.at(-1)] }
+  const [[a, b], [c, d]] = [ends(boot, boot.y + 50), ends(legs, boot.y + 50)]
+  // Over the knee they would turn trousers into shorts.
+  const around = boot.y > KNEE && a <= c + 4 && b >= d - 4
+  // The edge to cut along: the top of the boots, or the hem of the trousers.
+  const edge = []
+  for (let x = 0; x < CANVAS.w; x += 4) {
+    let y = null
+    if (around) { for (let t = boot.y; t < boot.y + 120 && y === null; t += 2) if (solid(boot, x, t)) y = t + 8 }
+    else for (let t = legs.y + legs.h; t > TALL && y === null; t -= 2) if (solid(legs, x, t)) y = t - 8
+    if (y !== null) edge.push([x, y])
+  }
+  if (!edge.length) return null
+  const cut = new Path2D()
+  const far = around ? CANVAS.h : 0
+  cut.moveTo(0, far)
+  cut.lineTo(0, edge[0][1])
+  for (const [x, y] of edge) cut.lineTo(x, y)
+  cut.lineTo(CANVAS.w, edge.at(-1)[1])
+  cut.lineTo(CANVAS.w, far)
+  return { around, cut }
+}
+
 // Paints the figure and lists its clothes front to back.
 function paintFigure(ctx, layers, worn, lookOf) {
   ctx.clearRect(0, 0, CANVAS.w, CANVAS.h)
@@ -549,7 +589,9 @@ function paintFigure(ctx, layers, worn, lookOf) {
     if (f) t.setTransform(f)
     put(t, cap.canvas, cap)
   }
-  for (const step of DRAW_ORDER) {
+  const boots = !him && layers.shoes && layers.bottom && bootFit(layers.shoes.art.main, layers.bottom.art.main)
+  const order = boots?.around ? DRAW_ORDER.filter((s) => s !== 'shoes').flatMap((s) => (s === 'bottom' ? [s, 'shoes'] : s)) : DRAW_ORDER
+  for (const step of order) {
     if (step.startsWith('avatar/')) {
       if (step === 'avatar/head' && pressed) ctx.drawImage(pressed, 0, 0)
       else if (step === 'avatar/body' && trimmed) ctx.drawImage(trimmed, 0, 0)
@@ -573,7 +615,16 @@ function paintFigure(ctx, layers, worn, lookOf) {
     ctx.save()
     if (inside) ctx.clip(UNDER)
     if (slide) ctx.translate(0, slide)
-    if (part === 'tucked') {
+    if (boots && slot === (boots.around ? 'bottom' : 'shoes')) {
+      const c = makeCanvas(CANVAS.w, CANVAS.h)
+      const t = c.getContext('2d')
+      put(t, layer.main, layer.art.main)
+      if (layer.art.detail) put(t, layer.art.detail.canvas, layer.art.detail)
+      t.globalCompositeOperation = 'destination-out'
+      t.fill(boots.cut)
+      castShadow(ctx, boots, c, { x: 0, y: 0, w: CANVAS.w, h: CANVAS.h }, SHADOWS[slot])
+      ctx.drawImage(c, 0, 0)
+    } else if (part === 'tucked') {
       const c = makeCanvas(CANVAS.w, CANVAS.h)
       const t = c.getContext('2d')
       put(t, layer.main, layer.art.main)

@@ -87,6 +87,9 @@ how exaggerated it is, `HANGS` and `BENDS` place the arms, and `FRONT_LEG` and
 `BACK_LEG` the walk. `PEOPLE` holds the skin colors. If your figure stands differently, update `FIGURE` in
 `catalog.js`.
 
+`bootFit()` in `art.js` decides how tall boots meet trousers. Boots that are wide
+enough at the top go around them; all others show only below the hem.
+
 If you redraw the figure, `LEG_OUT` and `LEG_IN` in the art script show the leg
 outline that the placeholder trousers, tights and boots are cut to cover.
 
