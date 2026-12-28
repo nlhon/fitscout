@@ -406,16 +406,28 @@ canvas { display: block; }
 .side .held { width: 100%; }
 .side > b { font-size: 34px; line-height: 1.1; }
 #deck-view .who { font-weight: 600; }
-.marks { width: 100%; border-collapse: collapse; }
-.marks tr { border-top: 1px solid var(--line); animation: mark 0.4s calc(0.45s + var(--i) * 0.35s) var(--ease) backwards; }
+.stylist { width: 100%; display: grid; gap: 8px; }
+#deck .stylist h3 { margin: 0; }
+#deck-view :is(.stylist, .marks, .lesson) p { margin: 0; text-align: left; font-size: 16px; line-height: 1.45; text-wrap: pretty; max-width: none; }
+#deck-view p.hinted { padding: 11px 13px; background: var(--tile); }
+/* One line for each mark: your score, its name, the rival's score. */
+.marks { width: 100%; border-bottom: 1px solid var(--line); }
+#deck .marks details { width: 100%; border-top: 1px solid var(--line); animation: mark 0.4s calc(0.45s + var(--i) * 0.35s) var(--ease) backwards; }
 @keyframes mark { from { opacity: 0; translate: 0 8px; } }
-.marks th { padding: 9px 4px; font-size: 14px; font-weight: 500; }
-.marks td { width: 27%; font-size: 20px; text-align: center; color: #666; }
-.marks td.best { color: var(--ink); font-weight: 700; }
-.marks td::after { content: ''; display: block; height: 3px; margin: 1px 10px 7px; background: linear-gradient(var(--ink), var(--ink)) 0 0 / calc(var(--part) * 100%) 100% no-repeat #dedede; }
-.lesson { padding: 12px 14px 14px; background: var(--tile); }
-#deck-view .lesson p, #deck-view .note p, #deck-view .said { margin: 0; text-align: left; line-height: 1.45; text-wrap: pretty; max-width: none; }
-#deck-view .lesson { display: grid; gap: 7px; }
+#deck .marks summary { display: grid; grid-template-columns: 22% 1fr 22%; align-items: center; min-height: 52px; padding: 0; text-align: center; list-style: none; cursor: pointer; }
+:is(.marks, .lesson) summary::-webkit-details-marker { display: none; }
+.marks .name { font-size: 16px; font-weight: 500; }
+:is(.marks .name, .lesson summary)::after { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 0 3px 9px; border: solid var(--ink); border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); }
+:is(.marks [open] .name, .lesson[open] summary)::after { margin-bottom: -1px; transform: rotate(225deg); }
+.score { font-size: 20px; color: #666; font-variant-numeric: tabular-nums; }
+.score.best { color: var(--ink); font-weight: 700; }
+.score::after { content: ''; display: block; height: 3px; margin: 1px 6px 0; background: linear-gradient(var(--ink), var(--ink)) 0 0 / calc(var(--part) * 100%) 100% no-repeat #dedede; }
+.marks [open] { padding-bottom: 16px; }
+.marks summary ~ p + p { margin-top: 10px !important; }
+#deck-view .marks p.also { font-size: 14px; color: #555; }
+#deck .lesson { width: 100%; }
+#deck .lesson summary { min-height: 44px; padding: 10px 0; text-align: left; font-size: 16px; font-weight: 600; list-style: none; cursor: pointer; }
+.lesson > b { display: block; margin: 14px 0 3px; }
 .reward { width: 100%; padding: 14px; box-shadow: inset 0 0 0 1px var(--ink); }
 .reward ul { margin: 6px 0 0; padding: 0; list-style: none; font-size: 15px; }
 .reward li { display: flex; justify-content: space-between; padding: 3px 0; }
@@ -424,22 +436,6 @@ canvas { display: block; }
 .unlock canvas { width: 100%; background: var(--tile); }
 .unlock > div { display: grid; gap: 8px; justify-items: start; }
 .unlock b { font-size: 22px; line-height: 1.15; }
-/* One mark, explained */
-.notes { width: 100%; border-bottom: 1px solid var(--line); }
-#deck .note { border-top: 1px solid var(--line); font-size: 15px; }
-#deck .note summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0; text-align: left; font-size: 16px; list-style: none; }
-.note summary::-webkit-details-marker { display: none; }
-.note summary span { margin-left: auto; color: #555; font-variant-numeric: tabular-nums; }
-.note summary::after { content: ''; width: 8px; height: 8px; margin: -4px 4px 0 2px; border: solid var(--ink); border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); }
-.note[open] summary::after { margin-top: 4px; transform: rotate(225deg); }
-.note[open] { padding-bottom: 16px; }
-.note > p + p, .note > ul + p { margin-top: 10px !important; }
-.note .sub { margin-top: 10px !important; font-size: 13px; color: #555; }
-.note ul { margin: 2px 0 0; padding: 0; list-style: none; }
-.note li { display: flex; justify-content: space-between; gap: 14px; padding: 5px 0; line-height: 1.35; }
-.note li b { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.note .try-this { padding: 11px 13px; background: var(--ink); color: #fff; }
-.note .gain { display: block; margin-top: 3px; font-weight: 600; }
 .dots { display: flex; gap: 6px; margin-bottom: 8px; }
 .dots i { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.18); }
-@media (prefers-reduced-motion: reduce) { .marks tr { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #deck .marks details { animation: none; } }

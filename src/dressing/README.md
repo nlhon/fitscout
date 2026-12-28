@@ -114,11 +114,13 @@ colors of her own clothes are put aside; they are what is saved, and they come b
   best dressed. It uses fixed rules, not AI. `FACTS` says how warm and how dressy
   each piece is and what it says; add a line there for a new item (`unknown()`
   lists the ones without). Each lost point has a reason, and together they add up
-  to 25. The words are a stylist's: what works, why it matters, and a rule for
-  real clothes. Keep them about the clothes, never the body, and say "often read
-  as" where taste or culture decides. `advise()` tries on every single change and
-  only suggests one that raises the total, so the points it names are exact.
-  `proportion()` explains the shapes and gives no points.
+  to 25. The words are a stylist's, in flowing sentences: what works, why it
+  matters, a hint, and a rule for real clothes. Keep them about the clothes, never
+  the body, and say "often read as" where taste or culture decides. A hint never
+  names the piece, color or fabric that would win the points: finding it is the game.
+- The result page shows one line for each mark, with both scores. The reasons and
+  the style lesson open with a tap. Keep it that short.
+- `proportion()` explains the shapes and gives no points.
 - The rival wears the best of a few house looks. Each win adds one more to choose
   from, so rivals get better, up to a limit.
 
@@ -135,7 +137,7 @@ The wardrobe has two tiers. Basic pieces are open to everyone. Designer looks ar
   points are never taken away or left to chance.
 - Locked looks can be tried on in the store, not kept, worn in challenges, or
   worn from a card. New ones go straight to the closet, shown with the result.
-- Designer pieces give no extra points. Rivals and the stylist's tips use only
+- Designer pieces give no extra points. Rivals use only
   what the player has.
 - To sell looks later, `record.granted` already opens a look by id. It is kept in the
   browser, where anyone can change it, so real sales need accounts and a server

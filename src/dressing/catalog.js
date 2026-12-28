@@ -321,7 +321,7 @@ export const CLOSET = [
   ] },
   { name: 'Outerwear', groups: [
     { name: 'Jackets', slot: 'outer', items: [
-      nova('bubble-boucle', 'Bubble-sleeve bouclé', 'wool', 'Ecru Camel Black', B),
+      nova('bubble-boucle', 'Bubble-sleeve bouclé', 'wool', 'Ecru Camel Black'),
       nova('quilt-puffer', 'Quilted knit puffer', 'cotton', 'Ecru White Camel'),
       nova('bubble-navy', 'Bubble-sleeve jacket', 'wool', 'Navy Black Burgundy'),
       nova('gloss-puffer', 'Gloss puffer', 'silk', 'Ruby Black Navy'),
