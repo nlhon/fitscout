@@ -46,7 +46,7 @@ export function explain(card) {
 
   const has = (slot) => pieces.find((p) => p.slot === slot)
   const over = ['outer', 'scarf', 'legwear'].map(has).filter(Boolean)
-  const extras = pieces.filter((p) => ['hat', 'glasses', 'necklace', 'belt', 'bag'].includes(p.slot)).length
+  const extras = pieces.filter((p) => ['hat', 'glasses', 'necklace', 'bracelet', 'gloves', 'belt', 'bag'].includes(p.slot)).length
   const layers = {
     value: clamp(24 + (has('outer') ? 28 : 0) + (has('scarf') ? 15 : 0) + (has('legwear') ? 15 : 0) + Math.min(2, extras) * 9 - Math.max(0, extras - 2) * 12),
     why: extras > 2 ? `${extras} extras are too many` : over.length ? upper(list(over.map((p) => nameOf(p.id)))) + (extras ? `, ${extras} extra${extras > 1 ? 's' : ''}` : '') : extras ? `${extras} extra${extras > 1 ? 's' : ''}, no coat or scarf` : 'No coat, scarf or extras',
@@ -72,17 +72,18 @@ const print = (...names) => (id, look) => names.includes(look.print)
 const bright = (id, look) => vivid(look) > 0.14
 const pale = (id, look) => look.shade < 30
 const dark = (id, look) => look.shade > 72
-const boots = wears('ankle-boots', 'knee-boots')
-const heels = wears('pointed-heels', 'strappy-heels')
+const boots = wears('ankle-boots', 'knee-boots', 'thigh-boots')
+const HEELS = ['pointed-heels', 'strappy-heels', 'platform-heels', 'slingback-heels', 'lace-up-heels', 'ball-heels']
+const heels = wears(...HEELS)
 
 export const THEMES = [
-  { id: 'storm', name: 'Stormy walk', clues: [['a coat or jacket', slot('outer')], ['boots', boots], ['a bucket hat or cap', wears('bucket-hat', 'ball-cap')]] },
-  { id: 'gallery', name: 'Gallery opening', clues: [['something dark', dark], ['heels', heels], ['glasses or a necklace', wears('round-glasses', 'cat-sunglasses', 'pearl-necklace', 'pendant')]] },
-  { id: 'market', name: 'Flower market', clues: [['a floral print', print('floral')], ['a dress or skirt', wears('mini-skirt', 'pleated-midi', 'slip-skirt', 'shift-mini', 'skater-dress', 'slip-midi', 'shirt-dress', 'column-maxi', 'tiered-maxi')], ['a bag', slot('bag')]] },
+  { id: 'storm', name: 'Stormy walk', clues: [['a coat or jacket', slot('outer')], ['boots', boots], ['a hat with a brim', wears('bucket-hat', 'ball-cap', 'wide-brim-hat')]] },
+  { id: 'gallery', name: 'Gallery opening', clues: [['something dark', dark], ['heels', heels], ['glasses or jewelry', (id) => ['glasses', 'necklace', 'bracelet'].includes(ITEMS.get(id).slot)]] },
+  { id: 'market', name: 'Flower market', clues: [['a floral print', print('floral')], ['a dress or skirt', (id) => ITEMS.get(id).slot === 'dress' || ['mini-skirt', 'pleated-midi', 'slip-skirt', 'bubble-skirt'].includes(id)], ['a bag', slot('bag')]] },
   { id: 'dance', name: 'Dance floor', clues: [['a bright color', bright], ['silk or metal', cloth('silk', 'metal')], ['heels', heels]] },
-  { id: 'snow', name: 'First snow', clues: [['wool or knit', cloth('wool', 'knit')], ['a scarf or tights', wears('neck-scarf', 'tights')], ['boots', boots]] },
-  { id: 'meeting', name: 'Big meeting', clues: [['a blazer or button shirt', wears('blazer', 'button-shirt')], ['trousers or slim pants', wears('pleated-trousers', 'slim-pants')], ['loafers or heels', wears('loafers', 'pointed-heels', 'strappy-heels')]] },
-  { id: 'beach', name: 'Beach morning', clues: [['linen', cloth('linen')], ['shades', wears('cat-sunglasses')], ['shorts or a short skirt or dress', wears('tailored-shorts', 'mini-skirt', 'shift-mini', 'skater-dress')]] },
+  { id: 'snow', name: 'First snow', clues: [['wool or knit', cloth('wool', 'knit')], ['a scarf or tights', wears('neck-scarf', 'tights', 'fishnets')], ['boots', boots]] },
+  { id: 'meeting', name: 'Big meeting', clues: [['a blazer or button shirt', wears('blazer', 'power-blazer', 'button-shirt')], ['trousers or pants', wears('pleated-trousers', 'slim-pants', 'cargo-pants')], ['loafers or heels', wears('loafers', ...HEELS)]] },
+  { id: 'beach', name: 'Beach morning', clues: [['linen', cloth('linen')], ['shades', wears('cat-sunglasses', 'shield-shades')], ['shorts or a short skirt or dress', wears('tailored-shorts', 'mini-skirt', 'bubble-skirt', 'shift-mini', 'skater-dress', 'balloon-mini')]] },
   { id: 'coffee', name: 'Coffee date', clues: [['stripes, dots or a check', print('stripes', 'dots', 'check')], ['a beret or scarf', wears('beret', 'neck-scarf')], ['flats or loafers', wears('ballet-flats', 'loafers')]] },
   { id: 'rock', name: 'Rock concert', clues: [['leather', cloth('leather')], ['leopard or brushstrokes', print('leopard', 'brush')], ['jeans or a mini skirt', wears('straight-jeans', 'wide-jeans', 'mini-skirt')]] },
   { id: 'lazy', name: 'Lazy afternoon', clues: [['something pale', pale], ['knit or cotton', cloth('knit', 'cotton')], ['sneakers or flats', wears('low-sneakers', 'chunky-sneakers', 'ballet-flats')]] },

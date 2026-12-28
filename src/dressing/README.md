@@ -16,6 +16,7 @@ placeholder with the same name; no code changes are needed.
 | Slot | What it is |
 | --- | --- |
 | `avatar/<character>/body.png`, `head.png` | One folder per character, in full color. The head, with any hair that falls in front, is cut off at the jaw; the neck belongs to the body, so collars sit under the chin. An optional `hair-back.png` goes behind the body: add `hairBack: true` in `catalog.js`. |
+| `avatar/<character>/bare.png` | The body again with no straps on the base layer, worn under items with `bare: true`. |
 | `avatar/<character>/face.png` | The same face with no hair and a plain forehead, for wearing other hairstyles. |
 | `avatar/<character>/loose.png` | The head without its scarf, for characters with `scarf: true`. |
 | `hair/<style>.png`, `<style>.back.png` | A hairstyle in greys, in front of the face and behind the body. Drawn 1000 wide for a head facing forward, eyes at 500, 300. **Grey 190** becomes the hair color. |
@@ -101,7 +102,8 @@ once people have cards.
 
 Add a line to `CLOSET` in `catalog.js` with an id that matches the file name.
 Set `detail: true` or `back: true` if those PNGs exist, and `tuck: true` for
-tops that can be tucked. Colors come from the names in `color.js`.
+tops that can be tucked. `bare: true` hides the base layer's straps, and
+`fresh: true` marks it New in the store: take that off when it no longer is. Colors come from the names in `color.js`.
 Characters, prints and fabrics are listed in `catalog.js`. All characters share
 one pose, so every item fits all of them.
 

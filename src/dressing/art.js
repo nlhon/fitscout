@@ -213,7 +213,7 @@ function toned(art, painted, skin, key, name, size) {
   const sat = (r, b) => (r - b) / Math.max(1, r)
   const hue = (r, g, b) => (r - g) / Math.max(1, r - b)
   const ramp = (a, b, v) => Math.min(1, Math.max(0, (v - a) / (b - a)))
-  const body = name === 'body'
+  const body = name !== 'face'
   // A body's skin as it was painted: the middle one of all skin-like colors.
   const found = [[], [], []]
   const step = 4 * (size < 1 ? 3 : 37)
@@ -276,10 +276,10 @@ function redyed(head, face, color) {
 // small: a quarter of the size, for thumbnails. Few full-size ones are kept,
 // because phones have little memory for pictures.
 const heads = { full: new Map(), small: new Map() }
-function parts({ who, hair = 'scarf', dye: tone = null, skin = null }, small = false) {
+function parts({ who, hair = 'scarf', dye: tone = null, skin = null }, small = false, bare = false) {
   const kept = heads[small ? 'small' : 'full']
-  const key = `${who}|${hair}|${tone}|${skin}`
-  const hit = kept.get(key) ?? makeParts(who, hair, tone, skin, small ? 0.25 : 1).then((made) => {
+  const key = `${who}|${hair}|${tone}|${skin}|${bare}`
+  const hit = kept.get(key) ?? makeParts(who, hair, tone, skin, small ? 0.25 : 1, bare ? 'bare' : 'body').then((made) => {
     if (Object.values(made).includes(null)) kept.delete(key) // a file is missing: try again
     return made
   })
@@ -289,13 +289,13 @@ function parts({ who, hair = 'scarf', dye: tone = null, skin = null }, small = f
   if (kept.size > (small ? 24 : 3)) kept.delete(kept.keys().next().value)
   return hit
 }
-async function makeParts(who, hair, tone, skinId, size) {
+async function makeParts(who, hair, tone, skinId, size, figure) {
   const c = character(who)
   const color = HAIR_COLORS.find((h) => h.id === tone)?.rgb
   const of = (f) => drawing(`avatar/${who}/${f}`)
   const flesh = SKINS.find((s) => s.id === skinId)?.rgb
   const inSkin = (art, name) => toned(art, c.skin, flesh, `${who}|${name}|${skinId}`, name, size)
-  const body = inSkin(await of('body'), 'body')
+  const body = inSkin(await of(figure), figure)
   if (hair === 'scarf' || hair === 'own') {
     let [head, back] = await Promise.all([of(hair === 'own' && c.scarf ? 'loose' : 'head'), c.hairBack ? of('hair-back') : undefined])
     if (color && head && hair === 'own') {
@@ -333,7 +333,7 @@ async function figure(person, worn, lookOf) {
     ...Object.entries(worn).map(async ([slot, id]) => {
       layers[slot] = await dressed(ITEMS.get(id), lookOf(id))
     }),
-    parts(person).then((made) => Object.assign(layers, made)),
+    parts(person, false, Object.values(worn).some((id) => ITEMS.get(id).bare)).then((made) => Object.assign(layers, made)),
     drawing('avatar/tuck-mask').then((m) => { layers['avatar/tuck-mask'] = m }),
   ])
   return layers

@@ -17,7 +17,9 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
   let drawing = 0
 
   const inSlots = (slots) => [...ITEMS.values()].filter((it) => slots.includes(it.slot) && hooks.owned(it.id)).map((it) => it.id)
-  const railItems = () => inSlots(RACKS[rack].slots)
+  // Bags and hats that do not fit on their shelves hang with the extras.
+  const spare = () => [...inSlots(['bag']).slice(ROOM.bags.length), ...inSlots(['hat']).slice(ROOM.hats.length)]
+  const railItems = () => [...inSlots(RACKS[rack].slots), ...(RACKS[rack].spare ? spare() : [])]
   const pages = (list, size) => Math.max(1, Math.ceil(list.length / size))
 
   // Every place in the closet with the item that lives there. The place of a
@@ -122,7 +124,7 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
   // Go to the rack where an item lives, so that it can be seen going back.
   function reveal(id) {
     const { slot } = ITEMS.get(id)
-    const r = RACKS.findIndex((q) => q.slots.includes(slot))
+    const r = RACKS.findIndex((q) => q.slots.includes(slot) || (q.spare && spare().includes(id)))
     if (r >= 0) {
       rack = r
       page.rail = Math.floor(railItems().indexOf(id) / PER_RAIL)

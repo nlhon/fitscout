@@ -162,7 +162,7 @@ function renderChips() {
 }
 function renderGrid() {
   const items = CLOSET[tab].groups.filter((g) => !group || g.name === group).flatMap((g) => g.items)
-  grid.innerHTML = items.map((it) => `<div class="tile" data-id="${it.id}"><button type="button" class="try"><span class="pic"><canvas width="300" height="300"></canvas><i class="edit">${PENCIL}</i></span><span class="name">${it.name}</span></button><button type="button" class="add">${PLUS}</button></div>`).join('')
+  grid.innerHTML = items.map((it) => `<div class="tile" data-id="${it.id}"><button type="button" class="try"><span class="pic"><canvas width="300" height="300"></canvas><i class="edit">${PENCIL}</i>${it.fresh ? '<b class="fresh">New</b>' : ''}</span><span class="name">${it.name}</span></button><button type="button" class="add">${PLUS}</button></div>`).join('')
   grid.scrollTop = 0
   markTiles()
   for (const tile of grid.children) drawThumb(tile.querySelector('canvas'), ITEMS.get(tile.dataset.id), lookOf(tile.dataset.id))
@@ -174,7 +174,7 @@ function markTiles() {
     tile.classList.toggle('on', on)
     const [pick, add] = tile.children
     pick.setAttribute('aria-pressed', on)
-    pick.setAttribute('aria-label', on ? `${name}, wearing. Edit` : `Try on ${name}`)
+    pick.setAttribute('aria-label', on ? `${name}, wearing. Edit` : `Try on ${name}${ITEMS.get(tile.dataset.id).fresh ? ', new' : ''}`)
     add.setAttribute('aria-pressed', owns(tile.dataset.id))
     add.setAttribute('aria-label', `${name} in my closet`)
   }

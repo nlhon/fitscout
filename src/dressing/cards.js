@@ -89,7 +89,7 @@ export function houseCard(theme, tries = 3) {
   if (theme) return Array.from({ length: tries }, () => houseCard()).reduce((a, b) => (suits(b, theme).bonus > suits(a, theme).bonus ? b : a))
 
   const by = (slot) => any([...ITEMS.values()].filter((it) => it.slot === slot)).id
-  const slots = [...(Math.random() < 0.4 ? ['dress'] : ['top', 'bottom']), 'shoes', ...['outer', 'hat', 'bag', 'glasses', 'scarf', 'legwear'].filter(() => Math.random() < 0.38)]
+  const slots = [...(Math.random() < 0.4 ? ['dress'] : ['top', 'bottom']), 'shoes', ...['outer', 'hat', 'bag', 'glasses', 'scarf', 'legwear', 'necklace', 'bracelet', 'gloves', 'belt'].filter((s, i) => Math.random() < (i < 6 ? 0.35 : 0.1))]
   const worn = Object.fromEntries(slots.map((s) => [s, by(s)]))
   const lookOf = (id) => {
     const it = ITEMS.get(id)
