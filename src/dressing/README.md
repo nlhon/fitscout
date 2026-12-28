@@ -75,24 +75,26 @@ As a Claude artifact with the `sample` capability (images on), the photo is sent
 to Claude once and the screen says so. Anywhere else the colors are guessed on
 the phone and the photo goes nowhere. The photo is never stored.
 
-## The match
+## The style challenge
 
-Three rounds, each with a theme. The player brings three cards; a card and a
-number can each be used once. A round's score is the number plus `CLUE` points
-for each thing the theme asks for. The house lends cards to a player who has
-fewer than three. Themes are kept until a match starts, so there is time to dress
-for them. The winner keeps one of the rival's cards. A rival card that is only
-saved is an Idea: it can be looked at and worn, not played.
+**Play** gives a brief: a role, a place, the weather, a goal and a hint. The
+player has three minutes (or no timer) to get dressed from the whole wardrobe,
+then sees her card next to a rival's. While she dresses, her own outfit and the
+colors of her own clothes are put aside; they are what is saved, and they come back.
 
-All of it is in `rules.js`: `explain()` gives the four numbers and their reasons,
-`THEMES` the themes. `RIVAL` in `deck.js` sets how hard the rival tries.
+- `challenges.js` holds the challenges. Add one by adding a line.
+- `judge.js` gives four marks out of 25: creativity, weather, event, and goal and
+  best dressed. It uses fixed rules, not AI. `FACTS` says how warm and how dressy
+  each piece is and what it says; add a line there for a new item (`unknown()`
+  lists the ones without). Every mark comes with what worked and what would help.
+- The rival wears the best of a few house looks. Each win adds one more to choose
+  from, so rivals get better, up to a limit.
 
 ## Cards
 
 A card holds a character with her hair, an outfit and a name. It is shown in the
-closet of whoever is looking at it. Its points are worked out from
-the outfit in `points()` in `rules.js`, so they cannot be edited separately. A rival's card
-won in a match is marked Rival. The
+closet of whoever is looking at it. Its four words (weather, dress, mood and
+color) are worked out from the outfit in `traits()` in `judge.js`, so they cannot be edited separately. The
 picture can be saved or shared from **Share or trade**. A trade code contains the whole look, which means trading makes a copy: there is
 no server, so nothing proves that a card is rare or who owns it. Codes use item
 ids and the positions of the name words, so do not rename ids or reorder names
@@ -115,6 +117,6 @@ The stacking order is `DRAW_ORDER` in `catalog.js`.
 ## Data
 
 No account and no network calls beyond the page's own files, except the photo
-match described above when Claude is available. The character,
+likeness described above when Claude is available. The character,
 the clothes, the closet and which tips were seen are kept in this browser's local storage.
-So are saved cards and the themes of the next match. Card names are picked from a list, never typed.
+So are saved cards and the best results in challenges. Card names are picked from a list, never typed.

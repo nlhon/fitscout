@@ -27,6 +27,7 @@ let before = {} // what she wore when she came to the store
 let panel = null // the open sheet: 'me' or 'decor'
 let part = DECOR[0].id // the part of the closet being decorated
 let opener = null // what to focus again when the panel closes
+let game = null // a style challenge being dressed for: { left, last, clock, stash }
 
 const lookOf = (id) => ({ ...defaultLook(id), ...state.looks[id] })
 const isWorn = (id) => state.worn[ITEMS.get(id).slot] === id
@@ -78,7 +79,7 @@ let saveTimer
 function save() {
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
-    try { localStorage.setItem(KEY, JSON.stringify({ ...state, worn: home ? state.worn : keptOutfit() })) } catch { /* playing without saving is fine */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ ...state, ...(game ? game.stash : { worn: home ? state.worn : keptOutfit() }) })) } catch { /* playing without saving is fine */ }
   }, 150)
 }
 
@@ -179,8 +180,8 @@ function markTiles() {
     add.setAttribute('aria-label', `${name} in my closet`)
   }
   // Leaving with something that is not hers yet needs a decision.
-  const some = trying().length > 0
-  $('finish').textContent = some ? 'Wear it' : 'My closet'
+  const some = !game && trying().length > 0
+  $('finish').textContent = game ? 'I’m ready' : some ? 'Wear it' : 'My closet'
   $('leave').hidden = !some
 }
 
@@ -528,6 +529,63 @@ const closetRoom = createClosetRoom({ stage, scene: $('scene'), avatar, layer: $
   },
 })
 
+/* ---------- getting dressed for a style challenge ---------- */
+
+// Everything in the wardrobe can be worn. Her own outfit and the colors of her
+// own clothes are put aside, and come back afterwards.
+function startDressing({ challenge, weather, seconds }, card) {
+  const stash = { worn: home ? state.worn : keptOutfit(), looks: state.looks }
+  if (home) goShopping()
+  else {
+    closeEditor()
+    closeSheet()
+  }
+  hideTip(false)
+  game = { left: seconds, last: performance.now(), stash, clock: seconds && setInterval(tick, 200) }
+  state.worn = { ...card?.worn }
+  state.looks = structuredClone({ ...stash.looks, ...card?.looks })
+  before = {}
+  room.classList.add('challenge')
+  $('brief').hidden = false
+  $('brief-name').textContent = challenge.name
+  $('brief-sky').textContent = `${weather.temp}, ${weather.sky}`
+  $('clock').textContent = seconds ? '' : 'Brief'
+  chooseTab(0)
+  changed()
+  tick()
+}
+function tick() {
+  if (!game?.clock) return
+  const now = performance.now()
+  // The clock waits while the brief is open or the page is out of sight.
+  if (!deck.open && !document.hidden) {
+    const was = Math.ceil(game.left)
+    game.left -= Math.min(1, (now - game.last) / 1000)
+    const is = Math.ceil(game.left)
+    if (is !== was && [60, 30, 10].includes(is)) say(`${is} seconds left`)
+  }
+  game.last = now
+  const left = Math.max(0, Math.ceil(game.left))
+  $('clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+  $('brief').classList.toggle('hurry', left <= 30)
+  if (!left) stopDressing(true)
+}
+/** Shows the result, or with quit just goes back to the closet. */
+function stopDressing(late, quit = false) {
+  if (!game) return
+  clearInterval(game.clock)
+  const card = makeCard(person(), state.worn, lookOf)
+  Object.assign(state, game.stash)
+  game = null
+  room.classList.remove('challenge')
+  $('brief').hidden = true
+  stretch(false)
+  renderGrid()
+  changed()
+  goHome()
+  if (!quit) deck.result(card, late)
+}
+
 /* ---------- cards ---------- */
 
 const deck = createDeck($('deck'), {
@@ -548,6 +606,13 @@ const deck = createDeck($('deck'), {
     renderMe()
     home ? closetRoom.render() : goHome()
     say('Wearing the look from this card')
+  },
+  who: () => state.who,
+  dress: startDressing,
+  quit: () => stopDressing(false, true),
+  closed() {
+    // Reading time does not count.
+    if (game) game.last = performance.now()
   },
   count(n) {
     $('cards-open').textContent = n ? `Cards ${n}` : 'Cards'
@@ -573,7 +638,9 @@ $('keep').addEventListener('click', () => {
 
 /* ---------- events ---------- */
 
-$('finish').addEventListener('click', () => leaveStore(true))
+$('finish').addEventListener('click', () => (game ? stopDressing(false) : leaveStore(true)))
+$('brief').addEventListener('click', () => { hideTip(false); deck.brief() })
+$('play').addEventListener('click', () => { hideTip(false); deck.play() })
 $('leave').addEventListener('click', () => leaveStore(false))
 $('store').addEventListener('click', () => goShopping())
 $('me').addEventListener('click', () => openSheet('me'))
@@ -720,7 +787,11 @@ $('off').addEventListener('click', () => {
   if (home) closetRoom.render()
   say(`${it.name} off`)
 })
-addEventListener('keydown', (e) => e.key === 'Escape' && !deck.open && !maker.isOpen && (editing ? closeEditor() : panel ? closeSheet() : home || leaveStore(false)))
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || deck.open || maker.isOpen) return
+  e.preventDefault() // or the same key would close the brief again
+  editing ? closeEditor() : panel ? closeSheet() : game ? deck.brief() : home || leaveStore(false)
+})
 
 // The store opens taller by tapping or dragging its handle.
 function stretch(tall) {

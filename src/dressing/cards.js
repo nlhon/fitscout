@@ -1,8 +1,8 @@
-// A finished look as a card: its name, points, trade code and picture.
+// A finished look as a card: its name, trade code and picture.
 import { CHARACTERS, CONFLICTS, HAIR, HAIR_COLORS, ITEMS, PRINTS, SKINS } from './catalog.js'
-import { PAINTS, isColor } from './color.js'
+import { isColor } from './color.js'
 import { drawPortrait, makeCanvas, plainDecor } from './art.js'
-import { STATS, points, suits } from './rules.js'
+import { rivalLook, traits } from './judge.js'
 
 export const CARD = { w: 750, h: 1050 }
 const LIMIT = 60
@@ -84,18 +84,10 @@ export function decode(text) {
 
 /* ---------- cards from the house ---------- */
 
-/** A look put together by the house. With a theme, the better dressed for it of a few. */
-export function houseCard(theme, tries = 3) {
-  if (theme) return Array.from({ length: tries }, () => houseCard()).reduce((a, b) => (suits(b, theme).bonus > suits(a, theme).bonus ? b : a))
-
-  const by = (slot) => any([...ITEMS.values()].filter((it) => it.slot === slot)).id
-  const slots = [...(Math.random() < 0.4 ? ['dress'] : ['top', 'bottom']), 'shoes', ...['outer', 'hat', 'bag', 'glasses', 'scarf', 'legwear', 'necklace', 'bracelet', 'gloves', 'belt'].filter((s, i) => Math.random() < (i < 6 ? 0.35 : 0.1))]
-  const worn = Object.fromEntries(slots.map((s) => [s, by(s)]))
-  const lookOf = (id) => {
-    const it = ITEMS.get(id)
-    return { color: any(PAINTS), shade: 25 + Math.floor(Math.random() * 45), fabric: any(it.fabrics), print: Math.random() < 0.35 ? any(Object.keys(PRINTS)) : 'plain', over: false }
-  }
-  return makeCard({ who: any(CHARACTERS).id, hair: any(HAIR).id }, worn, lookOf)
+/** The rival's look for a challenge: the best of a few. not: who the player is. */
+export function rivalCard(challenge, weather, tries, not) {
+  const { worn, looks } = rivalLook(challenge, weather, tries)
+  return makeCard({ who: any(CHARACTERS.filter((c) => c.id !== not)).id, hair: any(HAIR.filter((h) => h.id !== 'scarf')).id }, worn, (id) => looks[id])
 }
 
 /* ---------- the collection, kept in this browser ---------- */
@@ -176,13 +168,12 @@ async function paint(card, scale = 1) {
   ctx.letterSpacing = '0px'
   ctx.font = `600 46px ${FONT}`
   ctx.fillText(title(card), CARD.w / 2, 898)
-  const p = points(card)
-  STATS.forEach((s, i) => {
+  traits(card).forEach(([name, word], i) => {
     const x = 26 + ((i + 0.5) * art.w) / 4
-    ctx.font = `650 54px ${FONT}`
-    ctx.fillText(p[s.id], x, 974)
-    ctx.font = `500 25px ${FONT}`
-    ctx.fillText(s.name, x, 1010)
+    ctx.font = `500 24px ${FONT}`
+    ctx.fillText(name, x, 958)
+    ctx.font = `650 31px ${FONT}`
+    ctx.fillText(word, x, 998, art.w / 4 - 14)
   })
   ctx.lineWidth = 2
   ctx.strokeStyle = '#d0d0d0'
@@ -199,9 +190,8 @@ async function paint(card, scale = 1) {
   return c
 }
 
-/** Points in words, for people who cannot see the picture. */
+/** The card in words, for people who cannot see the picture. */
 export function describe(card) {
-  const p = points(card)
   const wearing = Object.values(card.worn).map((id) => ITEMS.get(id).name).join(', ')
-  return `${title(card)}. Wearing ${wearing}. ${STATS.map((s) => `${s.name} ${p[s.id]}`).join(', ')}.`
+  return `${title(card)}. Wearing ${wearing}. ${traits(card).map(([name, word]) => `${name}: ${word}`).join(', ')}.`
 }

@@ -94,9 +94,21 @@ canvas { display: block; }
 #racks { display: flex; justify-content: center; }
 #racks button { flex: 0 1 auto; height: 38px; padding: 0 10px; color: #6f6f6f; font-size: 15px; }
 #racks button[aria-pressed='true'] { color: var(--ink); background: linear-gradient(var(--ink), var(--ink)) 50% calc(100% - 5px) / calc(100% - 20px) 1px no-repeat; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 .pair button { height: 46px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--ink); }
-#store { background: var(--ink); color: #fff; }
+#play { background: var(--ink); color: #fff; }
+
+/* Getting dressed for a challenge: the brief and the clock across the top */
+#brief { position: absolute; z-index: 2; inset: 0 0 auto; height: 52px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; background: var(--ink); color: #fff; }
+#brief b, #brief-sky { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#brief b { font-size: 15px; font-weight: 600; }
+#brief-sky { font-size: 13px; }
+#clock { flex: none; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#brief.hurry #clock { padding: 2px 8px; background: #fff; color: var(--ink); }
+#brief:focus-visible { outline-offset: -5px; }
+.challenge #rail { top: 58px; max-height: calc(55% - 62px); }
+.challenge #top #me { top: 62px; }
+.challenge :is(#cards-open, .add, h1) { display: none; }
 
 /* Store */
 #closet {
@@ -306,32 +318,8 @@ canvas { display: block; }
 .pickfile input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .pickfile:focus-within { outline: 2px solid var(--ink); outline-offset: 3px; }
 .result { font-weight: 600; }
-.themes { margin: 0; padding: 0; list-style: none; counter-reset: round; display: grid; gap: 8px; }
-.themes li { counter-increment: round; display: grid; grid-template-columns: 26px 1fr; font-size: 15px; }
-.themes li::before { content: counter(round); grid-row: span 2; font-weight: 600; }
-.themes small, .theme small, .tally small, #deck dd small { display: block; font-size: 13px; color: #555; }
-.theme { text-align: center; text-wrap: balance; }
-.theme b { font-size: 20px; }
-.hand { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 10px; width: min(100%, (100dvh - 400px) * 1.9); min-width: 270px; margin: 0 auto; }
-.choose { display: grid; align-content: start; gap: 6px; }
-.choose small { font-size: 12.5px; line-height: 1.25; font-weight: 500; }
-.choose[aria-pressed='true'] .card { box-shadow: 0 0 0 3px var(--ink); }
-.choose[aria-pressed='true'] small { font-weight: 700; }
-.choose:disabled { opacity: 0.35; }
-.choose .tag { top: auto; bottom: 25%; font-size: 11px; padding: 2px 6px; }
-.hand.won { display: flex; justify-content: center; }
-.won .choose { flex: 0 1 31%; }
+.facts small { display: block; font-size: inherit; color: #555; }
 #deck-view > .row:last-child { position: sticky; bottom: -12px; margin-bottom: -12px; padding: 8px 0 12px; background: #fff; }
-#deck-view .bonus { font-size: 14px; font-weight: 600; }
-.tally { text-align: center; }
-.tally b { display: block; font-size: 34px; line-height: 1.1; font-weight: 500; color: #555; }
-.tally.best b { font-weight: 700; color: var(--ink); }
-.picks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.btn.stat { height: auto; min-height: 66px; padding: 7px 10px; display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: baseline; align-content: center; text-align: left; }
-.stat b { display: block; font-size: 24px; line-height: 1.15; }
-.stat span { font-size: 15px; }
-.stat small { grid-column: 1 / -1; font-size: 12.5px; line-height: 1.25; font-weight: 400; }
-.stat:disabled { opacity: 0.4; cursor: default; }
 
 /* First-time tip */
 #tip { position: absolute; z-index: 3; padding: 11px 14px; background: #000; color: #fff; transform: translateY(-50%); cursor: pointer; animation: tip 0.3s var(--ease); }
@@ -363,3 +351,28 @@ canvas { display: block; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { transition-duration: 0.01s !important; animation: none !important; }
 }
+
+/* A challenge and its result */
+.btn.other { flex: none; }
+#deck .facts { grid-template-columns: 1fr; gap: 2px; }
+#deck .facts dt { font-size: 13px; color: #555; font-weight: 500; }
+#deck .facts dd { font-size: 16px; line-height: 1.4; margin-bottom: 11px; }
+#deck h3 { margin: 6px 0 -2px; font-size: 16px; font-weight: 600; }
+#deck .facts .tip { color: var(--ink); }
+#deck .facts .tip::before { content: 'Next time: '; font-weight: 600; }
+.side { justify-items: center; }
+.side .held { width: 100%; }
+.side > b { font-size: 34px; line-height: 1.1; }
+#deck-view .who { font-weight: 600; }
+.marks { width: 100%; border-collapse: collapse; }
+.marks tr { border-top: 1px solid var(--line); animation: mark 0.4s calc(0.45s + var(--i) * 0.35s) var(--ease) backwards; }
+@keyframes mark { from { opacity: 0; translate: 0 8px; } }
+.marks th { padding: 9px 4px; font-size: 14px; font-weight: 500; }
+.marks td { width: 27%; font-size: 20px; text-align: center; color: #666; }
+.marks td.best { color: var(--ink); font-weight: 700; }
+.marks td::after { content: ''; display: block; height: 3px; margin: 1px 10px 7px; background: linear-gradient(var(--ink), var(--ink)) 0 0 / calc(var(--part) * 100%) 100% no-repeat #dedede; }
+.lesson { padding: 12px 14px 14px; background: var(--tile); }
+#deck-view .lesson p { text-align: left; }
+.dots { display: flex; gap: 6px; margin-bottom: 8px; }
+.dots i { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.18); }
+@media (prefers-reduced-motion: reduce) { .marks tr { animation: none; } }

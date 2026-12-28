@@ -1,12 +1,18 @@
-// The card collection: look at cards, trade them by code, play a quick game.
-import { closeUp, decode, describe, encode, houseCard, isFull, loadCards, newName, picture, saveCards, title } from './cards.js'
-import { CLUE, STATS, explain, nextThemes, suits, wants } from './rules.js'
+// The card collection: look at cards, trade them by code, play a style challenge.
+import { closeUp, decode, describe, encode, isFull, loadCards, newName, picture, rivalCard, saveCards, title } from './cards.js'
+import { CHALLENGES } from './challenges.js'
+import { css } from './color.js'
+import { ITEMS } from './catalog.js'
+import { MARKS, SCHEMES, judge } from './judge.js'
 
-const HAND = 3 // cards, rounds and themes in a match
-const RIVAL = 8 // how hard the rival tries to dress for the theme: the best of this many looks
-const upper = (s) => s[0].toUpperCase() + s.slice(1)
+const MINUTES = 3 // to get dressed for a challenge
+const KEY = 'dressing-room-challenges-v1' // best results and the number of wins
 
-/** hooks: wear(card, on) put a card's look on, choices() who can wear it, count(n) cards changed. */
+/**
+ * hooks: wear(card, on) put a card's look on, choices() who can wear it,
+ * count(n) cards changed, who() the player's character, dress(game, card) start
+ * getting dressed in the look of a card, quit() stop, closed() the cards were closed.
+ */
 export function createDeck(dialog, hooks) {
   const cards = loadCards()
   const view = dialog.querySelector('#deck-view')
@@ -15,7 +21,7 @@ export function createDeck(dialog, hooks) {
   const live = dialog.querySelector('#deck-say')
   let current = null
   let goBack = null
-  let match = null
+  let game = null // the challenge: { challenge, weather, rival, timed, mine }
 
   // Spoken always; shown only when the screen does not already say it.
   const say = (text, seen = false) => {
@@ -68,13 +74,13 @@ export function createDeck(dialog, hooks) {
   }
 
   /** Saves a rival's card, or says that it is already here. */
-  function saver(card, cls = '') {
+  function saver(card, cls = '', from = 'idea') {
     const b = button('Save this card', () => {
       if (find(card) < 0) {
         if (isFull(cards)) return void (b.textContent = 'Collection is full')
-        cards.unshift({ ...card, from: 'idea' })
+        cards.unshift({ ...card, from })
         if (!store()) say('This browser is not storing data, so the card will be gone when you close the page.', true)
-        else say(`Card saved for ideas: ${title(card)}`)
+        else say(`Card saved: ${title(card)}`)
       }
       for (const other of document.querySelectorAll('.saver')) other.refresh()
     }, `saver ${cls}`)
@@ -151,7 +157,6 @@ export function createDeck(dialog, hooks) {
   /* ---------- all cards ---------- */
 
   function list() {
-    match = null
     const grid = div('cards')
     for (const card of cards) {
       const b = button('', () => one(card), 'pick')
@@ -162,7 +167,7 @@ export function createDeck(dialog, hooks) {
     }
     show('My AURRA Style cards', null,
       cards.length ? grid : text('No cards yet. Finish a look and tap Save as card, or add one a friend sent you.', 'empty'),
-      div('row', button('Add a card', add), owed ? button('Choose your prize', () => prize(owed), 'main') : button('Play', () => play(), 'main')))
+      div('row', button('Add a card', add), button('Play', () => play(), 'main')))
   }
 
   /* ---------- one card ---------- */
@@ -191,21 +196,11 @@ export function createDeck(dialog, hooks) {
       one(cards[at])
       say(title(cards[at]))
     }, 'quiet')
-    const why = document.createElement('details')
-    const scored = explain(card)
-    why.innerHTML = '<summary>Why these numbers</summary><dl></dl>'
-    why.lastChild.append(...STATS.flatMap((s) => {
-      const dd = document.createElement('dd')
-      dd.append(`${scored[s.id].why}.`, small(s.why))
-      return [Object.assign(document.createElement('dt'), { textContent: `${s.name} ${scored[s.id].value}` }), dd]
-    }))
     show(note ?? title(card), list,
       div('solo', face(card), lens(() => zoom(card), 'Look closer')),
-      div('row', button('Share or trade', () => trade(card)), ...(card.from === 'idea' ? [] : [button('Play', () => play(card), 'main')])),
+      div('row', button('Share or trade', () => trade(card)), button('Play', () => play(card), 'main')),
       div('row', button('Wear it', () => wear(card), 'quiet'), ...(mine ? [rename] : []), remove),
-      text('Wear it lets you or your avatar try this look on, and adds its clothes to your closet.', 'hint'),
-      ...(card.from === 'idea' ? [text('Saved for ideas. To play with a rival card, win a match and choose it as your prize.', 'hint')] : []),
-      why)
+      text('Play starts a style challenge in this look, and you can change it. Wear it lets you or your avatar try it on, and adds its clothes to your closet.', 'hint'))
   }
 
   /** Who should try it on? */
@@ -306,176 +301,143 @@ export function createDeck(dialog, hooks) {
     field.focus({ preventScroll: true })
   }
 
-  /* ---------- playing: three rounds, three themes, three cards ---------- */
+  /* ---------- the style challenge: read, get dressed, meet the rival ---------- */
 
-  const playable = () => cards.filter((c) => c.from !== 'idea')
-  const same = (a, b) => encode(a) === encode(b)
   const small = (words) => Object.assign(document.createElement('small'), { textContent: words })
   const strong = (words) => Object.assign(document.createElement('b'), { textContent: words })
-  const score = () => `You ${match.won}, rival ${match.lost}`
-  let themes = null
-  let loans = []
-  let owed = null // a match that was won, until its prize is chosen
+  const record = (() => {
+    try {
+      const { best, wins } = JSON.parse(localStorage.getItem(KEY))
+      return { best: { ...best }, wins: Math.max(0, Math.floor(wins)) || 0 }
+    } catch {
+      return { best: {}, wins: 0 }
+    }
+  })()
+  let bag = []
+  function draw() {
+    if (!bag.length) bag = CHALLENGES.filter((c) => c !== game?.challenge)
+    const challenge = bag.splice(Math.floor(Math.random() * bag.length), 1)[0]
+    game = { challenge, weather: challenge.weather[Math.floor(Math.random() * challenge.weather.length)] }
+  }
 
-  /** The three themes, and the cards to play them with. */
+  function facts() {
+    const { challenge: c, weather: w } = game
+    const dl = document.createElement('dl')
+    dl.className = 'facts'
+    dl.append(...[['You are', c.role], ['Where', c.place], ['Weather', `${w.temp}, ${w.sky}`], ['Your goal', c.goal], ['Good to know', c.know]].flatMap(([name, words]) =>
+      [Object.assign(document.createElement('dt'), { textContent: name }), Object.assign(document.createElement('dd'), { textContent: words })]))
+    return dl
+  }
+
+  /** A new challenge, or one that was not played yet. card: start in this look. */
   function play(card) {
-    match = null
-    themes ??= nextThemes()
-    const own = playable()
-    // Too few cards of her own: the house lends some, the same ones until they are played.
-    while (own.length + loans.length < HAND) loans.push({ ...houseCard(themes[loans.length], 2), from: 'loan' })
-    const all = [...own, ...loans.slice(0, Math.max(0, HAND - own.length))]
-    let hand = [...new Set([...(card ? all.filter((c) => same(c, card)) : []), ...all])].slice(0, HAND)
-    const start = button('Start', () => {
-      match = { hand, themes, rivals: themes.map((t) => houseCard(t, RIVAL)), round: 0, won: 0, lost: 0, played: [], used: [] }
-      nextThemes(true)
-      themes = null
-      loans = []
-      owed = null
-      round()
-    }, 'main')
-    const picks = all.map((c) => {
-      const best = themes.map((t) => ({ t, ...suits(c, t) })).reduce((a, b) => (b.bonus > a.bonus ? b : a))
-      const b = button('', () => {
-        hand = hand.includes(c) ? hand.filter((h) => h !== c) : [...hand, c].slice(-HAND)
-        refresh()
-      }, 'pick choose')
-      const box = div('held', face(c))
-      if (c.from === 'loan') box.append(Object.assign(document.createElement('span'), { className: 'tag', textContent: 'On loan' }))
-      const note = best.bonus ? `${best.t.name} +${best.bonus}` : 'No theme'
-      b.append(box, small(note))
-      b.setAttribute('aria-label', `${describe(c)} ${note}`)
-      return b
-    })
-    function refresh() {
-      picks.forEach((b, i) => b.setAttribute('aria-pressed', hand.includes(all[i])))
-      start.disabled = hand.length < HAND
-      start.textContent = start.disabled ? `Pick ${HAND - hand.length} more` : 'Start'
+    if (!game || game.mine) draw()
+    const { challenge } = game
+    const best = Number(record.best[challenge.id]) || 0
+    const go = (timed) => () => {
+      // Rivals dress better the more often they lose.
+      game.rival ??= rivalCard(challenge, game.weather, 2 + Math.min(4, record.wins), hooks.who())
+      game.timed = timed
+      hooks.dress({ challenge, weather: game.weather, seconds: timed ? MINUTES * 60 : null }, card)
+      dialog.close()
     }
-    refresh()
-    const plan = document.createElement('ol')
-    plan.className = 'themes'
-    plan.append(...themes.map((t) => {
-      const li = document.createElement('li')
-      li.append(strong(t.name), small(upper(wants(t).join(', '))))
-      return li
-    }))
-    show('Pick your three cards', card ? () => one(card) : list,
-      text(`Three rounds, one theme each. A card scores ${CLUE} more for each thing its theme asks for.`), plan,
-      div('hand', ...picks),
-      text('These themes wait until you start, so you can dress for them and save a new card first.', 'hint'),
-      div('row', button('Go dress', () => dialog.close()), start))
+    show(challenge.name, card ? () => one(card) : list,
+      ...(card ? [div('small', face(card)), text('You start in this look, and can change all of it.', 'hint')] : []),
+      facts(),
+      text(`Dress for it with anything from the wardrobe. Then meet your rival. Both looks get up to 25 points each for creativity, weather, event, and goal.${best ? ` Your best here: ${best}.` : ''}`, 'hint'),
+      button('Another challenge', () => { draw(); play(card) }, 'quiet other'),
+      div('row', button('No timer', go(false)), button(`Start, ${MINUTES} minutes`, go(true), 'main')))
   }
 
-  function round() {
-    const { hand, themes, played, used } = match
-    const theme = themes[match.round]
-    let card = hand.find((c) => !played.includes(c))
-    const about = text('', 'bonus')
-    const picks = div('picks')
-    const buttons = hand.map((c) => {
-      const b = button('', () => { card = c; choose() }, 'pick choose')
-      const { bonus } = suits(c, theme)
-      const gone = played.includes(c)
-      b.append(div('held', face(c)), small(gone ? 'Played' : `+${bonus}`))
-      b.disabled = gone
-      b.setAttribute('aria-label', `${describe(c)} ${gone ? 'Played' : `Theme points ${bonus}`}`)
-      return b
-    })
-    function choose() {
-      hand.forEach((c, i) => buttons[i].setAttribute('aria-pressed', c === card))
-      const { met, bonus } = suits(card, theme)
-      about.textContent = met.length ? `This card has ${met.join(', ')}: +${bonus}` : 'Nothing here fits the theme: +0'
-      const why = explain(card)
-      picks.replaceChildren(...STATS.map((s) => {
-        const b = button('', () => reveal(card, s), 'stat')
-        const spent = used.includes(s.id)
-        b.append(strong(why[s.id].value), Object.assign(document.createElement('span'), { textContent: s.name }), small(spent ? 'Used' : why[s.id].why))
-        b.disabled = spent
-        return b
+  /** The same facts again while getting dressed. The clock waits. */
+  function brief() {
+    show(game.challenge.name, null, facts(), text(game.timed ? 'The clock is stopped while you read.' : 'Take your time.', 'hint'),
+      div('row', button('Stop playing', () => { hooks.quit(); dialog.close() }), button('Back to dressing', () => dialog.close(), 'main')))
+  }
+
+  function result(mine, late) {
+    game.mine = mine
+    const { challenge, weather, rival } = game
+    const [a, b] = [judge(mine, challenge, weather), judge(rival, challenge, weather)]
+    const before = Number(record.best[challenge.id]) || 0
+    const won = a.total > b.total
+    record.best[challenge.id] = Math.max(before, a.total)
+    if (won && !game.won) record.wins++
+    game.won ||= won
+    try { localStorage.setItem(KEY, JSON.stringify(record)) } catch { /* not kept, then */ }
+
+    const end = won ? 'You win' : a.total < b.total ? 'The rival wins' : 'A tie'
+    const dressed = Object.keys(mine.worn).length > 0
+    const hidden = div('card flip', div('back'), face(rival))
+    const side = (name, card, shown, { total }, save) => div('side', text(name, 'who'),
+      div('held', shown, lens(() => zoom(card, ...save('main')), `Look closer at ${name === 'You' ? 'your' : 'the rival’s'} card`)), strong(total), ...save('quiet'))
+    const table = document.createElement('table')
+    table.className = 'marks'
+    table.innerHTML = '<caption class="sr">Points out of 25</caption><thead class="sr"><tr><th>You</th><th>Mark</th><th>Rival</th></tr></thead><tbody></tbody>'
+    table.lastChild.append(...MARKS.map(({ id, name }, i) => {
+      const [x, y] = [a.marks[id].value, b.marks[id].value]
+      const row = document.createElement('tr')
+      row.style.setProperty('--i', i)
+      row.append(...[[x, x >= y], [name, false], [y, y >= x]].map(([words, best], k) => {
+        const cell = document.createElement(k === 1 ? 'th' : 'td')
+        cell.textContent = words
+        if (k !== 1) cell.style.setProperty('--part', words / 25)
+        if (best) cell.className = 'best'
+        return cell
       }))
-    }
-    choose()
-    const top = div('theme', strong(theme.name), small(`Wants ${wants(theme).join(', ')}`))
-    const later = themes.slice(match.round + 1)
-    const next = document.createElement('details')
-    next.append(Object.assign(document.createElement('summary'), { textContent: `Next: ${later.map((t) => t.name).join(', then ')}` }),
-      ...later.map((t) => text(`${t.name} wants ${wants(t).join(', ')}.`)))
-    show(`Round ${match.round + 1} of ${HAND}`, null, top, ...(later.length ? [next] : []), div('hand', ...buttons), about, picks,
-      text('Pick a card, then a number. Each card and each number works once.', 'hint'))
-    say(`${score()}. Pick a card, then a number`)
-  }
+      return row
+    }))
 
-  function reveal(mine, s) {
-    const game = match
-    const theme = game.themes[game.round]
-    const theirs = game.rivals[game.round]
-    game.played.push(mine)
-    game.used.push(s.id)
-    game.round++
-    const sum = (card) => {
-      const [{ value, why }, { met, bonus }] = [explain(card)[s.id], suits(card, theme)]
-      return { value, why, met, bonus, all: value + bonus }
+    const notes = (j) => {
+      const dl = document.createElement('dl')
+      dl.className = 'facts'
+      dl.append(...MARKS.flatMap(({ id, name }) => {
+        const { value, good, tip } = j.marks[id]
+        const dd = document.createElement('dd')
+        dd.append(good || (tip ? '' : 'Just right.'))
+        if (tip) dd.append(j === a ? Object.assign(small(tip), { className: 'tip' }) : small(`Could be better: ${tip}`))
+        return [Object.assign(document.createElement('dt'), { textContent: `${name}, ${value} of 25` }), dd]
+      }))
+      return dl
     }
-    const [a, b] = [sum(mine), sum(theirs)]
-    if (a.all > b.all) game.won++
-    if (a.all < b.all) game.lost++
-    const left = HAND - game.round
-    const over = !left || Math.abs(game.won - game.lost) > left
-    if (over && game.won > game.lost) owed = game
-    const how = a.all === b.all ? `A tie at ${a.all}.` : `${a.all} against ${b.all}. ${a.all > b.all ? 'You win this round.' : 'The rival wins this round.'}`
-    const end = game.won > game.lost ? 'You win the match!' : game.won < game.lost ? 'The rival wins the match.' : 'The match is a draw.'
-    const tally = (who, t) => {
-      const box = div('tally', text(who), strong(t.all), small(`${s.name} ${t.value}, theme +${t.bonus}`), small(t.why), small(t.met.length ? `Has ${t.met.join(', ')}` : 'Nothing for the theme'))
-      if (t.all === Math.max(a.all, b.all)) box.classList.add('best')
-      return box
+    // The colors she wore, from the largest piece down.
+    const colors = (card, j) => {
+      const big = ['dress', 'outer', 'top', 'bottom', 'shoes', 'bag', 'scarf', 'hat'].map((s) => card.worn[s]).filter(Boolean).slice(0, 6)
+      const dots = div('dots', ...big.map((id) => {
+        const i = document.createElement('i')
+        i.style.background = css(card.looks[id].color, card.looks[id].shade)
+        i.title = ITEMS.get(id).name
+        return i
+      }))
+      dots.setAttribute('aria-hidden', true)
+      return div('lesson', dots, strong(`Your colors: ${SCHEMES[j.scheme].name}`), text(SCHEMES[j.scheme].why))
     }
-    const hidden = div('card flip', div('back'), face(theirs))
-    const next = !over ? button('Next round', round, 'main') : game.won > game.lost ? button('Choose your prize', () => prize(game), 'main') : button('Play again', () => play(), 'main')
-    show(`You ${game.won}, rival ${game.lost}`, null,
-      div('theme', strong(theme.name)),
+    const best = MARKS.reduce((m, n) => (a.marks[n.id].value > a.marks[m.id].value ? n : m))
+    const theirs = document.createElement('details')
+    theirs.append(Object.assign(document.createElement('summary'), { textContent: 'What the judges said about the rival' }), notes(b))
+    const next = button('Next challenge', () => play(), 'main')
+    show(`${end}, ${a.total} to ${b.total}`, null,
+      text(`${late ? 'Time is up. ' : ''}${challenge.name}: ${challenge.goal[0].toLowerCase()}${challenge.goal.slice(1)}.`, 'hint'),
       div('table',
-        div('side', div('held', face(mine), lens(() => zoom(mine), 'Look closer at your card')), tally('You', a)),
-        div('side', div('held', hidden, lens(() => zoom(theirs, saver(theirs, 'main')), "Look closer at the rival's card")), tally('Rival', b), saver(theirs, 'quiet'))),
-      text(over ? `${how} ${end}` : how, 'result'),
-      div('row', ...(over && !owed ? [button('My cards', list)] : []), next))
-    view.classList.add('mid')
-    say(over ? `${how} ${end}` : how)
+        side('You', mine, face(mine), a, (cls) => (dressed ? [saver(mine, cls, 'me')] : [])),
+        side('Rival', rival, hidden, b, (cls) => [saver(rival, cls)])),
+      table,
+      ...(dressed ? [text(`${a.total > before && before ? `A new best for you, up from ${before}. ` : ''}Your strongest point: ${best.name.toLowerCase()}.`, 'result')] : []),
+      heading3('What the judges said'), notes(a),
+      ...(dressed ? [colors(mine, a)] : []), theirs,
+      div('row', button('Improve my look', () => {
+        hooks.dress({ challenge, weather, seconds: game.timed ? MINUTES * 60 : null }, mine)
+        dialog.close()
+      }), next))
+    say(`${late ? 'Time is up. ' : ''}${end}. You have ${a.total} points and the rival ${b.total}.`)
     hidden.offsetWidth // so that it is seen turning over
     hidden.classList.add('open')
-    next.focus({ preventScroll: true })
   }
+  const heading3 = (words) => Object.assign(document.createElement('h3'), { textContent: words })
 
-  /** The winner keeps one of the rival's cards that were played, to play with. */
-  function prize(game) {
-    const seen = game.rivals.slice(0, game.round)
-    let pick = seen[0]
-    const buttons = seen.map((c) => {
-      const b = button('', () => { pick = c; mark() }, 'pick choose')
-      b.append(div('held', face(c)), small(title(c)))
-      b.setAttribute('aria-label', describe(c))
-      return b
-    })
-    const mark = () => buttons.forEach((b, i) => b.setAttribute('aria-pressed', seen[i] === pick))
-    mark()
-    const take = button('Keep this card', () => {
-      const at = find(pick)
-      if (at < 0 && isFull(cards)) return say('Your collection is full. Remove a card first, or choose one you saved for ideas.', true)
-      if (at >= 0) cards.splice(at, 1)
-      owed = null
-      const won = { ...pick, from: 'rival' }
-      cards.unshift(won)
-      const ok = store()
-      one(won, 'This card is yours')
-      say(ok ? `${title(won)} is yours to play` : 'This browser is not storing data, so the card will be gone when you close the page.', !ok)
-    }, 'main')
-    show('You win!', list, text("Choose one of the rival's cards. It joins your cards, and you can play it in the next match."), div('hand won', ...buttons),
-      div('row', button('Look closer', () => zoom(pick)), take))
-    view.classList.add('mid')
-  }
-
+  dialog.addEventListener('close', () => hooks.closed())
   back.addEventListener('click', () => goBack?.())
   dialog.querySelector('#deck-close').addEventListener('click', () => dialog.close())
   hooks.count(cards.length)
-  return { list, keep, wear: hooks.wear, get open() { return dialog.open }, get current() { return current } }
+  return { list, keep, play: () => play(), brief, result, wear: hooks.wear, get open() { return dialog.open }, get current() { return current } }
 }
