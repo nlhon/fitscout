@@ -7,6 +7,7 @@ import { createArc } from './arc.js'
 import { createPalette } from './palette.js'
 import { createClosetRoom } from './closet-room.js'
 import { createDeck } from './deck.js'
+import { createMaker } from './photo.js'
 import { cleanLook, cleanPerson, decorateCards, defaultLook, makeCard } from './cards.js'
 
 const $ = (id) => document.getElementById(id)
@@ -16,7 +17,7 @@ const [room, stage, avatar, rail, cast, closet, grip, tabs, chips, grid, editor,
 /* ---------- state: character, clothes and closet only, kept in this browser ---------- */
 
 const KEY = 'dressing-room-v1'
-const state = { ...cleanPerson({}), worn: {}, looks: {}, owned: [], decor: plainDecor(), tipSeen: false, swiped: false, dragged: false }
+const state = { ...cleanPerson({}), worn: {}, looks: {}, owned: [], me: null, decor: plainDecor(), tipSeen: false, swiped: false, dragged: false }
 let tab = 0
 let group = null // null = all
 let editing = null // item id
@@ -59,6 +60,7 @@ function restore() {
     if (clean) state.looks[id] = clean
   }
   Object.assign(state, cleanPerson(saved))
+  if (saved.me?.skin) state.me = cleanPerson(saved.me)
   // Saves from before the store: what she wore or had colored is hers.
   if (Array.isArray(saved.owned)) state.owned = [...new Set(saved.owned.filter((id) => ITEMS.has(id)))]
   else state.owned = FIRST_CLOSET
@@ -127,7 +129,9 @@ function place(k, x, y) {
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="plus" d="M12 6v12M6 12h12"/><path class="tick" d="M6 12.5l4 4 8-9"/></svg>'
 const PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4.2L16.2 4.6a1.6 1.6 0 0 1 2.3 0l.9.9a1.6 1.6 0 0 1 0 2.3L9.2 18Z"/><path d="M14.4 6.4l3.2 3.2"/></svg>'
 
-const person = () => ({ who: state.who, hair: state.hair, dye: state.dye })
+const person = () => cleanPerson(state)
+const same = (a, b) => !!a && !!b && ['who', 'hair', 'dye', 'skin'].every((k) => a[k] === b[k])
+const isMe = () => same(state.me, person())
 function paintAvatar() {
   const names = RAIL_ORDER.filter((s) => state.worn[s]).map((s) => ITEMS.get(state.worn[s]).name)
   avatar.setAttribute('aria-label', names.length ? `Avatar wearing ${names.join(', ')}` : 'Avatar in a plain base layer')
@@ -187,17 +191,23 @@ function renderMe() {
   drawFace($('me').firstElementChild, person(), 1.1)
   if (panel !== 'me') return
   if (!cast.children.length) {
-    cast.innerHTML = CHARACTERS.map((c) => face('who', c.id, '', c.look)).join('')
+    cast.innerHTML = '<button type="button" data-who="me"><canvas width="132" height="132"></canvas><span></span></button>' + CHARACTERS.map((c) => face('who', c.id, '', c.look)).join('')
     $('hair').innerHTML = HAIR.map((h) => face('hair', h.id, h.name)).join('')
     $('dyes').innerHTML = [{ id: '', name: 'Natural' }, ...HAIR_COLORS].map((h) => `<button type="button" class="paint" data-dye="${h.id}" aria-label="${h.name}"></button>`).join('')
   }
   const c = CHARACTERS.find((p) => p.id === state.who)
-  for (const b of cast.children) {
-    b.setAttribute('aria-pressed', b.dataset.who === state.who)
+  const me = cast.children[0]
+  me.classList.toggle('new', !state.me)
+  me.setAttribute('aria-label', state.me ? 'Me. Tap again to change.' : 'Make an avatar of me from a photo')
+  me.lastChild.textContent = 'Me'
+  me.setAttribute('aria-pressed', isMe())
+  if (state.me) drawFace(me.firstChild, state.me)
+  for (const b of [...cast.children].slice(1)) {
+    b.setAttribute('aria-pressed', b.dataset.who === state.who && !state.skin)
     drawFace(b.firstChild, cleanPerson({ who: b.dataset.who }))
   }
   for (const b of $('hair').children) {
-    b.hidden = b.dataset.hair === 'scarf' && !c.scarf
+    b.hidden = (b.dataset.hair === 'scarf' && (!c.scarf || !!state.skin)) || (b.dataset.hair === 'own' && !!state.skin)
     b.setAttribute('aria-pressed', b.dataset.hair === state.hair)
     if (!b.hidden) drawFace(b.firstChild, cleanPerson({ ...person(), hair: b.dataset.hair }))
   }
@@ -210,7 +220,9 @@ function renderMe() {
   $('bare').disabled = !state.worn.hat && state.hair !== 'scarf'
 }
 function restylePerson(patch, text) {
+  const mine = isMe() && !patch.who
   Object.assign(state, cleanPerson({ ...person(), ...patch }))
+  if (mine) state.me = person()
   paintAvatar()
   renderMe()
   save()
@@ -292,7 +304,8 @@ function changed() {
   save()
 }
 
-const become = (who) => restylePerson({ who }, CHARACTERS.find((c) => c.id === who).look)
+// Someone else: the player's own skin and hair do not go along.
+const become = (who) => restylePerson(state.skin ? { who, skin: null, hair: 'own', dye: null } : { who }, CHARACTERS.find((c) => c.id === who).look)
 
 /* ---------- swipe the figure to mix and match ---------- */
 
@@ -518,21 +531,39 @@ const closetRoom = createClosetRoom({ stage, scene: $('scene'), avatar, layer: $
 /* ---------- cards ---------- */
 
 const deck = createDeck($('deck'), {
-  wear(card) {
-    Object.assign(state, cleanPerson(card))
+  // Trying on in the mirror sense: on the player's own avatar, on the one in the closet, or as on the card.
+  choices: () => [
+    { on: 'me', name: 'Me', about: state.me ? 'Your photo avatar' : 'Make an avatar from your photo first' },
+    ...(isMe() ? [] : [{ on: 'avatar', name: 'My avatar', about: 'Her face and hair stay, only the clothes change' }]),
+    { on: 'card', name: 'The whole look', about: 'Face, hair and clothes, as on the card' },
+  ],
+  wear(card, on) {
+    if (on === 'me' && !state.me) return maker.open(null, () => deck.wear(card, 'me'))
+    if (on !== 'avatar') Object.assign(state, on === 'me' ? state.me : cleanPerson(card))
     state.worn = { ...card.worn }
     own(Object.values(card.worn))
     Object.assign(state.looks, structuredClone(card.looks))
     renderGrid()
     changed()
     renderMe()
-    if (home) closetRoom.render()
+    home ? closetRoom.render() : goHome()
     say('Wearing the look from this card')
   },
   count(n) {
     $('cards-open').textContent = n ? `Cards ${n}` : 'Cards'
   },
 })
+
+/* ---------- the player as an avatar ---------- */
+
+const maker = createMaker($('maker'), {
+  done(made) {
+    state.me = made
+    restylePerson(made, 'This is you')
+    if (home) closetRoom.render()
+  },
+})
+
 $('cards-open').addEventListener('click', () => { hideTip(false); deck.list() })
 $('keep').addEventListener('click', () => {
   hideTip(false)
@@ -607,7 +638,10 @@ rail.addEventListener('click', (e) => {
 rail.addEventListener('scroll', () => hideTip(false))
 cast.addEventListener('click', (e) => {
   const b = e.target.closest('button')
-  if (b) become(b.dataset.who)
+  if (!b) return
+  if (b.dataset.who !== 'me') return become(b.dataset.who)
+  if (!state.me || isMe()) return maker.open(state.me)
+  restylePerson(state.me, 'This is you')
 })
 const onFigure = (e) => {
   const box = avatar.getBoundingClientRect()
@@ -686,7 +720,7 @@ $('off').addEventListener('click', () => {
   if (home) closetRoom.render()
   say(`${it.name} off`)
 })
-addEventListener('keydown', (e) => e.key === 'Escape' && !deck.open && (editing ? closeEditor() : panel ? closeSheet() : home || leaveStore(false)))
+addEventListener('keydown', (e) => e.key === 'Escape' && !deck.open && !maker.isOpen && (editing ? closeEditor() : panel ? closeSheet() : home || leaveStore(false)))
 
 // The store opens taller by tapping or dragging its handle.
 function stretch(tall) {

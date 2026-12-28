@@ -1,5 +1,5 @@
 // Loads the PNG slots and tints them. One grey drawing gives every color.
-import { CANVAS, CHARACTERS, DECOR, decorParts, DRAW_ORDER, FABRICS, FIGURE, HAIR, HAIR_COLORS, HEAD_SPOTS, ITEMS, PRINTS, ROOM } from './catalog.js'
+import { CANVAS, CHARACTERS, DECOR, decorParts, DRAW_ORDER, FABRICS, FIGURE, HAIR, HAIR_COLORS, HEAD_SPOTS, ITEMS, PRINTS, ROOM, SKINS } from './catalog.js'
 import { rgb } from './color.js'
 
 const ROOT = `${import.meta.env.BASE_URL}wardrobe/`
@@ -192,6 +192,57 @@ function fitted(art, canvas, [cx, cy, left, right, tall, turn], size, turned = f
   return { x: 0, y: 0, w, h, canvas: c }
 }
 
+// A face or body in another skin color. Shadows, lips and blush keep their
+// difference from the skin; whites, eyes and gold are left alone.
+const tones = { full: new Map(), small: new Map() }
+function toned(art, painted, skin, key, name, size) {
+  if (!art || !skin) return art
+  const kept = tones[size < 1 ? 'small' : 'full']
+  const hit = kept.get(key)
+  if (hit) return hit
+  let { width, height, data } = art.data
+  const canvas = makeCanvas(width * size, height * size)
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (size < 1) {
+    ({ width, height } = canvas)
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(art.canvas, 0, 0, width, height)
+    data = ctx.getImageData(0, 0, width, height).data
+  }
+  const lum = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11
+  const sat = (r, b) => (r - b) / Math.max(1, r)
+  const hue = (r, g, b) => (r - g) / Math.max(1, r - b)
+  const ramp = (a, b, v) => Math.min(1, Math.max(0, (v - a) / (b - a)))
+  const body = name === 'body'
+  // A body's skin as it was painted: the middle one of all skin-like colors.
+  const found = [[], [], []]
+  const step = 4 * (size < 1 ? 3 : 37)
+  if (body) for (let p = 0; p < data.length; p += step)
+    if (data[p + 3] > 200 && data[p] > data[p + 1] && data[p + 1] > data[p + 2] && sat(data[p], data[p + 2]) > 0.08) for (let i = 0; i < 3; i++) found[i].push(data[p + i])
+  const from = !found[0].length ? painted : found.map((list) => list.sort((a, b) => a - b)[list.length >> 1])
+  const [base, own, tint] = [lum(from), sat(from[0], from[2]), hue(...from)]
+  const rest = 0.7 * Math.min(1, Math.max(0.3, lum(skin) / base)) // softer blush on darker skin
+  const out = new ImageData(new Uint8ClampedArray(data), width, height)
+  for (let p = 0; p < data.length; p += 4) {
+    const [r, g, b] = [data[p], data[p + 1], data[p + 2]]
+    if (!data[p + 3] || r < g || r < b) continue
+    const s = sat(r, Math.min(g, b))
+    const w = body ? ramp(0.035, 0.07, s) : ramp(own * 0.2, own * 0.45, s) * Math.max(1 - ramp(own + 0.25, own + 0.4, s), ramp(tint - 0.1, tint, hue(r, g, b))) * (s < 0.24 ? 1 : ramp(tint - 0.22, tint - 0.1, hue(r, g, b)))
+    if (!w) continue
+    const t = (r * 0.3 + g * 0.59 + b * 0.11) / base
+    for (let i = 0; i < 3; i++) {
+      const lit = t <= 1 ? skin[i] * t : skin[i] + (255 - skin[i]) * Math.min(1, (t - 1) * 0.8)
+      const v = lit + (data[p + i] - from[i] * t) * rest
+      out.data[p + i] = data[p + i] + (v - data[p + i]) * w
+    }
+  }
+  ctx.putImageData(out, 0, 0)
+  const made = { ...art, canvas }
+  kept.set(key, made)
+  if (kept.size > (size < 1 ? 30 : 4)) kept.delete(kept.keys().next().value)
+  return made
+}
+
 // Her own hair in another color: everything in the picture that is not face.
 function redyed(head, face, color) {
   const { width, height, data } = head.data
@@ -220,15 +271,15 @@ function redyed(head, face, color) {
 }
 
 // The pictures of a person's body, face and hair, by their place in DRAW_ORDER.
-// person: { who, hair, dye }, where hair is an id from HAIR and dye from
-// HAIR_COLORS, or null for her own color.
+// person: { who, hair, dye, skin }, where hair is an id from HAIR, dye from
+// HAIR_COLORS and skin from SKINS, or null for her own color.
 // small: a quarter of the size, for thumbnails. Few full-size ones are kept,
 // because phones have little memory for pictures.
 const heads = { full: new Map(), small: new Map() }
-function parts({ who, hair = 'scarf', dye: tone = null }, small = false) {
+function parts({ who, hair = 'scarf', dye: tone = null, skin = null }, small = false) {
   const kept = heads[small ? 'small' : 'full']
-  const key = `${who}|${hair}|${tone}`
-  const hit = kept.get(key) ?? makeParts(who, hair, tone, small ? 0.25 : 1).then((made) => {
+  const key = `${who}|${hair}|${tone}|${skin}`
+  const hit = kept.get(key) ?? makeParts(who, hair, tone, skin, small ? 0.25 : 1).then((made) => {
     if (Object.values(made).includes(null)) kept.delete(key) // a file is missing: try again
     return made
   })
@@ -238,11 +289,13 @@ function parts({ who, hair = 'scarf', dye: tone = null }, small = false) {
   if (kept.size > (small ? 24 : 3)) kept.delete(kept.keys().next().value)
   return hit
 }
-async function makeParts(who, hair, tone, size) {
+async function makeParts(who, hair, tone, skinId, size) {
   const c = character(who)
   const color = HAIR_COLORS.find((h) => h.id === tone)?.rgb
   const of = (f) => drawing(`avatar/${who}/${f}`)
-  const body = await of('body')
+  const flesh = SKINS.find((s) => s.id === skinId)?.rgb
+  const inSkin = (art, name) => toned(art, c.skin, flesh, `${who}|${name}|${skinId}`, name, size)
+  const body = inSkin(await of('body'), 'body')
   if (hair === 'scarf' || hair === 'own') {
     let [head, back] = await Promise.all([of(hair === 'own' && c.scarf ? 'loose' : 'head'), c.hairBack ? of('hair-back') : undefined])
     if (color && head && hair === 'own') {
@@ -257,7 +310,7 @@ async function makeParts(who, hair, tone, size) {
   const [face, front, back, skin] = await Promise.all([of('face'), drawing(file), side && !style.sideBack ? undefined : drawing(`${file}.back`), style.skin ? drawing(`${file}.skin`) : undefined])
   const fit = side || (style.sheet ? c.fit : c.hair)
   const wear = (art, tint = color ?? c.color) => art && fitted(art, dye(art.data.data, art.data.width, art.data.height, tint), fit, size, style.sheet && !side && c.turned)
-  return { 'avatar/body': body, 'avatar/head': face, 'avatar/hair': wear(front), 'avatar/hair-back': wear(back), 'avatar/parting': wear(skin, c.skin) }
+  return { 'avatar/body': body, 'avatar/head': inSkin(face, 'face'), 'avatar/hair': wear(front), 'avatar/hair-back': wear(back), 'avatar/parting': wear(skin, flesh ?? c.skin) }
 }
 
 /** The part of the 1000 x 2240 canvas an item covers on this character. */

@@ -75,6 +75,19 @@ export const HAIR = [
   { id: 'crop', name: 'Short curls', sheet: true, side: true },
   { id: 'knots', name: 'Bantu knots', sheet: true, side: true, skin: true },
 ]
+// Skin colors for an avatar made to look like the player. Only add to the end.
+export const SKINS = [
+  { id: 'porcelain', name: 'Porcelain', rgb: [250, 226, 212] },
+  { id: 'fair', name: 'Fair', rgb: [245, 209, 186] },
+  { id: 'light', name: 'Light', rgb: [238, 190, 160] },
+  { id: 'golden', name: 'Golden', rgb: [232, 176, 128] },
+  { id: 'tan', name: 'Tan', rgb: [212, 150, 106] },
+  { id: 'caramel', name: 'Caramel', rgb: [192, 124, 86] },
+  { id: 'bronze', name: 'Bronze', rgb: [164, 100, 68] },
+  { id: 'brown', name: 'Brown', rgb: [132, 78, 54] },
+  { id: 'deep', name: 'Deep', rgb: [102, 60, 44] },
+  { id: 'ebony', name: 'Ebony', rgb: [76, 46, 38] },
+]
 export const HAIR_COLORS = [
   { id: 'black', name: 'Black', rgb: [46, 41, 42] },
   { id: 'brown', name: 'Brown', rgb: [104, 66, 46] },

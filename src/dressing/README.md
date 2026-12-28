@@ -63,6 +63,17 @@ how exaggerated it is, `HANGS` and `BENDS` place the arms, and `FRONT_LEG` and
 If you redraw the figure, `LEG_OUT` and `LEG_IN` in the art script show the leg
 outline that the placeholder trousers, tights and boots are cut to cover.
 
+## The player as an avatar
+
+**Me** in the character sheet, and **Wear it** on a card, open `photo.js`. It
+picks the closest face, hair and colors from the art above, so the avatar always
+matches the game. It does not draw a new face. Skin colors are `SKINS` in
+`catalog.js`; `toned()` in `art.js` recolors `face.png` and `body.png`.
+
+As a Claude artifact with the `sample` capability (images on), the photo is sent
+to Claude once and the screen says so. Anywhere else the colors are guessed on
+the phone and the photo goes nowhere. The photo is never stored.
+
 ## Cards
 
 A card holds a character with her hair, an outfit and a name. It is shown in the
@@ -89,6 +100,7 @@ The stacking order is `DRAW_ORDER` in `catalog.js`.
 
 ## Data
 
-No account and no network calls beyond the page's own files. The character,
+No account and no network calls beyond the page's own files, except the photo
+match described above when Claude is available. The character,
 the clothes, the closet and which tips were seen are kept in this browser's local storage.
 So are saved cards. Card names are picked from a list, never typed.

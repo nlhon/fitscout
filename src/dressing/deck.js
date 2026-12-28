@@ -3,7 +3,7 @@ import { STATS, closeUp, decode, describe, encode, houseCard, isFull, loadCards,
 
 const ROUNDS = 3
 
-/** hooks: wear(card) put a card's look on, count(n) cards changed. */
+/** hooks: wear(card, on) put a card's look on, choices() who can wear it, count(n) cards changed. */
 export function createDeck(dialog, hooks) {
   const cards = loadCards()
   const view = dialog.querySelector('#deck-view')
@@ -193,9 +193,20 @@ export function createDeck(dialog, hooks) {
     show(note ?? title(card), list,
       div('solo', face(card), lens(() => zoom(card), 'Look closer')),
       div('row', button('Share or trade', () => trade(card)), button('Play', () => play(card), 'main')),
-      div('row', button('Wear it', () => { dialog.close(); hooks.wear(card) }, 'quiet'), ...(mine ? [rename] : []), remove),
-      text('Wear it turns your avatar into this look, hair and all, and adds its clothes to your closet.', 'hint'),
+      div('row', button('Wear it', () => wear(card), 'quiet'), ...(mine ? [rename] : []), remove),
+      text('Wear it lets you or your avatar try this look on, and adds its clothes to your closet.', 'hint'),
       why)
+  }
+
+  /** Who should try it on? */
+  function wear(card) {
+    const go = (on) => () => { dialog.close(); hooks.wear(card, on) }
+    show('Who is trying it on?', () => one(card), div('small', face(card)),
+      div('stack', ...hooks.choices().map(({ on, name, about }) => {
+        const b = button(name, go(on), on === 'me' ? 'main tall' : 'tall')
+        b.append(Object.assign(document.createElement('small'), { textContent: about }))
+        return b
+      })))
   }
 
   /** Keeps a look as a card and shows it. */
@@ -352,5 +363,5 @@ export function createDeck(dialog, hooks) {
   back.addEventListener('click', () => goBack?.())
   dialog.querySelector('#deck-close').addEventListener('click', () => dialog.close())
   hooks.count(cards.length)
-  return { list, keep, get open() { return dialog.open }, get current() { return current } }
+  return { list, keep, wear: hooks.wear, get open() { return dialog.open }, get current() { return current } }
 }

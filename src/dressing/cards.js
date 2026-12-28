@@ -1,5 +1,5 @@
 // A finished look as a card: its name, points, trade code and picture.
-import { CHARACTERS, CONFLICTS, HAIR, HAIR_COLORS, ITEMS, PRINTS } from './catalog.js'
+import { CHARACTERS, CONFLICTS, HAIR, HAIR_COLORS, ITEMS, PRINTS, SKINS } from './catalog.js'
 import { PAINTS, isColor, swatch } from './color.js'
 import { drawPortrait, makeCanvas, plainDecor } from './art.js'
 
@@ -35,10 +35,13 @@ export function cleanLook(id, look) {
 }
 
 /** Someone's hair, tidied: only what the lists know, and no scarf on those who never had one. */
-export function cleanPerson({ who, hair, dye }) {
+export function cleanPerson({ who, hair, dye, skin }) {
   const c = CHARACTERS.find((p) => p.id === who) ?? CHARACTERS[0]
-  const style = HAIR.some((h) => h.id === hair) && (hair !== 'scarf' || c.scarf) ? hair : 'own'
-  return { who: c.id, hair: style, dye: style !== 'scarf' && HAIR_COLORS.some((h) => h.id === dye) ? dye : null }
+  const tone = SKINS.some((s) => s.id === skin) ? skin : null
+  let style = HAIR.some((h) => h.id === hair) && (hair !== 'scarf' || c.scarf) ? hair : 'own'
+  // Her own hair is painted together with her own skin, so another skin color needs another hairstyle.
+  if (tone && (style === 'own' || style === 'scarf')) style = 'waves'
+  return { who: c.id, skin: tone, hair: style, dye: style !== 'scarf' && HAIR_COLORS.some((h) => h.id === dye) ? dye : null }
 }
 
 export function makeCard(person, worn, lookOf, name = newName()) {
@@ -55,7 +58,7 @@ const sum = (text) => {
 }
 // Codes from before hairstyles have no hair in them: she is as she was painted.
 const asPainted = (who) => (CHARACTERS.find((c) => c.id === who).scarf ? 'scarf' : 'own')
-const hairCode = ({ who, hair, dye }) => (hair === asPainted(who) && !dye ? [] : [hair, dye])
+const hairCode = ({ who, hair, dye, skin }) => (skin ? [hair, dye, skin] : hair === asPainted(who) && !dye ? [] : [hair, dye])
 export function encode(card) {
   const items = Object.values(card.worn).sort().map((id) => {
     const l = card.looks[id]
@@ -69,7 +72,7 @@ export function decode(text) {
   const m = /LOOK\.([\w-]{20,4000})\.([a-z0-9]{4})/.exec(String(text).replace(/\s+/g, ''))
   if (!m || sum(m[1]) !== m[2]) return null
   try {
-    const [who, name, items, hair, dye] = JSON.parse(atob(m[1].replaceAll('-', '+').replaceAll('_', '/')))
+    const [who, name, items, hair, dye, skin] = JSON.parse(atob(m[1].replaceAll('-', '+').replaceAll('_', '/')))
     if (!CHARACTERS.some((c) => c.id === who) || !(name[0] in FIRST) || !(name[1] in LAST)) return null
     const [worn, looks] = [{}, {}]
     for (const [id, color, shade, fabric, print, over] of items) {
@@ -79,7 +82,7 @@ export function decode(text) {
       worn[slot] = id
       looks[id] = look
     }
-    return Object.keys(worn).length ? { ...cleanPerson({ who, hair: hair ?? asPainted(who), dye }), worn, looks, name: [+name[0], +name[1]] } : null
+    return Object.keys(worn).length ? { ...cleanPerson({ who, hair: hair ?? asPainted(who), dye, skin }), worn, looks, name: [+name[0], +name[1]] } : null
   } catch {
     return null
   }
