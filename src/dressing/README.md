@@ -8,6 +8,22 @@ with every item: tap to try on, `+` to add to the closet, **Wear it** to keep
 what is being tried on. **Decorate** changes the room, and the round picture
 opens characters, hairstyles and hair colors.
 
+## Women and men
+
+One store with two departments. `CLOSET` in `catalog.js` is the women's,
+`CLOSET_MEN` the men's, and each has its own racks (`RACKS`, `RACKS_MEN`) and first
+closet. The switch at the top of the store and in the character sheet changes the
+department and who is dressed; `cross()` in `main.js` puts one side's person and
+outfit aside and brings back the other's. Points, levels and decoration are shared.
+
+- Clothes never mix: `fits(id, him)` says whether a piece belongs to a side. Pieces
+  listed with `shared()` are in both departments.
+- Characters with `him: true` share one male body. They have only their own hair so
+  far, and a photo avatar uses the women's faces.
+- Men's looks at the end of `OUTFITS` open at the same levels as the women's. Only
+  pieces with `star: true` are designer pieces.
+- `HIS` in `judge.js` holds the rules that differ in menswear, such as black tie.
+
 ## Replacing the placeholder art
 
 Every picture is a transparent PNG in `public/wardrobe`. Save yours over the
@@ -22,10 +38,12 @@ placeholder with the same name; no code changes are needed.
 | `hair/<style>.png`, `<style>.back.png` | A hairstyle in greys, in front of the face and behind the body. Drawn 1000 wide for a head facing forward, eyes at 500, 300. **Grey 190** becomes the hair color. |
 | `hair/<style>.skin.png` | The skin that shows in the partings, in greys, for styles with `skin: true`. |
 | `avatar/<character>/hair-back.png` | Her own hair behind the body, for characters with `hairBack: true`. |
-| `avatar/tuck-mask.png` | Any solid shape. Tops are erased here when tucked in. Redraw it if your figure has a different pose. |
+| `avatar/tuck-mask.png`, `him-tuck-mask.png` | Any solid shape. Tops are erased here when tucked in. Redraw it if your figure has a different pose. |
 | `items/<id>.png` | The clothing item, in greys. This is the part that gets tinted. |
 | `items/<id>.detail.png` | Optional. Buttons, soles, buckles: drawn on top in their own colors. |
-| `items/<id>.back.png` | Optional, greys, for outerwear and dresses. The part behind the figure, such as a coat lining or a train. |
+| `items/<id>.back.png` | Optional, greys, for outerwear, dresses and men's collars. The part behind the figure, such as a coat lining or a train. |
+| `items/<id>.cut.png` | Menswear, for pieces with `cut: true`. Any solid shape: the body is erased here, so that no skin shows beside a sleeve, a leg or a shoe. |
+| `items/<id>.skin.png` | Sandals with `skin: true`: the bare foot between the straps, in greys. Grey 190 becomes the skin color. |
 | `items/<id>.pair.png`, `.pair.detail.png` | Shoes only: a pair seen from the side, for the closet shelf and the store. Any size. |
 | `prints/<name>.png` | A repeating transparent tile in its own colors, laid over the tinted cloth. |
 | `rooms/<part>.png` | The closet in see-through layers of the same size, 3:4. `wall`, `floor`, `inside` and `furniture` are in greys and take any color; the others keep theirs. `paper-*` and `rug-*` are choices. |

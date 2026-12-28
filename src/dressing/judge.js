@@ -1,7 +1,7 @@
 // How a look is judged for a challenge: four marks out of 25. Every point that is
 // lost has a reason, and every reason can be explained and put right, in the
 // voice of a stylist who teaches. No pictures here, so it can be tuned alone.
-import { CLOSET, CONFLICTS, FABRICS, ITEMS, PRINTS } from './catalog.js'
+import { CLOSET, CLOSET_MEN, CONFLICTS, FABRICS, fits, isHim, ITEMS, PRINTS } from './catalog.js'
 import { colorName, swatch } from './color.js'
 import { isOpen } from './designer.js'
 
@@ -48,6 +48,16 @@ const FACTS = {
   'shield-shades': [0, 1.7, 'statement playful shades'], 'round-glasses': [0, 2.1, ''], 'cat-sunglasses': [0, 2, 'playful shades'],
   'opera-gloves': [1, 3.4, 'statement'], 'corset-belt': [0.4, 2.5, 'statement tailored'], 'chain-belt': [0, 2.4, ''], 'slim-belt': [0, 2.1, 'tailored'],
   'neck-scarf': [1, 2.1, 'romantic'], fishnets: [0.3, 1.9, 'playful'], tights: [1, 2.2, ''],
+  // Menswear.
+  'crew-tee': [1.4, 1.1, ''], 'boxy-crew': [1.6, 1, ''], 'rolled-shirt': [2, 2.7, 'tailored'], 'camp-shirt': [1.3, 1.8, 'romantic'], 'leaf-shirt': [1.4, 2.2, 'statement playful'], 'knit-polo': [1.8, 2.2, 'romantic'],
+  'roll-neck': [3.8, 2.8, 'tailored'], 'track-top': [3.4, 1.3, 'playful'], 'indigo-jeans': [2.4, 1.9, ''], 'washed-jeans': [2.4, 1.8, ''], 'damask-jeans': [2.4, 2.2, 'statement'], 'crease-chinos': [2.2, 2.4, 'tailored'],
+  'flannel-trousers': [2.7, 2.6, 'tailored'], 'wide-pleats': [2.3, 2.7, 'tailored'], 'pleated-navy': [2.4, 2.7, 'tailored'], 'pleated-brown': [2.4, 2.7, 'tailored'], 'tapered-trousers': [2.4, 2.6, 'tailored'], 'field-cargos': [2.4, 1.2, 'playful'],
+  'work-trousers': [2.4, 1.4, ''], 'chino-shorts': [0.6, 1.5, 'tailored'], 'pleated-shorts': [0.6, 1.7, 'tailored'], 'peak-blazer': [2.6, 3.2, 'statement tailored'], 'double-blazer': [2.8, 3.4, 'tailored'], 'zip-jacket': [3, 3.1, 'statement tailored'],
+  'slim-trousers': [2.3, 3, 'tailored'], 'double-trousers': [2.4, 3.2, 'tailored'], 'zip-suit-trousers': [2.4, 3, 'tailored'], 'suede-trucker': [3, 1.9, ''], 'chore-jacket': [2.8, 1.5, 'playful'], 'racing-bomber': [3.4, 2, 'statement'],
+  'biker-jacket': [3.2, 2.1, 'statement'], 'cloud-puffer': [4.9, 1.9, 'statement playful'], 'swirl-shirt': [1.2, 2.5, 'statement romantic'], 'court-sneakers': [1, 1.7, ''], 'low-tops': [1, 1.2, ''], 'retro-sneakers': [1, 1.2, 'playful'],
+  'trail-runners': [1.1, 0.9, 'playful'], 'suede-sneakers': [1, 1.3, 'playful'], 'stripe-sneakers': [1, 1.3, ''], 'penny-loafers': [1, 2.7, 'tailored'], 'bit-loafers': [1, 2.9, 'tailored'], 'derby-shoes': [1.1, 3.2, 'tailored'],
+  'chelsea-boots': [1.6, 2.8, 'boots tailored'], 'lug-boots': [2, 1.9, 'boots statement'], 'slide-sandals': [0.2, 0.8, 'open'], 'fisherman-sandals': [0.3, 1.3, 'open'], 'sling-bag': [0, 1.8, 'playful'], 'box-chain': [0, 2.3, ''],
+  'steel-watch': [0, 2.6, 'tailored'], 'cord-bracelet': [0, 1.8, 'playful'], 'dress-belt': [0, 2.5, 'tailored'],
 }
 // What a fabric does to the warmth and to how dressy it is.
 const CLOTH = {
@@ -156,7 +166,7 @@ function read(card) {
     polish: 0.55 * clamp((dressy - 1) / 2) + (has('bag') ? 0.15 : 0) + (extras >= 1 && extras <= 3 ? 0.15 : 0) + 0.15 * SCHEMES[scheme].fit,
   }
   for (const id of Object.keys(moods)) moods[id] = pieces.length ? clamp(moods[id]) : 0
-  return { pieces, has, share, count, scheme, prints, spread, statements, extras, dressy, missing, bright, moods, warm: pieces.reduce((t, p) => t + p.warm, 0), cloth: [...new Set(pieces.map((p) => p.look.fabric))] }
+  return { him: isHim(card.who), pieces, has, share, count, scheme, prints, spread, statements, extras, dressy, missing, bright, moods, warm: pieces.reduce((t, p) => t + p.warm, 0), cloth: [...new Set(pieces.map((p) => p.look.fabric))] }
 }
 
 /* ---------- what the place asks for ---------- */
@@ -175,6 +185,13 @@ const RULES = {
   stand: { ok: (r) => !thin(r), yes: 'You can stand all night in these shoes.', off: 'Thin heels for three hours', why: 'Standing still is harder on your feet than walking. A wider heel spreads your weight.', no: 'Boots or a platform are kinder.' },
   plain: { ok: (r) => !r.pieces.some((p) => p.area >= 2 && p.look.print !== 'plain'), yes: 'Plain color stays clear from the last row, so people watch you and not your clothes.', off: 'A busy print on a big screen', why: 'Fine prints can flicker on camera, and from far away they blur. Blocks of plain color stay clear.', no: 'Choose plain colors for the large pieces.' },
 }
+
+// The same rule in menswear, where it asks for something else.
+const HIS = {
+  long: { ok: (r) => !!(r.has('outer')?.item.suit && r.has('bottom')?.item.suit), yes: 'A suit from shoulder to hem is what black tie asks of you.', off: 'No suit for black tie', why: 'Black tie is a promise to the host that you made an effort. In menswear, a jacket and trousers that belong together are the clearest sign of it.', no: 'Wear a suit jacket with suit trousers, in one dark color.' },
+  tailored: { ...RULES.tailored, no: 'Add one tailored piece, such as a suit jacket, a crisp shirt, or pleated trousers.' },
+}
+const ruleOf = (id, r) => (r.him && HIS[id]) || RULES[id]
 
 /* ---------- the four marks ---------- */
 
@@ -229,9 +246,9 @@ function event(r, c) {
   const off = r.pieces.map((p) => ({ p, by: p.dressy < lo ? p.dressy - lo : p.dressy > hi ? p.dressy - hi : 0 })).filter((o) => Math.abs(o.by) > 0.15).sort((a, b) => Math.abs(b.by) * b.p.area - Math.abs(a.by) * a.p.area)
   const mean = off.reduce((t, { p, by }) => t + p.area * (Math.abs(by) - 0.15), 0) / r.pieces.reduce((t, p) => t + p.area, 1)
   const worst = Math.max(0, ...off.map((o) => Math.abs(o.by)))
-  const met = c.rules.map((id) => RULES[id]).filter((x) => x.ok(r))
+  const met = c.rules.map((id) => ruleOf(id, r)).filter((x) => x.ok(r))
   const level = LEVELS[Math.round((lo + hi) / 2)]
-  const issues = c.rules.map((id) => RULES[id]).filter((x) => !x.ok(r)).map((x) => [0.2, x.off, x.why, x.no])
+  const issues = c.rules.map((id) => ruleOf(id, r)).filter((x) => !x.ok(r)).map((x) => [0.2, x.off, x.why, x.no])
   if (off.length) {
     const low = off[0].by < 0
     const which = names(off.filter((o) => o.by < 0 === low).slice(0, 2).map((o) => o.p))
@@ -257,7 +274,9 @@ function goal(r, c) {
     ...got.map(({ id, v }) => [0.31 * whole * (1 - v), MOODS[id].off, MOODS[id].why, '']),
     [third * (1 - point), r.statements.length > 2 ? `${r.statements.length} statement pieces compete` : 'No clear star', 'Think of an outfit as a photograph. It needs one focal point, and everything else is there to support it.', r.statements.length > 2 ? 'Choose one star, and make the others quiet.' : 'Add one statement piece.'],
     [third * (1 - scheme.fit), `Colors: ${scheme.name.toLowerCase()}`, scheme.why, scheme.use],
-    [third * 0.5 * +!r.has('bag'), 'No bag', 'A bag repeats a color or a texture lower down, which makes the outfit look planned.', 'Add a bag.'],
+    r.him
+      ? [third * 0.5 * +!(r.has('bag') || r.has('belt')), 'No belt or bag', 'A belt or a bag repeats the leather of your shoes higher up, which makes the outfit look planned.', 'Add a belt, or a bag.']
+      : [third * 0.5 * +!r.has('bag'), 'No bag', 'A bag repeats a color or a texture lower down, which makes the outfit look planned.', 'Add a bag.'],
     [third * 0.5 * +!(r.extras >= 1 && r.extras <= 3), r.extras > 3 ? `${r.extras} small extras` : 'No finishing touch', r.extras > 3 ? 'Each extra pulls the eye somewhere new. Past three, they cancel each other out.' : 'One small thing near your face or wrist tells people that you finished on purpose.', r.extras > 3 ? 'Take one off.' : 'Add jewelry or a belt.'],
   ]
   if (whole < 1) issues.push([0.4, 'The look is not finished', 'Until the basics are there, people see what is missing and not what you wanted to say.', `Add ${list(r.missing)}.`])
@@ -335,7 +354,7 @@ function changes(card) {
   const has = Object.values(card.worn)
   const cloth = has.map((id) => card.looks[id].fabric)
   for (const it of ITEMS.values()) {
-    if (has.includes(it.id) || !isOpen(it.id)) continue
+    if (has.includes(it.id) || !isOpen(it.id) || !fits(it.id, isHim(card.who))) continue
     const worn = { ...card.worn }
     const out = [it.slot, ...(CONFLICTS[it.slot] ?? [])].filter((s) => worn[s]).map((s) => { const id = worn[s]; delete worn[s]; return ITEMS.get(id).name.toLowerCase() })
     worn[it.slot] = it.id
@@ -391,8 +410,8 @@ export function advise(card, challenge, w) {
 
 /* ---------- fit and proportion ---------- */
 
-const LOOSE = new Set(['boxy-tee', 'crew-sweater', 'drape-top', 'wide-jeans', 'pleated-trousers', 'cargo-pants', 'wrap-trousers', 'column-trousers', 'rib-hoodie', 'slash-sweater', 'pleat-trousers', 'crease-trousers', 'pleated-midi', 'bubble-skirt'])
-const SHORT = new Set(['crop-jacket', 'bomber', 'faux-fur', 'rib-capelet', 'bubble-boucle', 'quilt-puffer', 'bubble-navy', 'gloss-puffer', 'stripe-puffer', 'braid-jacket'])
+const LOOSE = new Set(['boxy-tee', 'crew-sweater', 'drape-top', 'wide-jeans', 'pleated-trousers', 'cargo-pants', 'wrap-trousers', 'column-trousers', 'rib-hoodie', 'slash-sweater', 'pleat-trousers', 'crease-trousers', 'pleated-midi', 'bubble-skirt', 'boxy-crew', 'camp-shirt', 'wide-pleats', 'field-cargos', 'work-trousers', 'pleated-brown'])
+const SHORT = new Set(['crop-jacket', 'bomber', 'faux-fur', 'rib-capelet', 'bubble-boucle', 'quilt-puffer', 'bubble-navy', 'gloss-puffer', 'stripe-puffer', 'braid-jacket', 'suede-trucker', 'racing-bomber', 'biker-jacket', 'cloud-puffer', 'chore-jacket'])
 const FULL_DRESS = new Set(['knit-cape-dress', 'balloon-mini', 'skater-dress', 'tiered-maxi', 'shirt-dress'])
 /** What the shapes do together: { see, use }. It gives no points. */
 export function proportion(card) {
@@ -430,9 +449,10 @@ const NEUTRALS = [['Grey', 92], ['Grey', 6], ['Stone', 14], ['Sand', 28], ['Came
 const LEADS = ['Red', 'Tomato', 'Orange', 'Mustard', 'Emerald', 'Teal', 'Azure', 'Cobalt', 'Violet', 'Magenta', 'Rose', 'Clay', 'Olive']
 
 /** An outfit from everything the player could wear, in colors that were chosen together: { worn, looks }. */
-export function houseLook() {
-  const by = (slot) => any([...ITEMS.values()].filter((it) => it.slot === slot && isOpen(it.id))).id
-  const slots = [...(Math.random() < 0.4 ? ['dress'] : ['top', 'bottom']), 'shoes', ...Object.entries({ outer: 0.55, bag: 0.8, necklace: 0.3, bracelet: 0.2, hat: 0.2, glasses: 0.2, scarf: 0.15, legwear: 0.2, belt: 0.15, gloves: 0.08 }).filter(([, chance]) => Math.random() < chance).map(([s]) => s)]
+export function houseLook(him = false) {
+  const by = (slot) => any([...ITEMS.values()].filter((it) => it.slot === slot && isOpen(it.id) && fits(it.id, him))).id
+  const chances = him ? { outer: 0.65, bag: 0.4, necklace: 0.25, bracelet: 0.5, hat: 0.15, glasses: 0.2, belt: 0.2 } : { outer: 0.55, bag: 0.8, necklace: 0.3, bracelet: 0.2, hat: 0.2, glasses: 0.2, scarf: 0.15, legwear: 0.2, belt: 0.15, gloves: 0.08 }
+  const slots = [...(!him && Math.random() < 0.4 ? ['dress'] : ['top', 'bottom']), 'shoes', ...Object.entries(chances).filter(([, chance]) => Math.random() < chance).map(([s]) => s)]
   const worn = Object.fromEntries(slots.map((s) => [s, by(s)]))
   const lead = any(LEADS)
   const second = Math.random() < 0.5 ? lead : any(LEADS)
@@ -448,8 +468,9 @@ export function houseLook() {
   return { worn, looks }
 }
 /** The best of a few outfits for this challenge. */
-export function rivalLook(challenge, w, tries) {
-  return Array.from({ length: tries }, houseLook).map((look) => ({ look, total: judge(look, challenge, w).total })).reduce((a, b) => (b.total > a.total ? b : a)).look
+export function rivalLook(challenge, w, tries, him = false) {
+  const who = him ? 'him-curls' : 'copper' // only for the rules of that side
+  return Array.from({ length: tries }, () => houseLook(him)).map((look) => ({ look, total: judge({ who, ...look }, challenge, w).total })).reduce((a, b) => (b.total > a.total ? b : a)).look
 }
 /** Pieces without facts, for checking after adding some. */
-export const unknown = () => CLOSET.flatMap((c) => c.groups.flatMap((g) => g.items)).map((it) => it.id).filter((id) => !FACTS[id])
+export const unknown = () => [...CLOSET, ...CLOSET_MEN].flatMap((c) => c.groups.flatMap((g) => g.items)).map((it) => it.id).filter((id) => !FACTS[id])

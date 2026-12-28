@@ -10,6 +10,7 @@ export const FIGURE = { x: 230, y: 30, w: 540, h: 2140, chin: 408, waist: 790, a
 export const DRAW_ORDER = [
   'avatar/hair-back',
   'outer.back',
+  'top.back',
   'dress.back',
   'avatar/body',
   'legwear',
@@ -48,7 +49,17 @@ export const CHARACTERS = [
   { id: 'bun', look: 'big black curls and rose earrings', scarf: true, glasses: [505, 303, 0.88, 0.96, -0.06], hat: [478, 232, 1.16, 1.14, -0.04], hair: [505, 312, 0.76, 0.62, 0.97, -0.05], fit: [508, 304, 0.89, 0.97, 0.95, -0.05], color: [52, 42, 36], skin: [203, 123, 88] },
   { id: 'silver', look: 'silver hair and gold earrings', scarf: true, glasses: [516, 296, 1.12, 1.12, -0.03], hat: [490, 190, 1.3, 1.3, 0.04], hair: [516, 303, 1.12, 0.68, 1.07, -0.03], fit: [507, 297, 1.02, 1.17, 1.02, -0.03], color: [226, 221, 214], skin: [242, 170, 118] },
   { id: 'raven', look: 'long black hair and gold hoops', hairBack: true, glasses: [516, 293, 1.0, 1.04, 0.14], hat: [496, 190, 1.2, 1.12, 0.1], hair: [519, 300, 1.12, 0.78, 1.05, 0.12], fit: [517, 291, 1.12, 1.2, 1.05, 0.2], color: [54, 44, 42], skin: [241, 168, 117] },
+  // The men share one body, bodies and clothes of their own, and have only their own hair.
+  { id: 'him-curls', him: true, look: 'brown curls and a mustache', glasses: [452, 206, 0.74, 0.8, -0.03], hat: [490, 128, 0.98, 0.9, -0.04], skin: [216, 135, 82] },
+  { id: 'him-crop', him: true, look: 'short black hair', glasses: [456, 188, 0.74, 0.8, -0.06], hat: [488, 116, 0.86, 0.86, -0.05], skin: [143, 73, 44] },
+  { id: 'him-parted', him: true, look: 'black hair parted in the middle', glasses: [551, 207, 0.74, 0.8, 0.05], hat: [513, 122, 0.98, 0.88, 0.05], skin: [243, 170, 116] },
+  { id: 'him-copper', him: true, look: 'copper curls and freckles', glasses: [455, 210, 0.74, 0.8, -0.06], hat: [490, 128, 0.98, 0.9, -0.05], skin: [240, 164, 123] },
+  { id: 'him-locs', him: true, look: 'black locs and a beard', glasses: [557, 204, 0.74, 0.8, 0.03], hat: [512, 116, 0.94, 0.88, 0.05], skin: [165, 90, 51] },
+  { id: 'him-waves', him: true, look: 'brown waves and stubble', glasses: [555, 209, 0.74, 0.8, 0.05], hat: [516, 126, 0.96, 0.88, 0.05], skin: [216, 137, 86] },
 ]
+export const isHim = (who) => !!CHARACTERS.find((c) => c.id === who)?.him
+/** Whether an item is made for this side: the men's (true) or the women's. */
+export const fits = (id, him) => { const { for: whose = 'her' } = ITEMS.get(id); return whose === 'all' || (whose === 'him') === him }
 // Characters that are no longer in the game, and who stands in for them, so
 // that old looks and trade codes still open.
 export const RETIRED = { curls: { who: 'bun', skin: 'caramel', hair: 'afro' } }
@@ -429,10 +440,130 @@ export const CLOSET = [
   ] },
 ]
 
+// Pieces that everyone can wear stand in both departments.
+function shared(...ids) {
+  const all = CLOSET.flatMap((c) => c.groups.flatMap((g) => g.items))
+  return ids.map((id) => Object.assign(all.find((it) => it.id === id), { for: 'all' }))
+}
+
+// The men's department. Everything here is cut from painted outfits.
+// cut: <id>.cut.png is where his body would show beside the piece. skin: the bare
+// skin between the straps, in greys, for his own skin color. star: a designer piece.
+const man = (id, name, fabrics, color, flags = {}) => item(id, name, fabrics, color, 50, { painted: true, for: 'him', ...flags })
+const CUT = { cut: true }
+const STAR = { star: true }
+const OVER = { over: true }
+export const CLOSET_MEN = [
+  { name: 'Tops', groups: [
+    { name: 'Tees', slot: 'top', items: [
+      man('crew-tee', 'Fitted crew tee', ['cotton', 'linen', 'knit'], 'mix:80.2,0.027,0.935', { ...CUT, ...T, ...OVER }),
+      man('boxy-crew', 'Oversized tee', ['cotton', 'linen', 'knit'], 'mix:314.7,0.006,0.340', { ...CUT, ...OVER }),
+    ] },
+    { name: 'Shirts', slot: 'top', items: [
+      man('rolled-shirt', 'Rolled-sleeve shirt', ['cotton', 'linen', 'silk', 'denim'], 'mix:32.5,0.010,0.913', { ...CUT, ...B, bare: true }),
+      man('camp-shirt', 'Camp shirt', ['linen', 'cotton', 'silk'], 'mix:39.6,0.121,0.562', { ...CUT, ...B, ...D, ...OVER, bare: true }),
+      man('leaf-shirt', 'Leaf-print shirt', ['silk', 'linen', 'cotton'], 'mix:203.5,0.026,0.396', { ...CUT, ...B, ...STAR, bare: true }),
+    ] },
+    { name: 'Knits', slot: 'top', items: [
+      man('knit-polo', 'Knit polo', ['knit', 'cotton'], 'mix:76.6,0.037,0.920', { ...CUT, ...B, ...T, ...OVER, bare: true }),
+      man('roll-neck', 'Ribbed roll neck', ['knit', 'wool', 'cotton'], 'mix:18.7,0.063,0.295', { ...CUT, ...B, ...T, ...OVER }),
+      man('track-top', 'Ribbed track top', ['knit', 'cotton'], 'mix:18.5,0.061,0.293', { ...CUT, ...B, ...D, ...OVER }),
+    ] },
+  ] },
+  { name: 'Trousers', groups: [
+    { name: 'Jeans', slot: 'bottom', items: [
+      man('indigo-jeans', 'Indigo jeans', ['denim', 'cotton'], 'mix:276.3,0.019,0.283', { ...CUT, ...D }),
+      man('washed-jeans', 'Washed jeans', ['denim', 'cotton'], 'mix:17.4,0.004,0.320', { ...CUT, ...D }),
+      man('damask-jeans', 'Damask jeans', ['denim', 'silk'], 'mix:9.5,0.022,0.307', { ...CUT, ...STAR }),
+    ] },
+    { name: 'Smart', slot: 'bottom', items: [
+      man('crease-chinos', 'Crease chinos', ['cotton', 'linen', 'wool'], 'mix:69.5,0.057,0.756', CUT),
+      man('flannel-trousers', 'Flannel trousers', ['wool', 'cotton'], 'mix:325.6,0.002,0.307', CUT),
+      man('wide-pleats', 'Wide pleat trousers', ['wool', 'linen', 'cotton'], 'mix:77.1,0.035,0.917', CUT),
+      man('pleated-navy', 'Straight pleat trousers', ['wool', 'cotton', 'linen'], 'mix:280.1,0.017,0.255', CUT),
+      man('pleated-brown', 'High-rise pleats', ['wool', 'linen', 'cotton'], 'mix:51.4,0.060,0.347', CUT),
+      man('tapered-trousers', 'Tapered trousers', ['wool', 'cotton'], 'mix:17.3,0.003,0.291', CUT),
+    ] },
+    { name: 'Cargo', slot: 'bottom', items: [
+      man('field-cargos', 'Field cargos', ['cotton', 'denim', 'leather'], 'mix:97.8,0.038,0.422', CUT),
+      man('work-trousers', 'Workwear trousers', ['cotton', 'denim'], 'mix:71.4,0.036,0.892', CUT),
+    ] },
+    { name: 'Shorts', slot: 'bottom', items: [
+      man('chino-shorts', 'Chino shorts', ['cotton', 'linen'], 'mix:276.2,0.029,0.293', CUT),
+      man('pleated-shorts', 'Pleated shorts', ['linen', 'cotton', 'wool'], 'mix:72.8,0.027,0.929', CUT),
+    ] },
+  ] },
+  { name: 'Suits', groups: [
+    { name: 'Suit jackets', slot: 'outer', suit: true, items: [
+      man('peak-blazer', 'Peak-lapel jacket', ['wool', 'cotton', 'linen', 'silk'], 'mix:13.2,0.066,0.300', { ...CUT, ...B }),
+      man('double-blazer', 'Double-breasted jacket', ['wool', 'linen', 'silk'], 'mix:43.2,0.008,0.361', { ...CUT, ...B }),
+      man('zip-jacket', 'Asymmetric zip jacket', ['wool', 'cotton'], 'mix:278.6,0.030,0.262', { ...CUT, ...B, ...D, ...STAR }),
+    ] },
+    { name: 'Suit trousers', slot: 'bottom', suit: true, items: [
+      man('slim-trousers', 'Slim suit trousers', ['wool', 'cotton', 'linen', 'silk'], 'mix:17.2,0.001,0.294', CUT),
+      man('double-trousers', 'Straight suit trousers', ['wool', 'linen', 'silk'], 'mix:56.2,0.006,0.327', CUT),
+      man('zip-suit-trousers', 'Zip-suit trousers', ['wool', 'cotton'], 'mix:274.4,0.025,0.259', { ...CUT, ...STAR }),
+    ] },
+  ] },
+  { name: 'Outerwear', groups: [
+    { name: 'Jackets', slot: 'outer', items: [
+      man('suede-trucker', 'Suede trucker', ['leather', 'cotton', 'denim'], 'mix:43.6,0.058,0.330', { ...CUT, ...B, ...D }),
+      man('chore-jacket', 'Stitched denim jacket', ['denim', 'cotton'], 'mix:265.6,0.024,0.333', { ...CUT, ...B, ...D }),
+      man('racing-bomber', 'Ribbed leather bomber', ['leather', 'silk'], 'mix:146.7,0.031,0.361', { ...CUT, ...B, ...D, ...STAR }),
+      man('biker-jacket', 'Biker jacket', ['leather'], 'mix:53.2,0.009,0.329', { ...CUT, ...B, ...D, ...STAR }),
+      man('cloud-puffer', 'Cloud puffer', ['knit', 'cotton'], 'mix:72.2,0.031,0.911', { ...CUT, ...B, ...D, ...STAR }),
+    ] },
+    { name: 'Overshirts', slot: 'outer', items: [
+      man('swirl-shirt', 'Swirl silk shirt', ['silk', 'cotton'], 'mix:272.6,0.072,0.402', { ...CUT, ...B, ...STAR }),
+    ] },
+  ] },
+  { name: 'Shoes', groups: [
+    { name: 'Sneakers', slot: 'shoes', items: [
+      man('court-sneakers', 'Court sneakers', ['leather', 'cotton'], 'mix:81.8,0.031,0.929', CUT),
+      man('low-tops', 'Low tops', ['leather', 'cotton'], 'mix:67.6,0.007,0.303', { ...CUT, ...D }),
+      man('retro-sneakers', 'Retro sneakers', ['leather', 'cotton'], 'mix:137.9,0.031,0.367', { ...CUT, ...D }),
+      man('trail-runners', 'Trail runners', ['cotton', 'leather'], 'mix:56.2,0.006,0.304', { ...CUT, ...D }),
+      man('suede-sneakers', 'Suede sneakers', ['leather', 'cotton'], 'mix:68.0,0.130,0.679', { ...CUT, ...D }),
+      man('stripe-sneakers', 'Striped sneakers', ['leather', 'cotton'], 'mix:47.1,0.053,0.356', { ...CUT, ...D }),
+    ] },
+    { name: 'Smart', slot: 'shoes', items: [
+      man('penny-loafers', 'Penny loafers', ['leather', 'cotton'], 'mix:44.2,0.034,0.346', CUT),
+      man('bit-loafers', 'Horsebit loafers', ['leather', 'cotton'], 'mix:41.1,0.030,0.337', { ...CUT, ...D }),
+      man('derby-shoes', 'Derby shoes', ['leather'], 'mix:48.6,0.003,0.362', CUT),
+    ] },
+    { name: 'Boots', slot: 'shoes', items: [
+      man('chelsea-boots', 'Chelsea boots', ['leather'], 'mix:325.7,0.004,0.363', CUT),
+      man('lug-boots', 'Lug-sole boots', ['leather'], 'mix:39.4,0.005,0.359', CUT),
+    ] },
+    { name: 'Sandals', slot: 'shoes', items: [
+      man('slide-sandals', 'Two-strap sandals', ['leather'], 'mix:47.6,0.058,0.367', { ...CUT, skin: true }),
+      man('fisherman-sandals', 'Fisherman sandals', ['leather'], 'mix:42.8,0.032,0.345', { ...CUT, skin: true }),
+    ] },
+  ] },
+  { name: 'Accessories', groups: [
+    { name: 'Bags', slot: 'bag', items: [
+      man('sling-bag', 'Sling bag', ['leather', 'cotton'], 'mix:48.6,0.003,0.287', D),
+    ] },
+    { name: 'Jewelry', slot: 'necklace', items: [
+      man('box-chain', 'Box chain', METAL, 'mix:84.6,0.012,0.932'),
+    ] },
+    { name: 'Wrist', slot: 'bracelet', items: [
+      man('steel-watch', 'Steel watch', METAL, 'mix:81.8,0.011,0.834'),
+      man('cord-bracelet', 'Cord bracelet', ['cotton', 'leather'], 'mix:72.1,0.032,0.822'),
+    ] },
+    // The same hats and glasses as in the women's department.
+    { name: 'Hats', slot: 'hat', items: shared('ball-cap', 'bucket-hat', 'beret', 'wide-brim-hat') },
+    { name: 'Eyewear', slot: 'glasses', items: shared('round-glasses', 'shield-shades') },
+    { name: 'Belts', slot: 'belt', items: [
+      man('dress-belt', 'Dress belt', ['leather'], 'mix:41.5,0.027,0.282', D),
+    ] },
+  ] },
+]
+
 export const ITEMS = new Map()
-for (const cat of CLOSET)
+for (const cat of [...CLOSET, ...CLOSET_MEN])
   for (const group of cat.groups)
-    for (const it of group.items) ITEMS.set(it.id, Object.assign(it, { slot: group.slot, printable: !it.fabrics.includes('enamel') && !it.ways }))
+    for (const it of group.items) ITEMS.set(it.id, Object.assign(it, { slot: group.slot, suit: !!group.suit, printable: !it.fabrics.includes('enamel') && !it.ways }))
 
 // The designer looks, put on with one tap. Each opens at a level (designer.js),
 // together with its painted pieces; the rest of its pieces are basic. The first
@@ -441,7 +572,7 @@ for (const cat of CLOSET)
 const look = (level, id, name, pieces, drop = null) => {
   const all = pieces.map((p) => [p].flat())
   return {
-    id, name, level, drop, house: drop && HOUSE.id, pieces: all.map(([p]) => p).filter((p) => ITEMS.get(p).painted), worn: Object.fromEntries(all.map(([p]) => [ITEMS.get(p).slot, p])), lead: all[0][0],
+    id, name, level, drop, house: drop && HOUSE.id, him: all.some(([p]) => ITEMS.get(p).for === 'him'), pieces: all.map(([p]) => p).filter((p) => (ITEMS.get(p).for === 'him' ? ITEMS.get(p).star : ITEMS.get(p).painted)), worn: Object.fromEntries(all.map(([p]) => [ITEMS.get(p).slot, p])), lead: all[0][0],
     looks: Object.fromEntries(all.map(([p, color = ITEMS.get(p).color, shade = ITEMS.get(p).shade, fabric = ITEMS.get(p).fabrics[0]]) => [p, { color, shade, fabric, print: 'plain', over: !!ITEMS.get(p).over }])),
   }
 }
@@ -474,6 +605,16 @@ export const OUTFITS = [
   look(null, 'red-train', 'Red train', ['ombre-coat', ['ribbed-tank', 'Grey', 2], ['crease-trousers', ...WAYS.White], 'sun-hat', ['cat-sunglasses', 'Amber', 46], 'box-bag', ['ballet-flats', 'Grey', 2, 'cotton']], 'showpiece'),
 ]
 
+// The men's designer looks, as they were painted. They open at the same levels.
+OUTFITS.push(
+  look(1, 'racing-green', 'Racing green', ['racing-bomber', 'crew-tee', 'flannel-trousers', 'retro-sneakers']),
+  look(2, 'night-swim', 'Night swim', ['swirl-shirt', 'wide-pleats', 'penny-loafers', 'box-chain', 'cord-bracelet']),
+  look(3, 'after-the-rain', 'After the rain', ['leaf-shirt', 'pleated-brown', 'bit-loafers', 'box-chain']),
+  look(4, 'dark-damask', 'Dark damask', ['biker-jacket', 'damask-jeans', ['boxy-crew', 'Olive', 78], 'chelsea-boots']),
+  look(5, 'soft-weather', 'Soft weather', ['cloud-puffer', ['roll-neck', 'Camel', 9], 'tapered-trousers', 'lug-boots']),
+  look(6, 'off-center', 'Off center', ['zip-jacket', 'zip-suit-trousers', 'chelsea-boots']),
+)
+
 export const STARTER = ['wool-coat', 'turtleneck', 'straight-jeans', 'ankle-boots']
 export const FIRST_HATS = ['beret', 'wide-brim-hat', 'bucket-hat', 'ball-cap']
 // What is in the closet on the first visit. The rest is in the store.
@@ -488,4 +629,15 @@ export const RACKS = [
   { name: 'Coats', slots: ['outer'] },
   { name: 'Hats', slots: ['hat'] },
   { name: 'Extras', slots: ['scarf', 'belt', 'necklace', 'bracelet', 'glasses', 'gloves', 'legwear'], spare: true },
+]
+// The same for the men's side. suit: only pieces of a suit, which hang together.
+export const STARTER_MEN = ['crew-tee', 'indigo-jeans', 'court-sneakers', 'steel-watch']
+export const FIRST_CLOSET_MEN = [...STARTER_MEN, 'boxy-crew', 'rolled-shirt', 'knit-polo', 'roll-neck', 'crease-chinos', 'field-cargos', 'chino-shorts', 'peak-blazer', 'slim-trousers', 'suede-trucker', 'chore-jacket', 'penny-loafers', 'chelsea-boots', 'slide-sandals', 'sling-bag', 'box-chain', 'dress-belt']
+export const RACKS_MEN = [
+  { name: 'Tops', slots: ['top'] },
+  { name: 'Trousers', slots: ['bottom'] },
+  { name: 'Suits', slots: ['outer', 'bottom'], suit: true },
+  { name: 'Outerwear', slots: ['outer'] },
+  { name: 'Hats', slots: ['hat'] },
+  { name: 'Extras', slots: ['belt', 'necklace', 'bracelet', 'glasses'], spare: true },
 ]

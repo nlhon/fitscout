@@ -1,7 +1,10 @@
 // Turns the player into an avatar in the style of the game. A photo is only used
 // to choose the closest face, hair and colors from the game's own art. It is
 // never stored, and the avatar can be changed by hand.
-import { CHARACTERS, HAIR, HAIR_COLORS, SKINS } from './catalog.js'
+import { CHARACTERS as ALL, HAIR, HAIR_COLORS, SKINS } from './catalog.js'
+
+// The faces for a photo avatar take any hairstyle and skin color. The men's cannot yet.
+const CHARACTERS = ALL.filter((c) => !c.him)
 import { drawFace, makeCanvas } from './art.js'
 import { cleanPerson } from './cards.js'
 

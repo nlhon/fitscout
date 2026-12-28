@@ -1,6 +1,6 @@
 import '@fontsource-variable/instrument-sans'
 import './style.css'
-import { CANVAS, CHARACTERS, CLOSET, CONFLICTS, DECOR, decorParts, FABRICS, FIGURE, FIRST_CLOSET, FIRST_HATS, HAIR, HAIR_COLORS, HOUSE, ITEMS, OUTFITS, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, STARTER } from './catalog.js'
+import { CANVAS, CHARACTERS, CLOSET, CLOSET_MEN, CONFLICTS, DECOR, decorParts, FABRICS, FIGURE, FIRST_CLOSET, FIRST_CLOSET_MEN, FIRST_HATS, fits, HAIR, HAIR_COLORS, HOUSE, isHim, ITEMS, OUTFITS, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, STARTER, STARTER_MEN } from './catalog.js'
 import { drawAvatar, drawFace, drawOutfit, drawThumb, itemAt, itemBox, plainDecor } from './art.js'
 import { colorName, css } from './color.js'
 import { CHALLENGES } from './challenges.js'
@@ -19,9 +19,11 @@ const [room, stage, avatar, rail, cast, closet, grip, tabs, chips, grid, editor,
 /* ---------- state: character, clothes and closet only, kept in this browser ---------- */
 
 const KEY = 'dressing-room-v1'
-const state = { ...cleanPerson({}), worn: {}, looks: {}, owned: [], me: null, decor: plainDecor(), tipSeen: false, swiped: false, dragged: false }
+// other: who is dressed on the other side, women or men, and what they wear.
+const state = { ...cleanPerson({}), other: null, worn: {}, looks: {}, owned: [], me: null, decor: plainDecor(), tipSeen: false, swiped: false, dragged: false }
 // Designer looks first, then one tab for each kind of clothes.
-const TABS = [{ name: 'Designer', groups: [] }, ...CLOSET]
+const DEPARTMENTS = [CLOSET, CLOSET_MEN].map((closet) => [{ name: 'Designer', groups: [] }, ...closet])
+let TABS = DEPARTMENTS[0]
 let tab = 0
 let group = null // null = all
 let editing = null // item id
@@ -29,12 +31,14 @@ let mode = 'color' // or 'print'
 let home = true // in the closet, not in the store
 let before = {} // what she wore when she came to the store
 let kept = null // her own outfit, while a whole look is tried on over it
+let parked = null // what was being tried on in the other department: { worn, before, kept, recolored }
 let recolored = {} // her own colors, for pieces that a tried-on outfit shows in others
 let panel = null // the open sheet: 'me' or 'decor'
 let part = DECOR[0].id // the part of the closet being decorated
 let opener = null // what to focus again when the panel closes
 let game = null // a style challenge being dressed for: { left, last, clock, stash }
 
+const him = () => isHim(state.who)
 const lookOf = (id) => ({ ...defaultLook(id), ...state.looks[id] })
 const isWorn = (id) => state.worn[ITEMS.get(id).slot] === id
 const owns = (id) => state.owned.includes(id)
@@ -55,22 +59,27 @@ function keptOutfit() {
 }
 
 function restore() {
-  state.hats = true
+  state.hats = state.men = true
+  const dress = (ids) => Object.fromEntries(ids.map((id) => [ITEMS.get(id).slot, id]))
+  state.other = { ...cleanPerson({ who: 'him-curls' }), worn: dress(STARTER_MEN) }
   let saved = null
   try { saved = JSON.parse(localStorage.getItem(KEY)) } catch { /* private mode or damaged data */ }
   if (!saved?.worn) {
-    for (const id of STARTER) state.worn[ITEMS.get(id).slot] = id
-    state.owned = FIRST_CLOSET
+    state.worn = dress(STARTER)
+    state.owned = [...new Set([...FIRST_CLOSET, ...FIRST_CLOSET_MEN])]
     return
   }
   // Keep only what the catalog still knows.
-  for (const id of Object.values(saved.worn)) if (ITEMS.has(id)) state.worn[ITEMS.get(id).slot] = id
-  for (const [slot, id] of Object.entries(state.worn)) if (!isOpen(id)) delete state.worn[slot]
+  const known = (worn, side) => dress(Object.values(worn).filter((id) => ITEMS.has(id) && isOpen(id) && fits(id, side)))
+  Object.assign(state, cleanPerson(saved))
+  state.worn = known(saved.worn, him())
+  const { other } = saved
+  if (other?.worn && isHim(other.who) !== him()) state.other = { ...cleanPerson(other), worn: known(other.worn, !him()) }
+  else if (him()) state.other = { ...cleanPerson({}), worn: dress(STARTER) }
   for (const [id, look] of Object.entries(saved.looks ?? {})) {
     const clean = cleanLook(id, look)
     if (clean) state.looks[id] = clean
   }
-  Object.assign(state, cleanPerson(saved))
   if (saved.me?.skin) state.me = cleanPerson(saved.me)
   // Saves from before the store: what she wore or had colored is hers.
   if (Array.isArray(saved.owned)) state.owned = [...new Set(saved.owned.filter((id) => ITEMS.has(id) && isOpen(id)))]
@@ -83,6 +92,9 @@ function restore() {
   }
   // Closets from before the hat rack get its first hats, once.
   if (!saved.hats) own(FIRST_HATS)
+  // And closets from before the men moved in get theirs.
+  if (!saved.men) own(FIRST_CLOSET_MEN)
+  own(Object.values(state.other.worn))
   state.tipSeen = !!saved.tipSeen
   state.swiped = !!saved.swiped
   state.dragged = !!saved.dragged
@@ -118,7 +130,7 @@ async function aim() {
   }
   // Leave the rail clear when zoomed in; stay centred when showing everything.
   const left = home || panel ? 8 : 92
-  const view = box ? { x: left, y: 52, w: W - left - 12, h: bottom - 60 } : { x: 0, y: 48, w: W, h: bottom - 58 }
+  const view = box ? { x: left, y: 52, w: W - left - 12, h: bottom - 60 } : { x: 0, y: home ? 48 : 58, w: W, h: bottom - (home ? 58 : 68) }
   const t = box ?? FIGURE
   const full = Math.min(view.w / FIGURE.w, view.h / FIGURE.h)
   const k = box ? Math.min(view.w / (t.w * 1.12), view.h / (t.h * 1.12), full * 4, 1.4) : full
@@ -196,7 +208,8 @@ const LOCK = '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><path d="
 // Where the player stands, and exactly what comes next.
 function progress() {
   const to = next()
-  const words = to ? `<b>${to.need}</b> points to ${named(to.looks)}` : 'You are at the top level.'
+  const mine = to?.looks.filter((o) => o.him === him()) ?? []
+  const words = to ? `<b>${to.need}</b> points to ${named(mine.length ? mine : to.looks)}` : 'You are at the top level.'
   return `<div class="progress"><p><b>Level ${level()}, ${LEVELS[level() - 1].name}</b><span>${words}</span></p><i style="--part:${to?.part ?? 1}"></i><p class="how">${to ? 'Play style challenges to earn points. New looks go straight to your closet.' : `${record.points} points`}</p></div>`
 }
 let boutique = false // inside House of Nova, in the Designer tab
@@ -211,15 +224,17 @@ const drawer = new IntersectionObserver((seen) => {
 function renderOutfits() {
   const nova = OUTFITS.filter((o) => o.house)
   const have = nova.filter(hasLook).length
+  // House of Nova designs for women. The men's looks stand right in the tab.
+  const mine = OUTFITS.filter((o) => !o.house && o.him === him())
   if (boutique) grid.innerHTML = `<div class="house-head"><button type="button" class="house-back">Designer</button><h2 tabindex="-1">${HOUSE.name}</h2><p>${HOUSE.line}</p><p class="how">${have} of ${nova.length} looks are yours</p></div>${HOUSE.drops.map((d) => {
     const c = CHALLENGES.find((x) => x.drop === d.id)
     const hero = nova.find((o) => o.id === c.hero)
     return `<div class="drop"><h3>${d.name}</h3><p>${d.line}</p></div>${nova.filter((o) => o.drop === d.id).map(outfitTile).join('')}<button type="button" class="house-play" data-play="${c.id}"><span><b>${c.name}</b><small>${hasLook(hero) ? `You earned ${hero.name}. Play again for points.` : `Score ${HERO} to earn ${hero.name}`}</small></span><i>Play</i></button>`
   }).join('')}`
-  else grid.innerHTML = `<button type="button" class="house-door"><canvas width="330" height="540" aria-hidden="true"></canvas><span><b>${HOUSE.name}</b><small>${HOUSE.line}</small><small>${have} of ${nova.length} looks are yours</small><i>Enter</i></span></button>${progress()}${OUTFITS.filter((o) => !o.house).map(outfitTile).join('')}`
+  else grid.innerHTML = `${him() ? '' : `<button type="button" class="house-door"><canvas width="330" height="540" aria-hidden="true"></canvas><span><b>${HOUSE.name}</b><small>${HOUSE.line}</small><small>${have} of ${nova.length} looks are yours</small><i>Enter</i></span></button>`}${progress()}${mine.map(outfitTile).join('')}`
   grid.scrollTop = 0
   markTiles()
-  if (!boutique) drawOutfit(grid.querySelector('.house-door canvas'), nova.find((o) => o.id === 'red-train'))
+  if (!boutique && !him()) drawOutfit(grid.querySelector('.house-door canvas'), nova.find((o) => o.id === 'red-train'))
   drawer.disconnect()
   for (const tile of grid.querySelectorAll('.tile')) drawer.observe(tile)
 }
@@ -265,6 +280,7 @@ function markTiles() {
   const some = !game && trying().length > 0
   $('finish').textContent = game ? 'I’m ready' : locked().length ? 'Play to unlock' : some ? 'Wear it' : 'My closet'
   $('leave').hidden = !some
+  $('dept').hidden = !!game
 }
 
 /* ---------- character and hair ---------- */
@@ -272,6 +288,7 @@ function markTiles() {
 const face = (attr, id, name, label = name) => `<button type="button" data-${attr}="${id}" aria-label="${label}"><canvas width="132" height="132"></canvas>${name ? `<span>${name}</span>` : ''}</button>`
 function renderMe() {
   drawFace($('me').firstElementChild, person(), 1.1)
+  for (const b of room.querySelectorAll('[data-side]')) b.setAttribute('aria-pressed', (b.dataset.side === 'men') === him())
   if (panel !== 'me') return
   if (!cast.children.length) {
     cast.innerHTML = '<button type="button" data-who="me"><canvas width="132" height="132"></canvas><span></span></button>' + CHARACTERS.map((c) => face('who', c.id, '', c.look)).join('')
@@ -279,13 +296,24 @@ function renderMe() {
     $('dyes').innerHTML = [{ id: '', name: 'Natural' }, ...HAIR_COLORS].map((h) => `<button type="button" class="paint" data-dye="${h.id}" aria-label="${h.name}"></button>`).join('')
   }
   const c = CHARACTERS.find((p) => p.id === state.who)
+  // Men have only their own hair so far, and a photo avatar takes the women's faces.
+  $('hair').hidden = $('dyes').hidden = him()
+  for (const b of cast.children) b.hidden = isHim(b.dataset.who) !== him()
+  if (him()) {
+    for (const b of cast.children) if (!b.hidden) {
+      b.setAttribute('aria-pressed', b.dataset.who === state.who)
+      drawFace(b.firstChild, cleanPerson({ who: b.dataset.who }))
+    }
+    $('bare').disabled = !state.worn.hat
+    return
+  }
   const me = cast.children[0]
   me.classList.toggle('new', !state.me)
   me.setAttribute('aria-label', state.me ? 'Me. Tap again to change.' : 'Make an avatar of me from a photo')
   me.lastChild.textContent = 'Me'
   me.setAttribute('aria-pressed', isMe())
   if (state.me) drawFace(me.firstChild, state.me)
-  for (const b of [...cast.children].slice(1)) {
+  for (const b of [...cast.children].slice(1).filter((x) => !x.hidden)) {
     b.setAttribute('aria-pressed', b.dataset.who === state.who && !state.skin)
     drawFace(b.firstChild, cleanPerson({ who: b.dataset.who }))
   }
@@ -302,7 +330,40 @@ function renderMe() {
   }
   $('bare').disabled = !state.worn.hat && state.hair !== 'scarf'
 }
+// To the other side: someone else is dressed, in their own clothes, and the
+// store shows their department. What is being tried on here waits for a return.
+function cross(side) {
+  if (him() === side) return
+  const there = state.other
+  let settled = state.worn
+  if (game) {
+    settled = game.stash.worn
+    game.stash.worn = there.worn
+    ;[state.worn, game.away] = [game.away ?? {}, state.worn]
+  } else if (home) state.worn = there.worn
+  else {
+    settled = keptOutfit()
+    const now = { worn: state.worn, before, kept, recolored }
+    const back = parked ?? { worn: there.worn, before: { ...there.worn }, kept: null, recolored: {} }
+    parked = now
+    state.worn = back.worn
+    ;({ before, kept, recolored } = back)
+  }
+  state.other = { ...person(), worn: settled }
+  Object.assign(state, cleanPerson(there))
+  const { name } = TABS[tab]
+  TABS = DEPARTMENTS[+side]
+  chooseTab(Math.max(game ? 1 : 0, TABS.findIndex((c) => c.name === name)))
+  changed()
+  renderMe()
+  if (home) closetRoom.render()
+}
+// Colors that were only tried on go back.
+function uncolor(colors) {
+  for (const [id, look] of Object.entries(colors)) look ? state.looks[id] = look : delete state.looks[id]
+}
 function restylePerson(patch, text) {
+  if (patch.who) cross(isHim(patch.who))
   const mine = isMe() && !patch.who
   Object.assign(state, cleanPerson({ ...person(), ...patch }))
   if (mine) state.me = person()
@@ -353,7 +414,7 @@ function closeSheet() {
 function settleFocus() {
   const busy = !!(editing || panel)
   rail.inert = home || !!panel
-  closet.inert = $('go').inert = home || busy
+  closet.inert = $('go').inert = $('dept').inert = home || busy
   $('bar').inert = $('pieces').inert = $('decorate').inert = !home || busy
   $('me').inert = $('cards-open').inert = busy
   editor.inert = !editing
@@ -397,7 +458,10 @@ function changed() {
 }
 
 // Someone else: the player's own skin and hair do not go along.
-const become = (who) => restylePerson(state.skin ? { who, skin: null, hair: 'own', dye: null } : { who }, CHARACTERS.find((c) => c.id === who).look)
+function become(who) {
+  cross(isHim(who))
+  restylePerson(state.skin ? { who, skin: null, hair: 'own', dye: null } : { who }, CHARACTERS.find((c) => c.id === who).look)
+}
 
 /* ---------- swipe the figure to mix and match ---------- */
 
@@ -407,11 +471,12 @@ function flick(y, id, by) {
   hideTip(false)
   state.swiped = true
   if (y < FIGURE.chin) {
-    const i = CHARACTERS.findIndex((c) => c.id === state.who)
-    return become(CHARACTERS[(i + by + CHARACTERS.length) % CHARACTERS.length].id)
+    const cast = CHARACTERS.filter((c) => !!c.him === him())
+    const i = cast.findIndex((c) => c.id === state.who)
+    return become(cast[(i + by + cast.length) % cast.length].id)
   }
   const slot = id ? ITEMS.get(id).slot : y < FIGURE.waist ? 'top' : y < FIGURE.ankle ? 'bottom' : 'shoes'
-  const all = [...ITEMS.values()].filter((it) => it.slot === slot && isOpen(it.id)).map((it) => it.id)
+  const all = [...ITEMS.values()].filter((it) => it.slot === slot && isOpen(it.id) && fits(it.id, him())).map((it) => it.id)
   const at = all.indexOf(state.worn[slot])
   putOn(all[at < 0 ? 0 : (at + by + all.length) % all.length], false)
 }
@@ -438,7 +503,7 @@ function showSwipeTip() {
 }
 function showDragTip() {
   tip.className = 'low'
-  tip.textContent = 'Drag clothes onto her, or tap them.'
+  tip.textContent = `Drag clothes onto ${him() ? 'him' : 'her'}, or tap them.`
   tip.hidden = false
   tip.style.left = '50%'
   tip.style.top = 'calc(100% - 146px)'
@@ -572,6 +637,8 @@ async function goHome() {
   hideTip(false)
   home = true
   before = {}
+  if (parked) uncolor(parked.recolored)
+  parked = null
   room.classList.add('home')
   settleFocus()
   aim()
@@ -581,7 +648,7 @@ async function goHome() {
   room.classList.add('open')
   if (!state.dragged) setTimeout(() => mine === act && !state.dragged && !deck.open && !panel && !editing && showDragTip(), 1100)
 }
-function goShopping(slot) {
+function goShopping(slot, rack) {
   if (!home) return
   act++
   closetRoom.pick.cancel()
@@ -594,7 +661,9 @@ function goShopping(slot) {
   recolored = {}
   room.classList.remove('home', 'open')
   settleFocus()
-  const i = TABS.findIndex((c) => c.groups.some((g) => g.slot === slot))
+  const named = TABS.findIndex((c) => c.name === rack)
+  if (named >= 0) chooseTab(named)
+  const i = named >= 0 ? -1 : TABS.findIndex((c) => c.groups.some((g) => g.slot === slot))
   // Accessories are many, so go straight to the right ones.
   if (i >= 0) chooseTab(i, new Set(TABS[i].groups.map((g) => g.slot)).size > 1 ? TABS[i].groups.find((g) => g.slot === slot).name : null)
   markTiles()
@@ -609,7 +678,7 @@ function leaveStore(keep) {
   if (keep) own(Object.values(state.worn).filter(isOpen))
   if (!keep || shut) {
     state.worn = keptOutfit()
-    for (const [id, look] of Object.entries(recolored)) look ? state.looks[id] = look : delete state.looks[id]
+    uncolor(recolored)
   }
   recolored = {}
   kept = null
@@ -623,6 +692,7 @@ function leaveStore(keep) {
 const closetRoom = createClosetRoom({ stage, scene: $('scene'), avatar, layer: $('pieces'), racks: $('racks') }, {
   worn: () => state.worn,
   owned: owns,
+  him,
   inView,
   decor: () => state.decor,
   edit: (id) => openEditor(id, null),
@@ -647,14 +717,19 @@ const closetRoom = createClosetRoom({ stage, scene: $('scene'), avatar, layer: $
 // Everything in the wardrobe can be worn. Her own outfit and the colors of her
 // own clothes are put aside, and come back afterwards.
 function startDressing({ challenge, weather, seconds }, card) {
+  // A card of the other side is played by the last one dressed there. Afterwards the player is back.
+  const back = him()
+  if (card) cross(isHim(card.who))
   const stash = { worn: home ? state.worn : keptOutfit(), looks: state.looks }
   if (home) goShopping()
   else {
     closeEditor()
     closeSheet()
   }
+  if (parked) uncolor(parked.recolored)
+  parked = null
   hideTip(false)
-  game = { left: seconds, last: performance.now(), stash, clock: seconds && setInterval(tick, 200) }
+  game = { left: seconds, last: performance.now(), stash, back: back === him() ? null : back, clock: seconds && setInterval(tick, 200) }
   state.worn = openPart(card?.worn ?? {})
   state.looks = structuredClone({ ...stash.looks, ...card?.looks })
   before = {}
@@ -690,6 +765,7 @@ function stopDressing(late, quit = false) {
   clearInterval(game.clock)
   const card = makeCard(person(), state.worn, lookOf)
   Object.assign(state, game.stash)
+  const { back } = game
   game = null
   room.classList.remove('challenge')
   $('brief').hidden = true
@@ -698,6 +774,7 @@ function stopDressing(late, quit = false) {
   renderGrid()
   changed()
   goHome()
+  if (back !== null) cross(back)
   if (!quit) deck.result(card, late)
 }
 
@@ -720,13 +797,15 @@ function receive() {
 
 const deck = createDeck($('deck'), {
   // Trying on in the mirror sense: on the player's own avatar, on the one in the closet, or as on the card.
-  choices: () => [
-    { on: 'me', name: 'Me', about: state.me ? 'Your photo avatar' : 'Make an avatar from your photo first' },
-    ...(isMe() ? [] : [{ on: 'avatar', name: 'My avatar', about: 'Her face and hair stay, only the clothes change' }]),
+  // Clothes stay on their side, so a card of a man dresses the last man, and he has no photo avatar.
+  choices: (card) => [
+    ...(isHim(card.who) ? [] : [{ on: 'me', name: 'Me', about: state.me ? 'Your photo avatar' : 'Make an avatar from your photo first' }]),
+    ...(isMe() && !isHim(card.who) ? [] : [{ on: 'avatar', name: 'My avatar', about: 'The face and hair stay, only the clothes change' }]),
     { on: 'card', name: 'The whole look', about: 'Face, hair and clothes, as on the card' },
   ],
   wear(card, on) {
     if (on === 'me' && !state.me) return maker.open(null, () => deck.wear(card, 'me'))
+    cross(isHim(card.who))
     if (on !== 'avatar') Object.assign(state, on === 'me' ? state.me : cleanPerson(card))
     const worn = openPart(card.worn)
     const shut = Object.values(card.worn).filter((id) => !isOpen(id))
@@ -752,6 +831,7 @@ const deck = createDeck($('deck'), {
     return looks
   },
   wearLook(look) {
+    cross(look.him)
     putOnOutfit(look)
     recolored = {}
     closetRoom.render()
@@ -780,7 +860,7 @@ const maker = createMaker($('maker'), {
 $('cards-open').addEventListener('click', () => { hideTip(false); deck.list() })
 $('keep').addEventListener('click', () => {
   hideTip(false)
-  if (!Object.keys(state.worn).length) return say('Put something on her first')
+  if (!Object.keys(state.worn).length) return say(`Put something on ${him() ? 'him' : 'her'} first`)
   deck.keep(makeCard(person(), state.worn, lookOf))
 })
 
@@ -793,6 +873,12 @@ $('leave').addEventListener('click', () => leaveStore(false))
 $('store').addEventListener('click', () => goShopping())
 $('me').addEventListener('click', () => openSheet('me'))
 $('decorate').addEventListener('click', () => openSheet('decor'))
+for (const b of room.querySelectorAll('[data-side]')) b.addEventListener('click', () => {
+  hideTip(false)
+  cross(b.dataset.side === 'men')
+  say(him() ? 'Men' : 'Women')
+  aim() // the sheet may be lower now
+})
 $('sheet-done').addEventListener('click', closeSheet)
 $('hair').addEventListener('click', (e) => {
   const b = e.target.closest('button')
@@ -1007,6 +1093,7 @@ const resized = new ResizeObserver(() => {
 })
 
 restore()
+TABS = DEPARTMENTS[+him()]
 receive()
 decorateCards(state.decor)
 renderTabs()

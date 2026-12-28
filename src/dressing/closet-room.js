@@ -1,5 +1,5 @@
 // The open closet: drag clothes onto her, or off her, or tap to put them on.
-import { CANVAS, ITEMS, RACKS, ROOM } from './catalog.js'
+import { CANVAS, fits, ITEMS, RACKS as WOMEN, RACKS_MEN, ROOM } from './catalog.js'
 import { drawRoom, itemAt, pieceCanvas, railSize } from './art.js'
 
 const SLIP = 22 // how far a finger may slide in a tap, in pixels
@@ -9,20 +9,24 @@ const ARROW = '<path d="M9 5l7 7-7 7"/>'
 /**
  * hooks: lift() a drag began, worn() the outfit, wear(outfit) try one on, keep(id) it was changed
  * for good, lookOf(id), putOn(outfit, id) the outfit with an item added, owned(id), decor(),
- * inView(box) no button covers this place, edit(id) a worn piece was tapped, shop(slot) she wants more of these.
+ * him() the closet shows menswear, inView(box) no button covers this place, edit(id) a worn piece was tapped, shop(slot, rack) she wants more of these.
  */
 export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) {
   let rack = 0
+  let RACKS = WOMEN
   const page = { rail: 0, shoes: 0 }
   let drawing = 0
 
-  const inSlots = (slots) => [...ITEMS.values()].filter((it) => slots.includes(it.slot) && hooks.owned(it.id)).map((it) => it.id)
+  const mine = () => [...ITEMS.values()].filter((it) => fits(it.id, hooks.him()) && hooks.owned(it.id))
+  const inSlots = (slots) => mine().filter((it) => slots.includes(it.slot)).map((it) => it.id)
+  // A suit hangs together, on a rack of its own.
+  const onRack = ({ slots, suit = false }) => mine().filter((it) => slots.includes(it.slot) && !!it.suit === suit).map((it) => it.id)
   // Bags that do not fit on their shelf hang with the extras.
   const spare = () => inSlots(['bag']).slice(ROOM.bags.length)
   // Hats have a rack of their own, with more room for each.
   const hatRack = () => RACKS[rack].slots.includes('hat')
   const hanging = () => (hatRack() ? ROOM.rail.hats : ROOM.rail)
-  const railItems = () => [...inSlots(RACKS[rack].slots), ...(RACKS[rack].spare ? spare() : [])]
+  const railItems = () => [...onRack(RACKS[rack]), ...(RACKS[rack].spare ? spare() : [])]
   const pages = (list, size) => Math.max(1, Math.ceil(list.length / size))
 
   // Every place in the closet with the item that lives there. The place of a
@@ -50,6 +54,7 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
   }
 
   async function render() {
+    sides()
     const mine = ++drawing
     const all = places()
     const worn = hooks.worn()
@@ -101,7 +106,15 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
     for (const b of racks.children) b.setAttribute('aria-pressed', +b.dataset.i === rack)
   }
 
-  racks.innerHTML = RACKS.map((r, i) => `<button type="button" data-i="${i}">${r.name}</button>`).join('')
+  // Other racks when someone from the other side moves in.
+  function sides() {
+    const now = hooks.him() ? RACKS_MEN : WOMEN
+    if (now === RACKS && racks.children.length) return
+    RACKS = now
+    rack = page.rail = page.shoes = 0
+    racks.innerHTML = RACKS.map((r, i) => `<button type="button" data-i="${i}">${r.name}</button>`).join('')
+  }
+  sides()
   racks.addEventListener('click', (e) => {
     if (!e.target.dataset.i) return
     rack = +e.target.dataset.i
@@ -111,7 +124,7 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
   layer.addEventListener('click', (e) => {
     const b = e.target.closest('button')
     if (!b) return
-    if (b.dataset.add) return hooks.shop(b.dataset.add)
+    if (b.dataset.add) return hooks.shop(b.dataset.add, RACKS[rack].name)
     if (b.dataset.more) {
       const n = b.dataset.more === 'rail' ? pages(railItems(), hanging().at.length) : pages(inSlots(['shoes']), ROOM.shoes.length)
       page[b.dataset.more] = (page[b.dataset.more] + 1) % n
@@ -130,7 +143,7 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
   // Go to the rack where an item lives, so that it can be seen going back.
   function reveal(id) {
     const { slot } = ITEMS.get(id)
-    const r = RACKS.findIndex((q) => q.slots.includes(slot) || (q.spare && spare().includes(id)))
+    const r = RACKS.findIndex((q) => onRack(q).includes(id) || (q.spare && spare().includes(id)))
     if (r >= 0) {
       rack = r
       page.rail = Math.floor(railItems().indexOf(id) / hanging().at.length)

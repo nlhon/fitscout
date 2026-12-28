@@ -210,7 +210,7 @@ export function createDeck(dialog, hooks) {
   function wear(card) {
     const go = (on) => () => { dialog.close(); hooks.wear(card, on) }
     show('Who is trying it on?', () => one(card), div('small', face(card)),
-      div('stack', ...hooks.choices().map(({ on, name, about }) => {
+      div('stack', ...hooks.choices(card).map(({ on, name, about }) => {
         const b = button(name, go(on), on === 'me' ? 'main tall' : 'tall')
         b.append(Object.assign(document.createElement('small'), { textContent: about }))
         return b

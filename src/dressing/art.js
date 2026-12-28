@@ -1,5 +1,5 @@
 // Loads the PNG slots and tints them. One grey drawing gives every color.
-import { CANVAS, CHARACTERS, DECOR, decorParts, DRAW_ORDER, FABRICS, FIGURE, HAIR, HAIR_COLORS, HEAD_SPOTS, ITEMS, PRINTS, ROOM, SKINS } from './catalog.js'
+import { CANVAS, CHARACTERS, DECOR, decorParts, DRAW_ORDER, FABRICS, FIGURE, HAIR, HAIR_COLORS, HEAD_SPOTS, isHim, ITEMS, PRINTS, ROOM, SKINS } from './catalog.js'
 import { rgb } from './color.js'
 
 const ROOT = `${import.meta.env.BASE_URL}wardrobe/`
@@ -59,13 +59,15 @@ const drawing = (path) => load(path, crop)
 
 /** All drawings for an item, or null if its main PNG is missing. */
 export async function itemArt(item) {
-  const [main, detail, back] = await Promise.all([
+  const [main, detail, back, cut, skin] = await Promise.all([
     drawing(`items/${item.id}`),
     item.detail ? drawing(`items/${item.id}.detail`) : null,
     item.back ? drawing(`items/${item.id}.back`) : null,
+    item.cut ? drawing(`items/${item.id}.cut`) : null,
+    item.skin ? drawing(`items/${item.id}.skin`) : null,
     ...item.fabrics.filter((f) => FABRICS[f].texture).map((f) => load(`fabrics/${FABRICS[f].texture}`, (t) => t)),
   ])
-  return main && { main, detail, back }
+  return main && { main, detail, back, cut, skin }
 }
 
 // Shoes have a second drawing, as a pair seen from the side.
@@ -247,6 +249,15 @@ function dye(data, width, height, color) {
   return c
 }
 
+// The bare skin that is painted with a piece, in the color of whoever wears it.
+const fleshed = new Map()
+function flesh(art, color) {
+  const key = `${color}`
+  let kept = fleshed.get(art)
+  if (kept?.key !== key) fleshed.set(art, kept = { key, canvas: dye(art.data.data.map((v, i) => (i % 4 < 3 ? v * (190 / NEUTRAL) : v)), art.data.width, art.data.height, color) })
+  return kept.canvas
+}
+
 // A hairstyle turned and shaped to one head: the far side is narrower.
 function fitted(art, canvas, [cx, cy, left, right, tall, turn], size, turned = false) {
   const [w, h] = [CANVAS.w, 1200]
@@ -414,7 +425,7 @@ async function figure(person, worn, lookOf) {
       layers[slot] = await dressed(ITEMS.get(id), lookOf(id))
     }),
     parts(person, false, figureFor(worn)).then((made) => Object.assign(layers, made)),
-    drawing('avatar/tuck-mask').then((m) => { layers['avatar/tuck-mask'] = m }),
+    drawing(isHim(person.who) ? 'avatar/him-tuck-mask' : 'avatar/tuck-mask').then((m) => { layers['avatar/tuck-mask'] = m }),
   ])
   return layers
 }
@@ -445,14 +456,32 @@ function castShadow(ctx, key, canvas, a, [blur, down, dark]) {
 // How far each kind of piece stands off: [blur, distance, darkness].
 const SHADOWS = { outer: [26, 15, 0.42], bag: [20, 12, 0.36], bottom: [14, 9, 0.34], dress: [14, 9, 0.34], top: [14, 9, 0.34], scarf: [14, 9, 0.36], belt: [9, 6, 0.36], necklace: [6, 5, 0.34], bracelet: [6, 5, 0.34], shoes: [7, 4, 0.34], gloves: [6, 3, 0.26] }
 
+// Whether an outfit is from the men's side.
+const forHim = (worn) => Object.values(worn).some((id) => ITEMS.get(id).for === 'him')
+// What a jacket leaves in view of the top under it on a man: no sleeves beside its sleeves.
+const UNDER = new Path2D('M425 250H575L600 440L655 470L662 1200H338L345 470L400 440Z')
+
 // Paints the figure and lists its clothes front to back.
 function paintFigure(ctx, layers, worn, lookOf) {
   ctx.clearRect(0, 0, CANVAS.w, CANVAS.h)
   const hits = []
   const tuck = worn.top && worn.bottom && !lookOf(worn.top).over
+  const him = forHim(worn)
+  // The body, without what would show beside these clothes.
+  const cuts = Object.values(layers).map((l) => l?.art?.cut).filter(Boolean)
+  const body = layers['avatar/body']
+  let trimmed = null
+  if (cuts.length && body) {
+    trimmed = makeCanvas(CANVAS.w, CANVAS.h)
+    const t = trimmed.getContext('2d')
+    put(t, body.canvas, body)
+    t.globalCompositeOperation = 'destination-out'
+    for (const cut of cuts) put(t, cut.canvas, cut)
+  }
   for (const step of DRAW_ORDER) {
     if (step.startsWith('avatar/')) {
-      if (layers[step]) put(ctx, layers[step].canvas, layers[step])
+      if (step === 'avatar/body' && trimmed) ctx.drawImage(trimmed, 0, 0)
+      else if (layers[step]) put(ctx, layers[step].canvas, layers[step])
       continue
     }
     const [slot, part] = step.split('.')
@@ -463,6 +492,11 @@ function paintFigure(ctx, layers, worn, lookOf) {
       continue
     }
     if ((part === 'tucked' && !tuck) || (part === 'over' && tuck)) continue
+    // His belt sits on the trousers, so a top that hangs over them hides it.
+    if (him && slot === 'belt' && worn.top && !tuck) continue
+    const inside = him && slot === 'top' && layers.outer
+    ctx.save()
+    if (inside) ctx.clip(UNDER)
     if (part === 'tucked') {
       const c = makeCanvas(CANVAS.w, CANVAS.h)
       const t = c.getContext('2d')
@@ -482,13 +516,25 @@ function paintFigure(ctx, layers, worn, lookOf) {
       ctx.drawImage(c, 0, 0)
     } else {
       const fit = headFit(layers.who, slot)
-      if (SHADOWS[slot]) castShadow(ctx, layer.art.main, layer.main, layer.art.main, SHADOWS[slot])
+      if (SHADOWS[slot] && !inside) castShadow(ctx, layer.art.main, layer.main, layer.art.main, SHADOWS[slot])
       ctx.save()
       if (fit) ctx.transform(fit.a, fit.b, fit.c, fit.d, fit.e, fit.f)
-      put(ctx, layer.main, layer.art.main)
+      const aside = inside && layers.outer.art.cut
+      if (aside) {
+        // Nor does it show between the jacket and its sleeves.
+        const c = makeCanvas(CANVAS.w, CANVAS.h)
+        const t = c.getContext('2d')
+        put(t, layer.main, layer.art.main)
+        t.globalCompositeOperation = 'destination-out'
+        put(t, aside.canvas, aside)
+        ctx.drawImage(c, 0, 0)
+      } else put(ctx, layer.main, layer.art.main)
+      const skin = layer.art.skin && character(layers.who)?.skin
+      if (skin) put(ctx, flesh(layer.art.skin, skin), layer.art.skin)
       if (layer.art.detail) put(ctx, layer.art.detail.canvas, layer.art.detail)
       ctx.restore()
     }
+    ctx.restore()
     hits.unshift({ id: worn[slot], art: layer.art.main, fit: headFit(layers.who, slot) })
   }
   return hits
@@ -544,7 +590,7 @@ export async function drawOutfit(canvas, { worn, looks }) {
   const layers = {}
   await Promise.all([
     ...Object.entries(worn).map(async ([slot, id]) => { layers[slot] = await dressed(ITEMS.get(id), looks[id]) }),
-    drawing('avatar/tuck-mask').then((m) => { layers['avatar/tuck-mask'] = m }),
+    drawing(forHim(worn) ? 'avatar/him-tuck-mask' : 'avatar/tuck-mask').then((m) => { layers['avatar/tuck-mask'] = m }),
   ])
   if (!canvas.isConnected) return
   const whole = makeCanvas(CANVAS.w, CANVAS.h)
@@ -565,10 +611,11 @@ export async function drawFace(canvas, person, zoom = 1) {
   const made = await parts(person, true)
   if (canvas.dataset.key !== key) return
   const ctx = canvas.getContext('2d')
-  const k = (canvas.width / 500) * zoom
+  const him = isHim(person.who) // his head is higher and smaller
+  const k = (canvas.width / (him ? 400 : 500)) * zoom
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.clearRect(0, 0, canvas.width, canvas.height)
-  ctx.setTransform(k, 0, 0, k, canvas.width / 2 - 500 * k, canvas.height / 2 - 270 * k)
+  ctx.setTransform(k, 0, 0, k, canvas.width / 2 - 500 * k, canvas.height / 2 - (him ? 206 : 270) * k)
   ctx.imageSmoothingQuality = 'high'
   for (const step of DRAW_ORDER) if (step.startsWith('avatar/') && made[step]) put(ctx, made[step].canvas, made[step])
 }
@@ -696,20 +743,21 @@ export async function drawRoom(ctx, decor, hangers) {
 // The closet as it appears on every card: the same clothes, in their own colors.
 let backdrop = { key: '' }
 const ON_CARD = ['tiered-maxi', 'shirt-dress', 'crew-sweater', 'wrap-blouse', 'slip-midi', 'blazer']
-function cardRoom(decor, lookOf) {
-  const key = JSON.stringify(decor)
+const ON_HIS_CARD = ['track-top', 'suede-trucker', 'peak-blazer', 'rolled-shirt', 'chore-jacket', 'camp-shirt']
+function cardRoom(decor, lookOf, him) {
+  const key = JSON.stringify([decor, him])
   if (backdrop.key === key) return backdrop.picture
   const picture = (async () => {
     const c = makeCanvas(ROOM.w, ROOM.h)
     const ctx = c.getContext('2d')
     await drawRoom(ctx, decor, ROOM.rail.at)
     const { rail } = ROOM
-    for (const [i, id] of ON_CARD.entries()) {
+    for (const [i, id] of (him ? ON_HIS_CARD : ON_CARD).entries()) {
       const layer = await dressed(ITEMS.get(id), lookOf(id))
       if (layer) putPiece(ctx, layer, rail.at[i], rail.y + rail.drop, ...(await railSize(ITEMS.get(id))))
     }
-    for (const [places, ids] of [[ROOM.hats, ['beret', 'ball-cap', 'bucket-hat']], [ROOM.bags, ['canvas-tote', 'shoulder-bag']], [ROOM.shoes, ['low-sneakers', 'pointed-heels']]])
-      for (const [i, [x, bottom, w, h]] of places.entries()) {
+    for (const [places, ids] of [[ROOM.hats, ['beret', 'ball-cap', 'bucket-hat']], [ROOM.bags, him ? ['sling-bag'] : ['canvas-tote', 'shoulder-bag']], [ROOM.shoes, him ? ['court-sneakers', 'penny-loafers'] : ['low-sneakers', 'pointed-heels']]])
+      for (const [i, [x, bottom, w, h]] of places.slice(0, ids.length).entries()) {
         const layer = await dressed(ITEMS.get(ids[i]), lookOf(ids[i]), true)
         if (!layer) continue
         const k = Math.min(w / layer.art.main.w, h / layer.art.main.h)
@@ -723,7 +771,7 @@ function cardRoom(decor, lookOf) {
 
 /** Paints the figure in the closet into a rectangle, for a card. */
 export async function drawPortrait(ctx, { x, y, w, h }, person, worn, lookOf, defaultLook, decor) {
-  const [scene, layers] = await Promise.all([cardRoom(decor, defaultLook), figure(person, worn, lookOf)])
+  const [scene, layers] = await Promise.all([cardRoom(decor, defaultLook, isHim(person.who)), figure(person, worn, lookOf)])
   const doll = makeCanvas(CANVAS.w, CANVAS.h)
   paintFigure(doll.getContext('2d'), layers, worn, lookOf)
   const k = h / 1850

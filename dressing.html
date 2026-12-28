@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <title>Dressing room</title>
-    <meta name="claude:search" content="A mobile fashion dress-up game. It opens in an illustrated closet with an avatar: drag or tap clothes to dress her, use arrows to browse the racks, and decorate the walls, floor, rug and shelves. A white store view has every item to try on and add to the closet, with a painter's palette for colors, fabrics and prints. Five characters, changeable hairstyles and hair colors, optional head scarves. Players can make an avatar of themselves from a photo and try looks on. Looks can be saved as AURRA Style cards with points, shared as a picture, traded by code and played. Style challenges earn points and levels, which open designer looks." />
+    <meta name="claude:search" content="A mobile fashion dress-up game. It opens in an illustrated closet with an avatar: drag or tap clothes to dress them, use arrows to browse the racks, and decorate the walls, floor, rug and shelves. A white store view has every item to try on and add to the closet, with a painter's palette for colors, fabrics and prints. A women's and a men's department, each with their own characters and closet. Women have changeable hairstyles and hair colors, and optional head scarves. Players can make an avatar of themselves from a photo and try looks on. Looks can be saved as AURRA Style cards with points, shared as a picture, traded by code and played. Style challenges earn points and levels, which open designer looks." />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#ffffff" />
   </head>
@@ -15,6 +15,7 @@
         <div id="doors" aria-hidden="true"><i></i><i></i></div>
         <canvas id="avatar" width="1000" height="2240" role="img" aria-label="Avatar"></canvas>
         <h1>Store</h1>
+        <div id="dept" class="sides" role="group" aria-label="Department"><button type="button" data-side="women">Women</button><button type="button" data-side="men">Men</button></div>
         <button id="brief" type="button" hidden><span><b id="brief-name"></b><span id="brief-sky"></span></span><span id="clock"></span></button>
         <ul id="rail" aria-label="Wearing now"></ul>
         <div id="go"><button id="leave" type="button" hidden>Leave it</button><button id="finish" type="button">My closet</button></div>
@@ -80,6 +81,7 @@
 
       <section id="sheet" role="dialog" inert>
         <div id="about-me">
+          <div class="sides" role="group" aria-label="Who to dress"><button type="button" data-side="women">Women</button><button type="button" data-side="men">Men</button></div>
           <div id="cast" class="faces" role="group" aria-label="Character"></div>
           <div id="hair" class="faces" role="group" aria-label="Hairstyle"></div>
           <div id="dyes" class="paints" role="group" aria-label="Hair color"></div>
