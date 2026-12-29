@@ -1,5 +1,5 @@
 // The card collection: look at cards, trade them by code, play a style challenge.
-import { closeUp, decode, describe, encode, isFull, loadCards, newName, picture, rivalCard, saveCards, title } from './cards.js'
+import { closeUp, decode, describe, encode, isFull, isPlayed, loadCards, nameFor, newName, picture, rivalCard, saveCards, title } from './cards.js'
 import { CHALLENGES } from './challenges.js'
 import { drawOutfit } from './art.js'
 import { HOUSE, OUTFITS } from './catalog.js'
@@ -32,6 +32,8 @@ export function createDeck(dialog, hooks) {
     live.classList.toggle('sr', !seen)
   }
   const find = (card) => cards.findIndex((c) => encode(c) === encode(card))
+  // The same look, whatever it is called.
+  const twinOf = (card, ok = () => true) => cards.findIndex((c) => ok(c) && encode({ ...c, name: [0, 0] }) === encode({ ...card, name: [0, 0] }))
   function store() {
     const ok = saveCards(cards)
     hooks.count(cards.length)
@@ -80,8 +82,11 @@ export function createDeck(dialog, hooks) {
   function saver(card, cls = '', from = 'idea') {
     const b = button('Save this card', () => {
       if (find(card) < 0) {
-        if (isFull(cards)) return void (b.textContent = 'Collection is full')
-        cards.unshift({ ...card, from })
+        // A look kept before it was played takes the name of the challenge.
+        const at = twinOf(card, (c) => !isPlayed(c))
+        if (at < 0 && isFull(cards)) return void (b.textContent = 'Collection is full')
+        if (at < 0) cards.unshift({ ...card, from })
+        else cards[at] = { ...cards[at], name: card.name }
         if (!store()) say('This browser is not storing data, so the card will be gone when you close the page.', true)
         else say(`Card saved: ${title(card)}`)
       }
@@ -202,7 +207,7 @@ export function createDeck(dialog, hooks) {
     show(note ?? title(card), list,
       div('solo', face(card), lens(() => zoom(card), 'Look closer')),
       div('row', button('Share or trade', () => trade(card)), button('Play', () => play(card), 'main')),
-      div('row', button('Wear it', () => wear(card), 'quiet'), ...(mine ? [rename] : []), remove),
+      div('row', button('Wear it', () => wear(card), 'quiet'), ...(mine && !isPlayed(card) ? [rename] : []), remove),
       text('Play starts a style challenge in this look, and you can change it. Wear it lets you or your avatar try it on, and adds its clothes to your closet.', 'hint'))
   }
 
@@ -219,7 +224,7 @@ export function createDeck(dialog, hooks) {
 
   /** Keeps a look as a card and shows it. */
   function keep(card) {
-    const twin = cards.find((c) => encode({ ...c, name: [0, 0] }) === encode({ ...card, name: [0, 0] }))
+    const twin = cards[twinOf(card)]
     if (twin) return one(twin, 'Already a card')
     if (isFull(cards)) {
       list()
@@ -338,7 +343,7 @@ export function createDeck(dialog, hooks) {
       dialog.close()
     }
     show(challenge.name, card ? () => one(card) : list,
-      ...(card ? [div('small', face(card)), text('You start in this look, and can change all of it.', 'hint')] : []),
+      ...(card ? [div('small', face({ ...card, name: nameFor(challenge) })), text('You start in this look, and can change all of it.', 'hint')] : []),
       facts(),
       ...(challenge.hero ? [prize(challenge.hero)] : []),
       text(`Dress for it with anything from the wardrobe. Then meet your rival. Both looks get up to 25 points each for creativity, weather, event, and goal.${best ? ` Your best here: ${best}.` : ''}`, 'hint'),

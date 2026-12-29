@@ -28,16 +28,16 @@ async function pixels(path) {
 // Any size will do: 1000 is always the width.
 function crop(img) {
   const k = CANVAS.w / img.width
-  let [x0, y0, x1, y1] = [img.width, img.height, -1, -1]
-  for (let y = 0; y < img.height; y++)
-    for (let x = 0; x < img.width; x++)
-      if (img.data[(y * img.width + x) * 4 + 3] > 8) {
-        if (x < x0) x0 = x
-        if (x > x1) x1 = x
-        if (y < y0) y0 = y
-        if (y > y1) y1 = y
-      }
-  if (x1 < 0) return null
+  // Looks for paint from each side inward, and stops at the first it finds.
+  const { width, height, data } = img
+  const row = (y) => { for (let p = y * width * 4 + 3, end = p + width * 4; p < end; p += 4) if (data[p] > 8) return true; return false }
+  let [x0, y0, x1, y1] = [0, 0, width - 1, height - 1]
+  while (y0 < height && !row(y0)) y0++
+  if (y0 === height) return null
+  while (!row(y1)) y1--
+  const column = (x) => { for (let y = y0, p = (y0 * width + x) * 4 + 3; y <= y1; y++, p += width * 4) if (data[p] > 8) return true; return false }
+  while (!column(x0)) x0++
+  while (!column(x1)) x1--
   const [w, h] = [x1 - x0 + 1, y1 - y0 + 1]
   const canvas = makeCanvas(w, h)
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
@@ -686,6 +686,9 @@ export async function drawAvatar(canvas, person, worn, lookOf) {
   const layers = await figure({ ...person }, now, look)
   if (mine === ticket) shown = paintFigure(canvas.getContext('2d'), layers, now, look)
 }
+
+/** Gets someone ready out of sight, so that they are there at once when asked for. */
+export const warm = (person, worn, lookOf) => figure(person, worn, lookOf).catch(() => {})
 
 /** Which worn item is painted at this point of the canvas, if any. */
 export function itemAt(x, y) {

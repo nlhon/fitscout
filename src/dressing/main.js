@@ -1,7 +1,7 @@
 import '@fontsource-variable/instrument-sans'
 import './style.css'
 import { CANVAS, CHARACTERS, CLOSET, CLOSET_MEN, CONFLICTS, DECOR, decorParts, FABRICS, FIGURE, FIRST_CLOSET, FIRST_CLOSET_MEN, FIRST_HATS, fits, HAIR, HAIR_COLORS, HOUSE, isHim, ITEMS, NEW_MEN, OUTFITS, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, STARTER, STARTER_MEN } from './catalog.js'
-import { drawAvatar, drawFace, drawOutfit, drawThumb, itemAt, itemBox, plainDecor } from './art.js'
+import { drawAvatar, drawFace, drawOutfit, drawThumb, itemAt, itemBox, plainDecor, warm } from './art.js'
 import { colorName, css } from './color.js'
 import { CHALLENGES } from './challenges.js'
 import { deliver, hasLook, HERO, howOf, isDesigner, isHouse, isOpen, level, LEVELS, lookWorn, named, next, record, tagOf } from './designer.js'
@@ -10,7 +10,7 @@ import { createPalette } from './palette.js'
 import { createClosetRoom } from './closet-room.js'
 import { createDeck } from './deck.js'
 import { createMaker } from './photo.js'
-import { cleanLook, cleanPerson, decorateCards, defaultLook, makeCard } from './cards.js'
+import { cleanLook, cleanPerson, decorateCards, defaultLook, makeCard, nameFor } from './cards.js'
 
 const $ = (id) => document.getElementById(id)
 const [room, stage, avatar, rail, cast, closet, grip, tabs, chips, grid, editor, sheet, tip] =
@@ -181,7 +181,7 @@ const isMe = () => same(meOf(him()), person())
 function paintAvatar() {
   const names = RAIL_ORDER.filter((s) => state.worn[s]).map((s) => ITEMS.get(state.worn[s]).name)
   avatar.setAttribute('aria-label', names.length ? `Avatar wearing ${names.join(', ')}` : 'Avatar in a plain base layer')
-  return drawAvatar(avatar, person(), state.worn, lookOf)
+  return drawAvatar(avatar, person(), state.worn, lookOf).finally(() => avatar.classList.remove('waiting'))
 }
 
 function renderRail() {
@@ -351,6 +351,7 @@ function cross(side) {
     state.worn = back.worn
     ;({ before, kept, recolored } = back)
   }
+  avatar.classList.add('waiting')
   state.other = { ...person(), worn: settled }
   Object.assign(state, cleanPerson(there))
   const { name } = TABS[tab]
@@ -739,7 +740,7 @@ function startDressing({ challenge, weather, seconds }, card) {
   if (parked) uncolor(parked.recolored)
   parked = null
   hideTip(false)
-  game = { left: seconds, last: performance.now(), stash, back: back === him() ? null : back, clock: seconds && setInterval(tick, 200) }
+  game = { challenge, left: seconds, last: performance.now(), stash, back: back === him() ? null : back, clock: seconds && setInterval(tick, 200) }
   state.worn = openPart(card?.worn ?? {})
   state.looks = structuredClone({ ...stash.looks, ...card?.looks })
   before = {}
@@ -773,7 +774,7 @@ function tick() {
 function stopDressing(late, quit = false) {
   if (!game) return
   clearInterval(game.clock)
-  const card = makeCard(person(), state.worn, lookOf)
+  const card = makeCard(person(), state.worn, lookOf, nameFor(game.challenge))
   Object.assign(state, game.stash)
   const { back } = game
   game = null
@@ -1116,4 +1117,5 @@ renderRail()
 renderMe()
 resized.observe(room)
 paintAvatar().then(() => room.classList.add('ready'))
-goHome()
+// Once the closet is open, whoever is in the other department gets dressed too.
+goHome().then(() => setTimeout(() => warm(state.other, state.other.worn, lookOf), 300))

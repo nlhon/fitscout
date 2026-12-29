@@ -32,6 +32,8 @@ button { margin: 0; padding: 0; border: 0; background: none; cursor: pointer; us
 #about-me .sides { margin: 0 16px 6px; }
 #avatar { touch-action: none; position: absolute; left: 0; top: 0; width: 1000px; height: 2240px; transform-origin: 0 0; opacity: 0; }
 .ready #avatar { opacity: 1; transition: transform 0.55s var(--ease), opacity 0.2s; }
+/* The one who leaves does not stand in for the one who is still coming. */
+.ready #avatar.waiting { opacity: 0; transition: opacity 0.15s 0.1s; }
 #rail {
   position: absolute; z-index: 1; left: 8px; top: 50px; width: 82px; max-height: calc(55% - 54px); margin: 0; padding: 0;
   display: grid; gap: 4px; list-style: none; overflow-y: auto; scrollbar-width: none;

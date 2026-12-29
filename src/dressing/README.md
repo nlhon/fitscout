@@ -194,3 +194,4 @@ No account and no network calls beyond the page's own files, except the photo
 likeness described above when Claude is available. The character,
 the clothes, the closet, points and which tips were seen are kept in this browser's local storage.
 So are saved cards and the best results in challenges. Card names are picked from a list, never typed.
+A look dressed for a challenge, yours or the rival's, is called after that challenge instead.

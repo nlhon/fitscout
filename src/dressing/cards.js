@@ -1,5 +1,6 @@
 // A finished look as a card: its name, trade code and picture.
 import { CHARACTERS, CONFLICTS, fits, HAIR, HAIR_COLORS, HOUSE, isHim, ITEMS, PRINTS, RETIRED, SKINS } from './catalog.js'
+import { CHALLENGES } from './challenges.js'
 import { isColor } from './color.js'
 import { lookWorn } from './designer.js'
 import { drawPortrait, makeCanvas, plainDecor } from './art.js'
@@ -16,7 +17,11 @@ const LAST = ['parade', 'errand', 'encore', 'postcard', 'matinee', 'riot', 'dayd
 
 const any = (list) => list[Math.floor(Math.random() * list.length)]
 export const newName = () => [Math.floor(Math.random() * FIRST.length), Math.floor(Math.random() * LAST.length)]
-export const title = (card) => `${FIRST[card.name[0]]} ${LAST[card.name[1]]}`
+// A look dressed for a challenge is called after it: the third part of its name says which.
+const played = (name) => CHALLENGES.find((c) => c.id === name[2])
+export const nameFor = (challenge) => [0, 0, challenge.id]
+export const isPlayed = (card) => !!played(card.name)
+export const title = (card) => played(card.name)?.name ?? `${FIRST[card.name[0]]} ${LAST[card.name[1]]}`
 
 export const defaultLook = (id) => {
   const it = ITEMS.get(id)
@@ -83,7 +88,7 @@ export function decode(text) {
       worn[slot] = id
       looks[id] = look
     }
-    return Object.keys(worn).length ? { ...cleanPerson({ who, hair: hair ?? asPainted(who), dye, skin }), worn, looks, name: [+name[0], +name[1]] } : null
+    return Object.keys(worn).length ? { ...cleanPerson({ who, hair: hair ?? asPainted(who), dye, skin }), worn, looks, name: [+name[0], +name[1], ...(played(name) ? [name[2]] : [])] } : null
   } catch {
     return null
   }
@@ -95,7 +100,7 @@ export function decode(text) {
 export function rivalCard(challenge, weather, tries, not) {
   const him = Math.random() < 0.5
   const { worn, looks } = rivalLook(challenge, weather, tries, him)
-  return makeCard({ who: any(CHARACTERS.filter((c) => c.id !== not && !!c.him === him)).id, hair: any(HAIR.filter((h) => h.id !== 'scarf')).id }, worn, (id) => looks[id])
+  return makeCard({ who: any(CHARACTERS.filter((c) => c.id !== not && !!c.him === him)).id, hair: any(HAIR.filter((h) => h.id !== 'scarf')).id }, worn, (id) => looks[id], nameFor(challenge))
 }
 
 /* ---------- the collection, kept in this browser ---------- */
