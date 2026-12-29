@@ -3,7 +3,7 @@
 // here, so it can be tuned alone.
 import { CLOSET, CLOSET_MEN, fits, isHim, ITEMS } from './catalog.js'
 import { swatch } from './color.js'
-import { isOpen } from './designer.js'
+import { isDesigner, isOpen } from './designer.js'
 
 export const MARKS = [
   { id: 'creativity', name: 'Creativity' },
@@ -141,6 +141,7 @@ function read(card) {
       id, look, item: it, slot: it.slot, name: it.name.toLowerCase(), hue: h, neutral, area: AREA[it.slot] ?? 0.4, small: SMALL.includes(it.slot),
       warm: warm * keeps, dressy: clamp(dressy + lifts, 0, 4), is: new Set(notes.split(' ')),
       vivid: neutral ? 0 : clamp((c * (1 - Math.abs(look.shade - 50) / 75)) / 0.19),
+      recolored: look.color !== it.color || Math.abs(look.shade - it.shade) > 12,
       own: look.color !== it.color || Math.abs(look.shade - it.shade) > 12 || look.fabric !== it.fabrics[0] || look.print !== (it.print ?? 'plain'),
     }
   }).sort((a, b) => b.area - a.area)
@@ -269,16 +270,30 @@ function goal(r, c) {
   return { issues, good: told ? ['moods', { shown, by: told === 'calm' ? null : by, told }] : null, rule: [...got].sort((a, b) => a.v - b.v)[0].id }
 }
 
+// What the player chose and not just put on: { n, clash, designer, all }. A change
+// counts if it works: when colors argue, only the leading one and the neutrals do.
+// A designer piece counts as it is when it is mixed with basics, one for each basic.
+function choices(r) {
+  const size = (group) => group.reduce((t, p) => t + p.area, 0)
+  const lead = r.hues.length ? r.hues.reduce((a, b) => (size(b) > size(a) ? b : a)) : []
+  const argue = ['mix', 'contrast'].includes(r.scheme)
+  const clash = r.count((p) => p.recolored && argue && !p.neutral && !lead.includes(p))
+  const basics = r.count((p) => !isDesigner(p.id))
+  const asMade = r.pieces.filter((p) => isDesigner(p.id) && !p.own)
+  const changed = r.count((p) => p.own)
+  return { n: changed - clash + Math.min(asMade.length, basics), changed, clash, designer: basics ? asMade[0] : null, all: r.pieces.length > 0 && asMade.length === r.pieces.length }
+}
 function creativity(r) {
-  const own = r.count((p) => p.own)
+  const own = choices(r)
   const levels = r.pieces.filter((p) => p.area >= 1).map((p) => p.dressy)
   const highLow = levels.length > 1 && Math.max(...levels) - Math.min(...levels) >= 0.9
-  const colors = { neutral: 0.45, mix: 0.4, one: 0.85, accent: 0.8, near: 1, opposite: 1, contrast: 0.75, triad: 1 }[r.scheme]
+  // Quiet colors count for more when the fabrics are rich.
+  const colors = { neutral: 0.45 + 0.4 * clamp((r.cloth.length - 1) / 2), mix: 0.4, one: 0.85, accent: 0.8, near: 1, opposite: 1, contrast: 0.75, triad: 1 }[r.scheme]
   const whole = r.missing.length ? 0.6 : 1
   // [weight, how well, what works, what is wrong, detail]
   const parts = [
-    [0.28, clamp(own / 4), 'own', 'own', own],
-    [0.26, colors, 'hues', ['mix', 'contrast'].includes(r.scheme) ? 'hues' : 'safe'],
+    [0.28, clamp(own.n / 4), 'own', 'own', own],
+    [0.26, colors, 'hues', ['mix', 'contrast'].includes(r.scheme) ? 'hues' : r.scheme === 'neutral' ? 'quiet' : 'safe'],
     [0.2, clamp((r.cloth.length - 1) / 3), 'cloths', 'texture'],
     [0.14, r.prints.length === 1 || (r.prints.length === 2 && r.scheme !== 'mix') || r.statements.length ? 1 : 0.2, 'signature', r.prints.length > 1 ? 'prints' : 'signature'],
     [0.12, highLow ? 1 : 0.25, 'highlow', 'highlow'],
@@ -296,16 +311,21 @@ const JUDGES = { creativity: (r) => creativity(r), weather: (r, c, w) => weather
 /**
  * The marks for a look: { total, look, marks: { creativity: { value, good, rule,
  * issues: [{ lost, key, detail }] }, ... } }, where value and every lost add
- * up to 25. w is one of the challenge's weathers.
+ * up to 25. w is one of the challenge's weathers. lately: the pieces of the player's
+ * last challenges. Two or more large ones that are not among them add a little to
+ * creativity (fresh), so that one winning formula does not stay the best one.
  */
-export function judge(card, challenge, w) {
+const FRESH = 2
+export function judge(card, challenge, w, lately = []) {
   const r = read(card)
   const marks = {}
   for (const { id } of MARKS) {
     const { issues, ...found } = JUDGES[id](r, challenge, w)
     const real = issues.filter(([cost]) => cost > 0.0001).sort((a, b) => b[0] - a[0])
     const cost = real.reduce((t, [c]) => t + c, 0)
-    const value = r.pieces.length ? Math.round(FULL * Math.max(0.08, clamp(1 - cost) ** STRICT)) : 0
+    const plain = r.pieces.length ? Math.round(FULL * Math.max(0.08, clamp(1 - cost) ** STRICT)) : 0
+    const tried = id === 'creativity' && lately.length && !r.missing.length && r.count((p) => p.area >= 0.8 && !lately.includes(p.id)) >= 2
+    const value = tried ? Math.min(FULL, plain + FRESH) : plain
     // Share out the lost points in whole numbers that add up.
     let [left, rest] = [FULL - value, cost]
     const shared = real.map(([c, key, detail]) => {
@@ -314,7 +334,7 @@ export function judge(card, challenge, w) {
       rest -= c
       return { lost, key, detail }
     })
-    marks[id] = { ...found, value, issues: shared.filter((x) => x.lost > 0) }
+    marks[id] = { ...found, fresh: value - plain, value, issues: shared.filter((x) => x.lost > 0) }
   }
   return { marks, look: r, total: MARKS.reduce((t, { id }) => t + marks[id].value, 0) }
 }

@@ -123,6 +123,10 @@ colors of her own clothes are put aside; they are what is saved, and they come b
   each piece is and what it says; add a line there for a new item (`unknown()`
   lists the ones without). Each lost point has a reason, and together they add up
   to 25. `judge.js` only counts, and gives each reason a key.
+- Creativity rewards choices. A changed color or fabric counts only if it works with
+  the outfit, a designer piece counts when it is mixed with basics, rich fabrics make
+  up for quiet colors, and pieces not worn in the last five challenges add 2 points.
+  The rival never gets those 2.
 - `stylist.js` turns those keys into words (`explain()`). The voice is a senior
   designer who also knows the psychology of clothes: whole sentences in plain
   English that name the real pieces, colors and fabrics and always give the reason.

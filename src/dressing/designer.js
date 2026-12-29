@@ -16,6 +16,7 @@ export const LEVELS = [
   { name: 'Muse', from: 1200 }, { name: 'Legend', from: 1550 },
 ]
 const [WIN, PLAY] = [25, 10]
+const LATELY = 5 // how many challenges back a piece still counts as worn lately
 export const HERO = 70 // the score that earns the hero look of a House of Nova drop
 
 const whole = (n) => Math.max(0, Math.floor(n)) || 0
@@ -31,6 +32,7 @@ export const record = (() => {
     points: saved.points === undefined ? Object.values(best).reduce((a, b) => a + b, wins * WIN) : whole(saved.points),
     given: known(saved.given), // looks that were put in the closet
     granted: known(saved.granted), // looks opened in another way than by level
+    lately: (Array.isArray(saved.lately) ? saved.lately : []).filter(Array.isArray).slice(-LATELY).map((ids) => ids.filter((id) => ITEMS.has(id))), // the pieces of the last challenges
   }
 })()
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(record)) } catch { /* not kept, then */ } }
@@ -86,6 +88,13 @@ export function earn({ id, total, won, again, hero }) {
   if (opened) record.granted.push(hero)
   save()
   return { before, parts, up: level() > was, opened }
+}
+
+/** Keeps what was worn in a challenge. again: the same challenge once more, which takes the place of the last. */
+export function remember(ids, again) {
+  if (again) record.lately.pop()
+  record.lately = [...record.lately, ids].slice(-LATELY)
+  save()
 }
 
 /** Looks that are open but were not put in the closet yet. Each comes once. */

@@ -4,7 +4,7 @@ import { CHALLENGES } from './challenges.js'
 import { drawOutfit } from './art.js'
 import { HOUSE, OUTFITS } from './catalog.js'
 import { css } from './color.js'
-import { earn, HERO, level, named, LEVELS, next, record } from './designer.js'
+import { earn, HERO, level, named, LEVELS, next, record, remember } from './designer.js'
 import { isHim, ITEMS } from './catalog.js'
 import { play as hear } from './sound.js'
 import { MARKS, SCHEMES, judge } from './judge.js'
@@ -374,12 +374,15 @@ export function createDeck(dialog, hooks) {
   function result(mine, late) {
     game.mine = mine
     const { challenge, weather, rival } = game
-    const [a, b] = [judge(mine, challenge, weather), judge(rival, challenge, weather)]
+    // Trying again keeps what was new the first time.
+    game.lately ??= record.lately.flat()
+    const [a, b] = [judge(mine, challenge, weather, game.lately), judge(rival, challenge, weather)]
     const words = explain(mine, challenge, weather, a)
     const won = a.total > b.total
     const dressed = Object.keys(mine.worn).length > 0
     const got = earn({ id: challenge.id, total: dressed ? a.total : 0, won: won && !game.won, again: game.played, hero: challenge.hero })
     const { before } = got
+    if (dressed) { remember(Object.values(mine.worn), game.remembered); game.remembered = true }
     game.won ||= won
     game.played = true
     const looks = got.up || got.opened ? hooks.receive() : []
