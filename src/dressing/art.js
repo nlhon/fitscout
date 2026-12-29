@@ -309,12 +309,12 @@ function toned(art, painted, skin, key, name, size) {
   const ramp = (a, b, v) => Math.min(1, Math.max(0, (v - a) / (b - a)))
   const body = name !== 'face'
   const him = key.startsWith('him-')
-  const cloth = (r, g, b) => him && body && hue(r, g, b) < 0.3 // his olive shorts are no skin
+  const cloth = (r, g, b) => him && body && hue(r, g, b) < 0.3 // his olive shorts are no skin, nor is his undershirt
   // A body's skin, or a man's face, as it was painted: the middle one of all skin-like colors.
   const found = [[], [], []]
   const step = 4 * (size < 1 ? 3 : 37)
   if (body || him) for (let p = 0; p < data.length; p += step)
-    if (data[p + 3] > 200 && data[p] > data[p + 1] && data[p + 1] > data[p + 2] && sat(data[p], data[p + 2]) > 0.08 && !cloth(data[p], data[p + 1], data[p + 2])) for (let i = 0; i < 3; i++) found[i].push(data[p + i])
+    if (data[p + 3] > 200 && data[p] > data[p + 1] && data[p + 1] > data[p + 2] && sat(data[p], data[p + 2]) > (him ? 0.25 : 0.08) && !cloth(data[p], data[p + 1], data[p + 2])) for (let i = 0; i < 3; i++) found[i].push(data[p + i])
   const from = !found[0].length ? painted : found.map((list) => list.sort((a, b) => a - b)[list.length >> 1])
   const [base, own, tint] = [lum(from), sat(from[0], from[2]), hue(...from)]
   const rest = 0.7 * Math.min(1, Math.max(0.3, lum(skin) / base)) // softer blush on darker skin
@@ -324,7 +324,7 @@ function toned(art, painted, skin, key, name, size) {
     const [r, g, b] = [data[p], data[p + 1], data[p + 2]]
     if (!data[p + 3] || r < g || r < b || cloth(r, g, b)) continue
     const s = sat(r, Math.min(g, b))
-    const w = body ? ramp(0.035, 0.07, s) : ramp(own * 0.2, own * 0.45, s) * Math.max(1 - ramp(own + 0.25, own + 0.4, s), ramp(tint - 0.1, tint, hue(r, g, b))) * (s < 0.24 ? 1 : ramp(tint - 0.22, tint - 0.1, hue(r, g, b)))
+    const w = body ? (him ? ramp(0.12, 0.28, s) : ramp(0.035, 0.07, s)) : ramp(own * 0.2, own * 0.45, s) * Math.max(1 - ramp(own + 0.25, own + 0.4, s), ramp(tint - 0.1, tint, hue(r, g, b))) * (s < 0.24 ? 1 : ramp(tint - 0.22, tint - 0.1, hue(r, g, b)))
     if (!w) continue
     const t = (r * 0.3 + g * 0.59 + b * 0.11) / base
     for (let i = 0; i < 3; i++) {
@@ -501,10 +501,10 @@ const SHADOWS = { outer: [26, 15, 0.42], bag: [20, 12, 0.36], bottom: [14, 9, 0.
 // Whether an outfit is from the men's side.
 const forHim = (worn) => Object.values(worn).some((id) => ITEMS.get(id).for === 'him')
 // What a jacket leaves in view of the top under it on a man: no sleeves beside its sleeves.
-const UNDER = new Path2D('M425 250H575L600 440L655 470L662 1200H338L345 470L400 440Z')
+const UNDER = new Path2D('M420 250H580L610 438L678 477L694 1247H316L324 480L390 442Z')
 
 // The hand that carries a bag.
-const HAND = new Path2D('M655 1085H765V1235H655Z')
+const HAND = new Path2D('M688 1139H812V1296H688Z')
 // How far a watch moves down so that most of it shows below these sleeves.
 function peek(art, over) {
   const x = art.x + art.w / 2
@@ -515,7 +515,7 @@ function peek(art, over) {
     const [sx, sy] = [m.data.width / m.w, m.data.height / m.h]
     const col = Math.round((x - m.x) * sx)
     if (col < 0 || col >= m.data.width) continue
-    for (let row = Math.min(m.data.height - 1, Math.round((1110 - m.y) * sy)); row > (art.y - m.y) * sy; row--) if (m.data.data[(row * m.data.width + col) * 4 + 3] > 128) { cuff = Math.max(cuff, m.y + row / sy); break }
+    for (let row = Math.min(m.data.height - 1, Math.round((1160 - m.y) * sy)); row > (art.y - m.y) * sy; row--) if (m.data.data[(row * m.data.width + col) * 4 + 3] > 128) { cuff = Math.max(cuff, m.y + row / sy); break }
   }
   return cuff ? Math.max(0, cuff - art.y - art.h * 0.3) : 0
 }
@@ -778,7 +778,7 @@ export async function drawFace(canvas, person, zoom = 1) {
   if (canvas.dataset.key !== key) return
   const ctx = canvas.getContext('2d')
   const him = isHim(person.who) // his head is higher and smaller
-  const k = (canvas.width / (him ? 400 : 500)) * zoom
+  const k = (canvas.width / (him ? 420 : 500)) * zoom
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.clearRect(0, 0, canvas.width, canvas.height)
   ctx.setTransform(k, 0, 0, k, canvas.width / 2 - 500 * k, canvas.height / 2 - (him ? 206 : 270) * k)

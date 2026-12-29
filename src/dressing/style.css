@@ -217,6 +217,8 @@ canvas { display: block; }
 #cast { justify-content: space-between; gap: 10px; }
 #cast button { flex: 0 1 60px; }
 #cast canvas { width: min(56px, 100%); height: auto; margin-bottom: 0; }
+#cast.many { justify-content: flex-start; } /* more than fit side by side: they scroll */
+#cast.many button { flex: none; width: 56px; }
 .faces [aria-pressed='true'] canvas { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
 .paints { gap: 12px; }
 .paint { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--paint); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.18); }
@@ -393,6 +395,7 @@ canvas { display: block; }
   .faces canvas { width: 46px; height: 46px; }
   #cast { gap: 6px; }
   #cast canvas { width: min(46px, 100%); height: auto; }
+  #cast.many button { width: 46px; }
   .paint { width: 34px; height: 34px; }
   .controls { gap: 9px; padding-bottom: 12px; }
   .actions button { height: 38px; }

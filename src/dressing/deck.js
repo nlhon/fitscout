@@ -381,7 +381,7 @@ export function createDeck(dialog, hooks) {
     const friends = button('With friends', () => party.setup())
     friends.setAttribute('aria-pressed', false)
     show(challenge.name, card ? () => one(card) : list,
-      ...(card || challenge.drop ? [] : [div('sides modes', alone, friends)]),
+      ...(card ? [] : [div('sides modes', alone, friends)]),
       ...(card ? [div('small', face({ ...card, name: nameFor(challenge) })), text('You start in this look, and can change all of it.', 'hint')] : []),
       facts(),
       ...(challenge.hero ? [prize(challenge.hero)] : []),

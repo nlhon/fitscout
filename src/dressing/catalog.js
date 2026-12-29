@@ -52,12 +52,21 @@ export const CHARACTERS = [
   { id: 'raven', look: 'long black hair and gold hoops', hairBack: true, glasses: [516, 293, 1.0, 1.04, 0.14], hat: [496, 190, 1.2, 1.12, 0.1], hair: [519, 300, 1.12, 0.78, 1.05, 0.12], fit: [517, 291, 1.12, 1.2, 1.05, 0.2], color: [54, 44, 42], skin: [241, 168, 117] },
   // The men share one body and clothes of their own. They have only the hair they were painted
   // with, but it is a picture apart, so that hair and skin can take other colors.
-  { id: 'him-curls', him: true, look: 'brown curls and a mustache', glasses: [452, 206, 0.74, 0.8, -0.03], hat: [490, 128, 0.98, 0.9, -0.04], color: [70, 45, 36], skin: [216, 135, 82] },
-  { id: 'him-crop', him: true, look: 'short black hair', glasses: [456, 188, 0.74, 0.8, -0.06], hat: [488, 116, 0.86, 0.86, -0.05], color: [46, 38, 38], skin: [143, 73, 44] },
-  { id: 'him-parted', him: true, look: 'black hair parted in the middle', glasses: [551, 207, 0.74, 0.8, 0.05], hat: [513, 122, 0.98, 0.88, 0.05], color: [50, 42, 42], skin: [243, 170, 116] },
-  { id: 'him-copper', him: true, look: 'copper curls and freckles', glasses: [455, 210, 0.74, 0.8, -0.06], hat: [490, 128, 0.98, 0.9, -0.05], color: [176, 78, 36], skin: [240, 164, 123] },
-  { id: 'him-locs', him: true, look: 'black locs and a beard', glasses: [557, 204, 0.74, 0.8, 0.03], hat: [512, 116, 0.94, 0.88, 0.05], color: [52, 41, 38], skin: [165, 90, 51] },
-  { id: 'him-waves', him: true, look: 'brown waves and stubble', glasses: [555, 209, 0.74, 0.8, 0.05], hat: [516, 126, 0.96, 0.88, 0.05], color: [98, 64, 46], skin: [216, 137, 86] },
+  { id: 'him-curls', him: true, look: 'brown curls and a mustache', glasses: [456, 215, 0.78, 0.88, -0.08], hat: [486, 128, 1.09, 0.94, -0.06], color: [72, 46, 36], skin: [218, 136, 85] },
+  { id: 'him-crop', him: true, look: 'short black curls', glasses: [459, 210, 0.78, 0.88, -0.03], hat: [490, 130, 0.94, 0.9, -0.05], color: [46, 38, 38], skin: [152, 83, 50] },
+  { id: 'him-parted', him: true, look: 'black hair parted in the middle', glasses: [547, 216, 0.78, 0.88, 0.06], hat: [516, 130, 1.07, 0.94, 0.05], color: [52, 44, 42], skin: [238, 166, 114] },
+  { id: 'him-copper', him: true, look: 'copper curls and freckles', glasses: [454, 210, 0.78, 0.88, -0.08], hat: [488, 124, 1.09, 0.94, -0.06], color: [176, 78, 36], skin: [232, 154, 110] },
+  { id: 'him-locs', him: true, look: 'black locs and a beard', glasses: [563, 208, 0.78, 0.88, 0.06], hat: [520, 120, 1.02, 0.92, 0.06], color: [52, 41, 38], skin: [165, 92, 51] },
+  { id: 'him-waves', him: true, look: 'brown waves and a beard', glasses: [560, 209, 0.78, 0.88, 0.06], hat: [518, 124, 1.09, 0.94, 0.06], color: [98, 64, 46], skin: [221, 142, 91] },
+  { id: 'him-fade', him: true, look: '360 waves and a clean fade', glasses: [565, 209, 0.78, 0.88, 0.04], hat: [524, 128, 0.92, 0.88, 0.05], color: [52, 42, 40], skin: [160, 91, 54] },
+  { id: 'him-long', him: true, look: 'long black hair', glasses: [562, 212, 0.78, 0.88, 0.07], hat: [522, 128, 1.05, 0.94, 0.07], color: [56, 46, 44], skin: [237, 170, 123] },
+  { id: 'him-fringe', him: true, look: 'a textured black crop and a mustache', glasses: [561, 209, 0.78, 0.88, 0.06], hat: [522, 124, 1.02, 0.92, 0.06], color: [52, 42, 38], skin: [221, 145, 95] },
+  { id: 'him-buzz', him: true, look: 'a bleached buzz cut', glasses: [561, 206, 0.78, 0.88, 0.08], hat: [522, 128, 0.94, 0.88, 0.06], color: [226, 192, 150], skin: [237, 172, 134] },
+  { id: 'him-afro', him: true, look: 'a round black afro', glasses: [562, 211, 0.78, 0.88, 0.08], hat: [520, 124, 1.13, 0.94, 0.05], color: [44, 36, 35], skin: [181, 107, 62] },
+  { id: 'him-mullet', him: true, look: 'a wavy auburn mullet', glasses: [562, 212, 0.78, 0.88, 0.08], hat: [520, 126, 1.07, 0.94, 0.06], color: [120, 68, 42], skin: [235, 160, 118] },
+  { id: 'him-bun', him: true, look: 'black hair in a bun and a goatee', glasses: [572, 209, 0.78, 0.88, 0.07], hat: [536, 126, 1.02, 0.92, 0.07], color: [58, 46, 41], skin: [204, 129, 77] },
+  { id: 'him-rows', him: true, look: 'cornrows and a short beard', glasses: [562, 205, 0.78, 0.88, 0.06], hat: [520, 122, 0.94, 0.88, 0.05], color: [62, 50, 44], skin: [193, 117, 72] },
+  { id: 'him-bald', him: true, look: 'a shaved head and a beard', glasses: [556, 201, 0.78, 0.88, 0.06], hat: [526, 126, 0.88, 0.86, 0.05], color: [52, 40, 32], skin: [190, 114, 66] },
 ]
 export const isHim = (who) => !!CHARACTERS.find((c) => c.id === who)?.him
 /** Whether an item is made for this side: the men's (true) or the women's. */

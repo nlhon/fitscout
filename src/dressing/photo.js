@@ -14,12 +14,21 @@ const FACES = {
   raven: 'narrow almond eyes in light brown, soft arched brows, slim chin',
 }
 const MEN = {
-  'him-curls': 'big loose curls, mustache and light stubble',
-  'him-crop': 'very short tight curls, clean shaven, strong brows, full lips',
-  'him-parted': 'straight hair parted in the middle, clean shaven, narrow almond eyes',
-  'him-copper': 'wavy, full hair, clean shaven, freckles, green eyes',
-  'him-locs': 'shoulder-length locs, short full beard',
-  'him-waves': 'swept back waves, mustache and stubble beard, hazel eyes',
+  'him-curls': 'big loose brown curls, mustache and light stubble',
+  'him-crop': 'very short tight black curls, clean shaven, strong brows, full lips, deep skin',
+  'him-parted': 'straight black hair parted in the middle, clean shaven, narrow almond eyes',
+  'him-copper': 'full wavy red hair, light stubble, freckles, green eyes',
+  'him-locs': 'locs swept back, short full beard',
+  'him-waves': 'swept back brown waves, mustache and short beard, hazel eyes',
+  'him-fade': 'very short 360 waves with a low fade, clean shaven, deep skin',
+  'him-long': 'straight shoulder-length black hair, clean shaven, narrow almond eyes',
+  'him-fringe': 'textured short fringe with faded sides, mustache only',
+  'him-buzz': 'very short blond buzz cut, light brows, clean shaven, pale skin',
+  'him-afro': 'big round afro, clean shaven',
+  'him-mullet': 'wavy brown or auburn mullet, long at the neck, clean shaven, freckles',
+  'him-bun': 'long black hair up in a bun with loose strands, mustache and goatee',
+  'him-rows': 'cornrow braids close to the head, thin short beard',
+  'him-bald': 'shaved or bald head, full short beard',
 }
 const STYLES = HAIR.filter((h) => h.id !== 'own' && h.id !== 'scarf')
 const START = [{ who: 'silver', hair: 'waves', dye: 'brown', skin: 'golden' }, { who: 'him-waves', dye: 'brown', skin: 'golden' }] // of each department

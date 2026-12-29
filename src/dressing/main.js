@@ -321,6 +321,9 @@ function renderMe() {
     b.setAttribute('aria-pressed', b.dataset.who === state.who && !state.skin)
     drawFace(b.firstChild, cleanPerson({ who: b.dataset.who }))
   }
+  cast.classList.toggle('many', him())
+  const on = cast.querySelector('[aria-pressed=true]')
+  if (on) cast.scrollLeft = on.offsetLeft - cast.offsetLeft - (cast.clientWidth - on.offsetWidth) / 2
   if (!him()) for (const b of $('hair').children) {
     b.hidden = (b.dataset.hair === 'scarf' && (!c.scarf || !!state.skin)) || (b.dataset.hair === 'own' && !!state.skin)
     b.setAttribute('aria-pressed', b.dataset.hair === state.hair)

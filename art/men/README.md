@@ -1,6 +1,11 @@
 # Male characters
 
-The six men with the proportions they were drawn with. The approved ones, a little
-slimmer and with longer legs, are in `public/wardrobe/avatar/him-*`. They are not in
-the game yet: they need clothes cut to their body first. All six share one outline,
-so a piece that fits one fits all.
+The pictures that the fifteen men in the game are cut from.
+
+- `bodies.png`: six full figures. All share one outline, so a piece that fits one fits all.
+- `portraits.png`: seven heads (crop, curls, parted, copper / locs, waves, bald).
+- `portraits-more.png`: eight heads (fade, long, fringe, buzz / afro, mullet, bun, rows).
+
+In `public/wardrobe/avatar/him-*` each portrait sits on a body, and the body has the skin
+tone of the face. The nine men without a figure of their own have the body of the nearest
+tone. All men's clothes in `public/wardrobe/items` were reshaped to this body.
