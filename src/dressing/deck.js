@@ -7,7 +7,8 @@ import { css } from './color.js'
 import { earn, HERO, level, named, LEVELS, next, record } from './designer.js'
 import { isHim, ITEMS } from './catalog.js'
 import { play as hear } from './sound.js'
-import { MARKS, SCHEMES, judge, proportion } from './judge.js'
+import { MARKS, SCHEMES, judge } from './judge.js'
+import { explain } from './stylist.js'
 
 const MINUTES = 3 // to get dressed for a challenge
 
@@ -374,6 +375,7 @@ export function createDeck(dialog, hooks) {
     game.mine = mine
     const { challenge, weather, rival } = game
     const [a, b] = [judge(mine, challenge, weather), judge(rival, challenge, weather)]
+    const words = explain(mine, challenge, weather, a)
     const won = a.total > b.total
     const dressed = Object.keys(mine.worn).length > 0
     const got = earn({ id: challenge.id, total: dressed ? a.total : 0, won: won && !game.won, again: game.played, hero: challenge.hero })
@@ -390,7 +392,8 @@ export function createDeck(dialog, hooks) {
     // reason that cost most, and a hint. Only one is open at a time.
     const line = (name, words, cls = '') => { const p = text('', cls); p.append(strong(name), ` ${words}`); return p }
     const marks = div('marks', ...MARKS.map(({ id, name }, i) => {
-      const { value, good, issues: [main, ...more] } = a.marks[id]
+      const { value } = a.marks[id]
+      const { good, why, hint, also } = words.marks[id]
       const theirs = b.marks[id].value
       const d = document.createElement('details')
       d.name = 'mark'
@@ -402,10 +405,11 @@ export function createDeck(dialog, hooks) {
       d.append(sum)
       if (!dressed) d.append(text('There is nothing to judge here yet.'))
       else {
-        if (good) d.append(text(main ? good : `${good} I would not change a thing.`))
-        else if (!main) d.append(text('I would not change a thing.'))
-        if (main) d.append(line(`${main.label}.`, main.why), line('Hint:', main.hint, 'hinted'))
-        if (more.length) d.append(text(`Smaller things: ${more.slice(0, 2).map((x) => x.label[0].toLowerCase() + x.label.slice(1)).join(', ')}.`, 'also'))
+        if (good) d.append(text(good))
+        if (id === words.change?.mark) d.append(text('The first thing to improve here is the one I described above.'))
+        else if (why) d.append(text(why), line('Hint:', hint, 'hinted'))
+        else d.append(text('I would not change anything here.'))
+        if (also) d.append(text(also, 'also'))
       }
       return d
     }))
@@ -419,24 +423,13 @@ export function createDeck(dialog, hooks) {
         return i
       }))
       dots.setAttribute('aria-hidden', true)
-      const { name, why, use } = SCHEMES[j.scheme]
-      return [dots, strong(`Color: ${name.toLowerCase()}`), text(`${why} ${use}`)]
+      return [dots, strong(`Color: ${SCHEMES[j.look.scheme].name.toLowerCase()}`), text(words.lesson.color)]
     }
-    const shape = (card) => {
-      const p = proportion(card)
-      return p ? [strong('Fit and proportion'), text(`${p.see} ${p.use}`)] : []
-    }
-    const pick = (better) => MARKS.reduce((m, n) => (better(a.marks[n.id].value, a.marks[m.id].value) ? n : m))
-    const best = pick((x, y) => x > y)
-    const low = pick((x, y) => x < y)
-    const waiting = 25 - a.marks[low.id].value
-    const strength = { creativity: 'your creative choices', weather: 'the way you dressed for the weather', event: 'how well you read the room', goal: 'how clearly you say what you came to say' }[best.id]
-    const opening = a.total >= 80 ? `This is a look with a real point of view, and what I love most is ${strength}.` : a.total >= 60 ? `You have a strong base here, and the best part of it is ${strength}.` : a.marks[best.id].value >= 12 ? `Every stylist starts with a first draft, and the best part of yours is ${strength}.` : 'Every stylist starts with a first draft, and this one is yours to build on.'
-    const hint = a.marks[low.id].issues[0]?.hint
+    const { shape, rule } = words.lesson
     // What there is to learn for real life, for whoever wants to read on.
     const lesson = document.createElement('details')
     lesson.className = 'lesson'
-    lesson.append(Object.assign(document.createElement('summary'), { textContent: 'Today’s style lesson' }), ...(dressed ? [...colors(mine, a), ...shape(mine), strong('For your own closet'), text(a.marks[low.id].rule)] : []))
+    lesson.append(Object.assign(document.createElement('summary'), { textContent: 'Today’s style lesson' }), ...(dressed ? [...colors(mine, a), ...(shape ? [strong('Fit and proportion'), text(shape)] : []), strong('For your own closet'), text(rule)] : []))
     const next = button('Next challenge', () => play(), 'main')
     show(`${end}, ${a.total} to ${b.total}`, null,
       text(`${late ? 'Time is up. ' : ''}${challenge.name}: ${challenge.goal[0].toLowerCase()}${challenge.goal.slice(1)}.`, 'hint'),
@@ -445,8 +438,9 @@ export function createDeck(dialog, hooks) {
         side('Rival', rival, hidden, b, (cls) => [saver(rival, cls)])),
       ...(a.total > before && before ? [text(`A new best for you, up from ${before}.`, 'result')] : []),
       ...(dressed
-        ? [div('stylist', heading3('From your stylist'), text(opening), ...(hint ? [line('Hint:', `There are ${waiting} points still waiting for you in ${low.id === 'goal' ? 'your goal' : low.name.toLowerCase()}. ${hint}`, 'hinted')] : []))]
-        : [div('stylist', heading3('From your stylist'), text('There is nothing for me to look at just yet, so begin with one piece you truly love and build the rest of the outfit around it.'))]),
+        ? [div('stylist', heading3(a.total >= 60 ? 'Why it works' : 'What is already working'), text(words.works),
+          ...(words.change ? [heading3('What would make it stronger'), text(words.change.why), line('Hint:', `${words.change.hint} There ${words.change.lost === 1 ? 'is one point' : `are ${words.change.lost} points`} to gain here.`, 'hinted')] : [text('I would not change anything about it.')]))]
+        : [div('stylist', heading3('From your stylist'), text('There is no outfit to talk about yet. Start with one piece you love, and build everything else around it.'))]),
       marks,
       ...(dressed ? [lesson] : []),
       reward(got, looks, challenge.hero),
@@ -486,7 +480,7 @@ export function createDeck(dialog, hooks) {
     if (hero && !record.granted.includes(hero)) box.append(prize(hero))
     if (sum) box.append(ul)
     else box.append(text('No new points this time. A higher score or a new challenge earns more.', 'hint'))
-    box.append(bar, text(to ? `${to.need} points to your next ${to.looks.length > 1 ? 'looks' : 'look'}: ${named(to.looks)}.` : 'You are at the top level.', 'hint'))
+    box.append(bar, text(to ? `${to.need} ${to.need === 1 ? 'point' : 'points'} to your next ${to.looks.length > 1 ? 'looks' : 'look'}: ${named(to.looks)}.` : 'You are at the top level.', 'hint'))
     return box
   }
   const heading3 = (words) => Object.assign(document.createElement('h3'), { textContent: words })

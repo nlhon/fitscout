@@ -417,6 +417,7 @@ canvas { display: block; }
 #deck-view .who { font-weight: 600; }
 .stylist { width: 100%; display: grid; gap: 8px; }
 #deck .stylist h3 { margin: 0; }
+#deck .stylist p + h3 { margin-top: 12px; }
 #deck-view :is(.stylist, .marks, .lesson) p { margin: 0; text-align: left; font-size: 16px; line-height: 1.45; text-wrap: pretty; max-width: none; }
 #deck-view p.hinted { padding: 11px 13px; background: var(--tile); }
 /* One line for each mark: your score, its name, the rival's score. */

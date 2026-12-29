@@ -122,13 +122,16 @@ colors of her own clothes are put aside; they are what is saved, and they come b
   best dressed. It uses fixed rules, not AI. `FACTS` says how warm and how dressy
   each piece is and what it says; add a line there for a new item (`unknown()`
   lists the ones without). Each lost point has a reason, and together they add up
-  to 25. The words are a stylist's, in flowing sentences: what works, why it
-  matters, a hint, and a rule for real clothes. Keep them about the clothes, never
-  the body, and say "often read as" where taste or culture decides. A hint never
+  to 25. `judge.js` only counts, and gives each reason a key.
+- `stylist.js` turns those keys into words (`explain()`). The voice is a senior
+  designer who also knows the psychology of clothes: whole sentences in plain
+  English that name the real pieces, colors and fabrics and always give the reason.
+  No riddles or slogans. Keep it about the clothes, never the body. A hint never
   names the piece, color or fabric that would win the points: finding it is the game.
-- The result page shows one line for each mark, with both scores. The reasons and
-  the style lesson open with a tap. Keep it that short.
-- `proportion()` explains the shapes and gives no points.
+  Before adding a line, check that it cannot contradict another one on the same page.
+- The result page opens with why the look works and the one thing that would help
+  most. Then there is one line for each mark, with both scores. The other reasons
+  and the style lesson open with a tap. Keep it that short.
 - The rival wears the best of a few house looks. Each win adds one more to choose
   from, so rivals get better, up to a limit.
 
