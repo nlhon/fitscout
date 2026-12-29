@@ -118,6 +118,12 @@ canvas { display: block; }
 #brief b, #brief-sky { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #brief b { font-size: 15px; font-weight: 600; }
 #brief-sky { font-size: 13px; }
+#brief > span:first-child { min-width: 0; }
+#news { position: absolute; z-index: 6; inset: 60px 12px auto; padding: 13px 15px; border: 2px solid var(--ink); background: #fff; color: var(--ink); text-align: left; font-size: 15px; line-height: 1.4; animation: news 0.35s var(--ease); }
+#news b { display: block; font-size: 17px; }
+#news[hidden] { display: none; }
+@keyframes news { from { transform: translateY(-14px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #news { animation: none; } }
 #clock { flex: none; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 #brief.hurry #clock { padding: 2px 8px; background: #fff; color: var(--ink); }
 #brief:focus-visible { outline-offset: -5px; }
@@ -410,6 +416,9 @@ canvas { display: block; }
 #deck .facts { grid-template-columns: 1fr; gap: 2px; }
 #deck .facts dt { font-size: 13px; color: #555; font-weight: 500; }
 #deck .facts dd { font-size: 16px; line-height: 1.4; margin-bottom: 11px; }
+#deck .facts .twist { padding: 0 13px; background: var(--tile); }
+#deck .facts dt.twist { padding-top: 10px; margin-top: 2px; }
+#deck .facts dd.twist { padding-bottom: 11px; margin: -2px 0 0; font-weight: 600; }
 #deck h3 { margin: 6px 0 -2px; font-size: 16px; font-weight: 600; }
 .side { justify-items: center; }
 .side .held { width: 100%; }

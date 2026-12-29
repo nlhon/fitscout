@@ -4,13 +4,13 @@ import { CHALLENGES } from './challenges.js'
 import { drawOutfit } from './art.js'
 import { HOUSE, OUTFITS } from './catalog.js'
 import { css } from './color.js'
-import { earn, HERO, level, named, LEVELS, next, record, remember } from './designer.js'
+import { earn, HERO, isOpen, level, named, LEVELS, next, record, remember } from './designer.js'
 import { isHim, ITEMS } from './catalog.js'
 import { play as hear } from './sound.js'
-import { MARKS, SCHEMES, judge } from './judge.js'
+import { does, dressyOf, MARKS, SCHEMES, judge } from './judge.js'
 import { explain } from './stylist.js'
+import { askFor, changeFor, clockOf, minutes } from './twists.js'
 
-const MINUTES = 3 // to get dressed for a challenge
 
 /**
  * hooks: wear(card, on) put a card's look on, choices() who can wear it,
@@ -26,7 +26,7 @@ export function createDeck(dialog, hooks) {
   const live = dialog.querySelector('#deck-say')
   let current = null
   let goBack = null
-  let game = null // the challenge: { challenge, weather, rival, timed, mine }
+  let game = null // the challenge: { challenge, weather, asks, change, seconds, rival, mine }
 
   // Spoken always; shown only when the screen does not already say it.
   const say = (text, seen = false) => {
@@ -320,9 +320,30 @@ export function createDeck(dialog, hooks) {
   const strong = (words) => Object.assign(document.createElement('b'), { textContent: words })
   let bag = []
   function draw(picked) {
-    if (!bag.length) bag = CHALLENGES.filter((c) => c !== game?.challenge)
+    if (!bag.length) {
+      const novas = CHALLENGES.filter((c) => c.drop && c !== game?.challenge)
+      const nova = record.plays > 4 && novas[Math.floor(Math.random() * novas.length)]
+      bag = CHALLENGES.filter((c) => (c.drop ? c === nova : c !== game?.challenge))
+    }
     const challenge = picked ?? bag.splice(Math.floor(Math.random() * bag.length), 1)[0]
-    game = { challenge, weather: challenge.weather[Math.floor(Math.random() * challenge.weather.length)] }
+    game = { challenge, weather: challenge.weather[Math.floor(Math.random() * challenge.weather.length)], asks: [] }
+  }
+  // From the third challenge there is a special request, and from the fourth, plans
+  // may change halfway. They depend on who is getting dressed.
+  function twist(him) {
+    if (game.him === him) return
+    const how = { open: isOpen, dressy: dressyOf, last: record.ask }
+    const first = record.plays >= 2 ? askFor(game.challenge, game.weather, him, how) : null
+    const change = record.plays >= 3 && Math.random() < 0.6 ? changeFor(game.challenge, game.weather, him, { ...how, first }) : null
+    Object.assign(game, { him, asks: first ? [first] : [], change })
+  }
+  /** Halfway, plans change: this is what is new. The rival gets the same news. */
+  function turn() {
+    const { change } = game
+    game.change = null
+    if (change?.weather) game.weather = change.weather
+    if (change?.ask) game.asks.push(change.ask)
+    return change
   }
 
   function facts() {
@@ -331,6 +352,7 @@ export function createDeck(dialog, hooks) {
     dl.className = 'facts'
     dl.append(...[['You are', c.role], ['Where', c.place], ['Weather', `${w.temp}, ${w.sky}`], ['Your goal', c.goal], ['Good to know', c.know]].flatMap(([name, words]) =>
       [Object.assign(document.createElement('dt'), { textContent: name }), Object.assign(document.createElement('dd'), { textContent: words })]))
+    if (game.asks.length) dl.append(Object.assign(document.createElement('dt'), { className: 'twist', textContent: 'Special request' }), Object.assign(document.createElement('dd'), { className: 'twist', textContent: game.asks.map((a) => a.words).join(' ') }))
     return dl
   }
 
@@ -338,25 +360,25 @@ export function createDeck(dialog, hooks) {
   function play(card, id) {
     if (id) draw(CHALLENGES.find((c) => c.id === id))
     else if (!game || game.mine) draw()
+    const who = card?.who ?? hooks.who()
+    twist(isHim(who))
     const { challenge } = game
+    const seconds = clockOf(record.form)
     const best = Number(record.best[challenge.id]) || 0
     const go = (timed) => () => {
-      // Rivals dress better the more often they lose.
-      // She meets a woman, he meets a man.
-      const who = card?.who ?? hooks.who()
-      if (!game.rival || isHim(game.rival.who) !== isHim(who)) game.rival = rivalCard(challenge, game.weather, 2 + Math.min(4, record.wins), who)
-      game.timed = timed
+      game.seconds = timed ? seconds : null
+      game.who = who
       hear('begin')
-      hooks.dress({ challenge, weather: game.weather, seconds: timed ? MINUTES * 60 : null }, card)
+      hooks.dress({ challenge, weather: game.weather, seconds: game.seconds, asks: game.asks, change: timed && !!game.change }, card)
       dialog.close()
     }
     show(challenge.name, card ? () => one(card) : list,
       ...(card ? [div('small', face({ ...card, name: nameFor(challenge) })), text('You start in this look, and can change all of it.', 'hint')] : []),
       facts(),
       ...(challenge.hero ? [prize(challenge.hero)] : []),
-      text(`Dress for it with anything from the wardrobe. Then meet your rival. Both looks get up to 25 points each for creativity, weather, event, and goal.${best ? ` Your best here: ${best}.` : ''}`, 'hint'),
+      text(`${record.plays < 2 ? 'Dress for it with anything from the wardrobe. Then meet your rival. Both looks get up to 25 points each for creativity, weather, event, and goal.' : record.streak > 1 ? `You have won ${record.streak} in a row, so the clock is getting shorter.` : record.form ? 'The clock gets shorter when you win and longer when you lose.' : 'Take a good look at the brief, because your rival has the same one.'}${best ? ` Your best here: ${best}.` : ''}`, 'hint'),
       button('Another challenge', () => { draw(); play(card) }, 'quiet other'),
-      div('row', button('No timer', go(false)), button(`Start, ${MINUTES} minutes`, go(true), 'main')))
+      div('row', button('No timer', go(false)), button(`Start, ${minutes(seconds)}`, go(true), 'main')))
   }
 
   // What a House of Nova challenge is for.
@@ -367,20 +389,24 @@ export function createDeck(dialog, hooks) {
 
   /** The same facts again while getting dressed. The clock waits. */
   function brief() {
-    show(game.challenge.name, null, facts(), text(game.timed ? 'The clock is stopped while you read.' : 'Take your time.', 'hint'),
+    show(game.challenge.name, null, facts(), text(game.seconds ? 'The clock is stopped while you read.' : 'Take your time.', 'hint'),
       div('row', button('Stop playing', () => { hooks.quit(); dialog.close() }), button('Back to dressing', () => dialog.close(), 'main')))
   }
 
-  function result(mine, late) {
+  function result(mine, late, spare = 0) {
     game.mine = mine
-    const { challenge, weather, rival } = game
+    // Rivals dress better the better it goes. She meets a woman, he meets a man.
+    // The brief is final now, so the rival is judged by the same one.
+    game.rival ??= rivalCard(game.challenge, game.weather, 2 + record.form, mine.who, game.asks)
+    const { challenge, weather, rival, asks } = game
     // Trying again keeps what was new the first time.
     game.lately ??= record.lately.flat()
-    const [a, b] = [judge(mine, challenge, weather, game.lately), judge(rival, challenge, weather)]
+    const [a, b] = [judge(mine, challenge, weather, game.lately, asks), judge(rival, challenge, weather, [], asks)]
     const words = explain(mine, challenge, weather, a)
     const won = a.total > b.total
     const dressed = Object.keys(mine.worn).length > 0
-    const got = earn({ id: challenge.id, total: dressed ? a.total : 0, won: won && !game.won, again: game.played, hero: challenge.hero })
+    if (asks[0]) record.ask = asks[0].id
+    const got = earn({ id: challenge.id, total: dressed ? a.total : 0, won: won && !game.won, tied: a.total === b.total, again: game.played, hero: challenge.hero, spare: game.won ? 0 : spare })
     const { before } = got
     if (dressed) { remember(Object.values(mine.worn), game.remembered); game.remembered = true }
     game.won ||= won
@@ -448,7 +474,7 @@ export function createDeck(dialog, hooks) {
       ...(dressed ? [lesson] : []),
       reward(got, looks, challenge.hero),
       div('row', button('Improve my look', () => {
-        hooks.dress({ challenge, weather, seconds: game.timed ? MINUTES * 60 : null }, mine)
+        hooks.dress({ challenge, weather, seconds: game.seconds, asks: game.asks }, mine)
         dialog.close()
       }), next))
     for (const [i, canvas] of view.querySelectorAll('.unlock canvas').entries()) drawOutfit(canvas, looks[i])
@@ -492,5 +518,5 @@ export function createDeck(dialog, hooks) {
   back.addEventListener('click', () => goBack?.())
   dialog.querySelector('#deck-close').addEventListener('click', () => dialog.close())
   hooks.count(cards.length)
-  return { list, keep, play: (id) => play(undefined, id), brief, result, wear: hooks.wear, get open() { return dialog.open }, get current() { return current } }
+  return { list, keep, play: (id) => play(undefined, id), brief, turn, does, result, wear: hooks.wear, get open() { return dialog.open }, get current() { return current } }
 }

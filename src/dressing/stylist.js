@@ -157,6 +157,7 @@ const DOES = {
 const EVENT = ['relaxed, easy clothes', 'neat, casual clothes', 'smart clothes', 'dressy clothes', 'black tie']
 const BELOW = ['relaxed, easy clothes', 'simple, casual clothes', 'smart clothes with some ease to them', 'dressy clothes that are not too grand', 'black tie']
 const GOOD = {
+  ask: (r, w, ask) => ask.good,
   cool: () => 'This outfit is light enough to keep you cool, and people who are physically comfortable come across as more confident.',
   layers: (r, w, ps) => `${upper(list(ps.map(plain)))} will keep you warm, so you can stand tall and relaxed when others are hunched against the cold.`,
   mild: () => 'This is the right weight for a mild day, so you will be comfortable and can forget about the weather.',
@@ -202,6 +203,7 @@ const NEARLY = {
   polish: ['how to look more polished', 'The look is almost as polished as your goal asks for. What is left is in the small things, because people read finishing touches as a sign of care.', 'Imagine you have one more minute before you leave, and think about what you would use it for.'],
 }
 const FIX = {
+  ask: (r, w, ask) => [ask.area, ask.why, ask.hint],
   light: (r, w) => ['how to stay warm', `This outfit is too light for ${temp(w)}. When we are cold we tend to raise our shoulders and fold our arms, and that hides both the clothes and your confidence.`, 'Think about the moment you step outside, and what you would wish you had with you.'],
   legs: (r, w) => ['how to keep your legs warm', `The upper half of this outfit is ready for ${temp(w)}, but your legs are not. When one part of the body is cold, all of you feels cold, however good the coat is.`, 'Look at the lower half of your outfit, and think about how it could be warmer.'],
   thinner: (r, w) => ['how warm each layer is', `You are nearly there, but this is still a little light for ${temp(w)}. Warmth depends on the fabric as much as on the number of layers, because some fabrics hold warm air close to you and others let it escape.`, 'Go through your layers one at a time, and think about how well each fabric holds the heat.'],

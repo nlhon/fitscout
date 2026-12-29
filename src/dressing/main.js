@@ -10,6 +10,7 @@ import { createArc } from './arc.js'
 import { createPalette } from './palette.js'
 import { createClosetRoom } from './closet-room.js'
 import { createDeck } from './deck.js'
+import { EXTRA } from './twists.js'
 import { createMaker } from './photo.js'
 import { cleanLook, cleanPerson, decorateCards, defaultLook, makeCard, nameFor } from './cards.js'
 
@@ -472,6 +473,7 @@ function changed() {
   paintAvatar()
   renderRail()
   markTiles()
+  renderAsks()
   if (panel) renderMe()
   save()
 }
@@ -742,7 +744,7 @@ const closetRoom = createClosetRoom({ stage, scene: $('scene'), avatar, layer: $
 
 // Everything in the wardrobe can be worn. Her own outfit and the colors of her
 // own clothes are put aside, and come back afterwards.
-function startDressing({ challenge, weather, seconds }, card) {
+function startDressing({ challenge, weather, seconds, asks, change }, card) {
   // A card of the other side is played by the last one dressed there. Afterwards the player is back.
   const back = him()
   if (card) cross(isHim(card.who))
@@ -755,19 +757,47 @@ function startDressing({ challenge, weather, seconds }, card) {
   if (parked) uncolor(parked.recolored)
   parked = null
   hideTip(false)
-  game = { challenge, left: seconds, last: performance.now(), stash, back: back === him() ? null : back, clock: seconds && setInterval(tick, 200) }
+  game = { challenge, left: seconds, last: performance.now(), stash, back: back === him() ? null : back, clock: seconds && setInterval(tick, 200), weather, asks, change: change ? Math.round(seconds * 0.55) : null, done: 0 }
   state.worn = openPart(card?.worn ?? {})
+  const only = asks.find((a) => a.only)?.only
+  if (only && !card) state.worn = withItem(state.worn, only)
   state.looks = structuredClone({ ...stash.looks, ...card?.looks })
   before = {}
   kept = null
   room.classList.add('challenge')
   $('brief').hidden = false
   $('brief-name').textContent = challenge.name
-  $('brief-sky').textContent = `${weather.temp}, ${weather.sky}`
+  renderAsks()
   $('clock').textContent = seconds ? '' : 'Brief'
   chooseTab(1)
   changed()
   tick()
+}
+// The requests with a check mark for each one that is done, and the weather.
+function renderAsks() {
+  if (!game) return
+  const card = { who: state.who, worn: state.worn, looks: Object.fromEntries(Object.values(state.worn).map((id) => [id, lookOf(id)])) }
+  const done = game.asks.map((a) => deck.does(card, a))
+  const { temp, sky } = game.weather
+  $('brief-sky').textContent = [...game.asks.map((a, i) => `${done[i] ? '✓ ' : ''}${a.short}`), `${game.asks.length ? temp.split(' / ')[0] : temp}, ${sky}`].join(' · ')
+  if (done.filter(Boolean).length > game.done) sound.play('add', {}, 0.15)
+  game.done = done.filter(Boolean).length
+}
+// Halfway, the plans may change. A little extra time makes it fair.
+let turnTimer = 0
+function change() {
+  game.change = null
+  const news = deck.turn()
+  if (!news) return
+  if (news.weather) game.weather = news.weather
+  game.left += EXTRA
+  renderAsks()
+  sound.play('up')
+  $('news').replaceChildren(Object.assign(document.createElement('b'), { textContent: news.title }), ` ${news.words} You get ${EXTRA} more seconds.`)
+  $('news').hidden = false
+  say($('news').textContent)
+  clearTimeout(turnTimer)
+  turnTimer = setTimeout(() => { $('news').hidden = true }, 7000)
 }
 function tick() {
   if (!game?.clock) return
@@ -781,6 +811,7 @@ function tick() {
     if (is !== was && is && (is <= 10 || is === 30)) sound.play('tick')
   }
   game.last = now
+  if (game.change && game.left <= game.change) change()
   const left = Math.max(0, Math.ceil(game.left))
   $('clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
   $('brief').classList.toggle('hurry', left <= 30)
@@ -793,7 +824,9 @@ function stopDressing(late, quit = false) {
   const card = makeCard(person(), state.worn, lookOf, nameFor(game.challenge))
   Object.assign(state, game.stash)
   const { back } = game
+  const spare = game.clock ? Math.max(0, Math.floor(game.left)) : 0
   game = null
+  $('news').hidden = true
   room.classList.remove('challenge')
   $('brief').hidden = true
   stretch(false)
@@ -802,7 +835,7 @@ function stopDressing(late, quit = false) {
   changed()
   goHome()
   if (back !== null) cross(back)
-  if (!quit) deck.result(card, late)
+  if (!quit) deck.result(card, late, spare)
 }
 
 /* ---------- designer looks ---------- */
@@ -897,6 +930,7 @@ $('keep').addEventListener('click', () => {
 
 /* ---------- events ---------- */
 
+$('news').addEventListener('click', () => { $('news').hidden = true })
 $('finish').addEventListener('click', () => (game ? stopDressing(false) : leaveStore(true)))
 $('brief').addEventListener('click', () => { hideTip(false); deck.brief() })
 $('play').addEventListener('click', () => { hideTip(false); deck.play() })

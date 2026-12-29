@@ -234,7 +234,7 @@ function weather(r, w) {
   }
 }
 
-function event(r, c) {
+function event(r, c, asks) {
   const [lo, hi] = c.dress
   const off = r.pieces.map((p) => ({ p, by: p.dressy < lo ? p.dressy - lo : p.dressy > hi ? p.dressy - hi : 0 })).filter((o) => Math.abs(o.by) > 0.15).sort((a, b) => Math.abs(b.by) * b.p.area - Math.abs(a.by) * a.p.area)
   const mean = off.reduce((t, { p, by }) => t + p.area * (Math.abs(by) - 0.15), 0) / r.pieces.reduce((t, p) => t + p.area, 1)
@@ -246,9 +246,11 @@ function event(r, c) {
     issues.push([mean * 0.8 + worst * 0.14, low ? 'casual' : 'formal', { off: off.filter((o) => o.by < 0 === low).slice(0, 2).map((o) => o.p), slight: worst < 0.55, level: Math.round((lo + hi) / 2) }])
   }
   if (r.missing.length) issues.push([r.missing.length * 0.3, 'missing'])
+  const done = asks.find((a) => a.ok(r))
+  for (const a of asks) if (!a.ok(r)) issues.push([0.25, 'ask', a])
   // No praise for shoes that are not there.
   const praise = met.find((id) => r.has('shoes') || !['grass', 'easy', 'walk', 'stand'].includes(id))
-  return { issues, good: praise ? [praise] : off.length || r.missing.length ? null : ['level'], rule: lo + hi > 6 ? 'formal' : lo + hi > 4.4 ? 'smart' : 'casual' }
+  return { issues, good: done ? ['ask', done] : praise ? [praise] : off.length || r.missing.length ? null : ['level'], rule: lo + hi > 6 ? 'formal' : lo + hi > 4.4 ? 'smart' : 'casual' }
 }
 
 function goal(r, c) {
@@ -306,7 +308,7 @@ function creativity(r) {
   return { issues, good: top ? [top[2], top[4]] : null, rule: 'one' }
 }
 
-const JUDGES = { creativity: (r) => creativity(r), weather: (r, c, w) => weather(r, w), event: (r, c) => event(r, c), goal: (r, c) => goal(r, c) }
+const JUDGES = { creativity: (r) => creativity(r), weather: (r, c, w) => weather(r, w), event: (r, c, w, asks) => event(r, c, asks), goal: (r, c) => goal(r, c) }
 
 /**
  * The marks for a look: { total, look, marks: { creativity: { value, good, rule,
@@ -314,13 +316,14 @@ const JUDGES = { creativity: (r) => creativity(r), weather: (r, c, w) => weather
  * up to 25. w is one of the challenge's weathers. lately: the pieces of the player's
  * last challenges. Two or more large ones that are not among them add a little to
  * creativity (fresh), so that one winning formula does not stay the best one.
+ * asks: the special requests from twists.js, which count in the event.
  */
 const FRESH = 2
-export function judge(card, challenge, w, lately = []) {
+export function judge(card, challenge, w, lately = [], asks = []) {
   const r = read(card)
   const marks = {}
   for (const { id } of MARKS) {
-    const { issues, ...found } = JUDGES[id](r, challenge, w)
+    const { issues, ...found } = JUDGES[id](r, challenge, w, asks)
     const real = issues.filter(([cost]) => cost > 0.0001).sort((a, b) => b[0] - a[0])
     const cost = real.reduce((t, [c]) => t + c, 0)
     const plain = r.pieces.length ? Math.round(FULL * Math.max(0.08, clamp(1 - cost) ** STRICT)) : 0
@@ -337,6 +340,20 @@ export function judge(card, challenge, w, lately = []) {
     marks[id] = { ...found, fresh: value - plain, value, issues: shared.filter((x) => x.lost > 0) }
   }
   return { marks, look: r, total: MARKS.reduce((t, { id }) => t + marks[id].value, 0) }
+}
+
+/** Whether a look does what was asked. */
+export const does = (card, ask) => ask.ok(read(card))
+/** How dressy a piece is by itself, or -1 if it is wrong for this place or weather. */
+export function dressyOf(id, c, w) {
+  const [warm, dressy, notes] = FACTS[id] ?? [1, 2, '']
+  const is = notes.split(' ')
+  const shoe = ITEMS.get(id).slot === 'shoes'
+  const thin = is.includes('thin') && c.rules.some((x) => ['grass', 'easy', 'stand'].includes(x))
+  const far = shoe && c.rules.includes('walk') && (is.includes('open') || is.includes('thin') || (is.includes('heel') && !is.includes('boots')))
+  const hot = ['hot', 'warm'].includes(w.feel) && warm > 2.4
+  const wet = shoe && ((w.rain && is.includes('open')) || (w.snow && !is.includes('boots')))
+  return thin || far || hot || wet ? -1 : dressy
 }
 
 /** A look in four words, for its card. */
@@ -358,11 +375,12 @@ const NEUTRALS = [['Grey', 92], ['Grey', 6], ['Stone', 14], ['Sand', 28], ['Came
 const LEADS = ['Red', 'Tomato', 'Orange', 'Mustard', 'Emerald', 'Teal', 'Azure', 'Cobalt', 'Violet', 'Magenta', 'Rose', 'Clay', 'Olive']
 
 /** An outfit from everything the player could wear, in colors that were chosen together: { worn, looks }. */
-export function houseLook(him = false) {
+export function houseLook(him = false, only = null) {
   const by = (slot) => any([...ITEMS.values()].filter((it) => it.slot === slot && isOpen(it.id) && fits(it.id, him))).id
   const chances = him ? { outer: 0.65, bag: 0.4, necklace: 0.25, bracelet: 0.5, hat: 0.15, glasses: 0.2, belt: 0.2 } : { outer: 0.55, bag: 0.8, necklace: 0.3, bracelet: 0.2, hat: 0.2, glasses: 0.2, scarf: 0.15, legwear: 0.2, belt: 0.15, gloves: 0.08 }
-  const slots = [...(!him && Math.random() < 0.4 ? ['dress'] : ['top', 'bottom']), 'shoes', ...Object.entries(chances).filter(([, chance]) => Math.random() < chance).map(([s]) => s)]
-  const worn = Object.fromEntries(slots.map((s) => [s, by(s)]))
+  const must = only && ITEMS.get(only).slot
+  const slots = [...(!him && !['top', 'bottom'].includes(must) && Math.random() < 0.4 ? ['dress'] : ['top', 'bottom']), 'shoes', ...Object.entries(chances).filter(([s, chance]) => s === must || Math.random() < chance).map(([s]) => s)]
+  const worn = Object.fromEntries(slots.map((s) => [s, s === must ? only : by(s)]))
   const lead = any(LEADS)
   const second = Math.random() < 0.5 ? lead : any(LEADS)
   const [ground, other] = [any(NEUTRALS), any(NEUTRALS)]
@@ -377,9 +395,16 @@ export function houseLook(him = false) {
   return { worn, looks }
 }
 /** The best of a few outfits for this challenge. */
-export function rivalLook(challenge, w, tries, him = false) {
+export function rivalLook(challenge, w, tries, him = false, asks = []) {
   const who = him ? 'him-curls' : 'copper' // only for the rules of that side
-  return Array.from({ length: tries }, () => houseLook(him)).map((look) => ({ look, total: judge({ who, ...look }, challenge, w).total })).reduce((a, b) => (b.total > a.total ? b : a)).look
+  // The rival got the same requests, and nearly always does them.
+  const only = asks.find((a) => a.only)?.only
+  const looks = []
+  for (let i = 0; i < 300 && looks.length < tries; i++) {
+    const look = houseLook(him, only)
+    if (i > 280 || asks.every((a) => a.ok(read({ who, ...look })))) looks.push(look)
+  }
+  return looks.map((look) => ({ look, total: judge({ who, ...look }, challenge, w, [], asks).total })).reduce((a, b) => (b.total > a.total ? b : a)).look
 }
 /** Pieces without facts, for checking after adding some. */
 export const unknown = () => [...CLOSET, ...CLOSET_MEN].flatMap((c) => c.groups.flatMap((g) => g.items)).map((it) => it.id).filter((id) => !FACTS[id])

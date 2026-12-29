@@ -32,6 +32,11 @@ export const record = (() => {
     points: saved.points === undefined ? Object.values(best).reduce((a, b) => a + b, wins * WIN) : whole(saved.points),
     given: known(saved.given), // looks that were put in the closet
     granted: known(saved.granted), // looks opened in another way than by level
+    // How well it is going, from 0 to 5: it sets the clock, the rival and the twists.
+    form: saved.form === undefined ? Math.min(3, wins) : Math.min(5, whole(saved.form)),
+    streak: whole(saved.streak), // wins in a row
+    plays: saved.plays === undefined ? Object.keys(best).length : whole(saved.plays),
+    ask: typeof saved.ask === 'string' ? saved.ask : null, // the last special request
     lately: (Array.isArray(saved.lately) ? saved.lately : []).filter(Array.isArray).slice(-LATELY).map((ids) => ids.filter((id) => ITEMS.has(id))), // the pieces of the last challenges
   }
 })()
@@ -71,14 +76,26 @@ export function next() {
  * A first score counts in full; after that only getting better does, so new
  * challenges and real progress pay best, and handing in the same look does not.
  * hero: the look that a good score in this challenge earns.
+ * spare: seconds that were left on the clock, which pay when the player wins.
  */
-export function earn({ id, total, won, again, hero }) {
+export function earn({ id, total, won, tied, again, hero, spare = 0 }) {
   const known = Object.hasOwn(record.best, id)
   const before = record.best[id] ?? 0
+  // The first try decides: trying again can win, but never costs anything.
+  if (!again) record.plays++
+  if (won) {
+    record.streak++
+    record.form = Math.min(5, record.form + 1)
+  } else if (!again && !tied) {
+    record.streak = 0
+    record.form = Math.max(0, record.form - 1)
+  }
   const parts = [
     [known ? 'Better than your best' : 'First time here', Math.max(0, total - before)],
     ['Playing again', known && !again && total ? PLAY : 0],
     ['Beating the rival', won ? WIN : 0],
+    ['Time to spare', won ? Math.min(10, Math.floor(spare / 5)) : 0],
+    [`${record.streak} wins in a row`, won && record.streak > 1 ? Math.min(25, (record.streak - 1) * 5) : 0],
   ].filter(([, n]) => n)
   const was = level()
   record.best[id] = Math.max(before, total)

@@ -113,11 +113,16 @@ the phone and the photo goes nowhere. The photo is never stored.
 ## The style challenge
 
 **Play** gives a brief: a role, a place, the weather, a goal and a hint. The
-player has three minutes (or no timer) to get dressed from the whole wardrobe,
+player has up to three minutes (or no timer) to get dressed from the whole wardrobe,
 then sees her card next to a rival's. While she dresses, her own outfit and the
 colors of her own clothes are put aside; they are what is saved, and they come back.
 
 - `challenges.js` holds the challenges. Add one by adding a line.
+- `twists.js` keeps it fresh. The clock goes from 3:00 to 1:00 with each win and
+  back with each loss (`record.form`), and the rival improves with it. From the
+  third challenge a brief has a special request (`ASKS`), and from the fourth, the
+  weather or the requests may change halfway. The rival gets the same ones. Only
+  one House of Nova challenge is in each round of the draw, and none in the first.
 - `judge.js` gives four marks out of 25: creativity, weather, event, and goal and
   best dressed. It uses fixed rules, not AI. `FACTS` says how warm and how dressy
   each piece is and what it says; add a line there for a new item (`unknown()`
