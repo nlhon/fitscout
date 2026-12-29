@@ -87,6 +87,10 @@ how exaggerated it is, `HANGS` and `BENDS` place the arms, and `FRONT_LEG` and
 `BACK_LEG` the walk. `PEOPLE` holds the skin colors. If your figure stands differently, update `FIGURE` in
 `catalog.js`.
 
+Shoes cut from a picture have `turn: [how far, how much longer]` in the catalog: her
+own feet are turned out by that much (`turnFeet()`), and `<id>.cut.png` takes away
+what would show beside the shoe.
+
 `bootFit()` in `art.js` decides how tall boots meet trousers. Boots that are wide
 enough at the top go around them; all others show only below the hem.
 
@@ -195,3 +199,10 @@ likeness described above when Claude is available. The character,
 the clothes, the closet, points and which tips were seen are kept in this browser's local storage.
 So are saved cards and the best results in challenges. Card names are picked from a list, never typed.
 A look dressed for a challenge, yours or the rival's, is called after that challenge instead.
+
+## Sound
+
+`sound.js` makes every sound from tones and noise, so there are no sound files.
+Each piece that goes on is one note higher, and a whole outfit rings. The big
+sounds are kept for a win and a new level, and losing ends on an open note. The
+speaker button turns all of it off, and this browser remembers it.

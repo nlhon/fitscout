@@ -98,7 +98,7 @@ export function decode(text) {
 
 /** The rival's look for a challenge: the best of a few. not: who the player is. */
 export function rivalCard(challenge, weather, tries, not) {
-  const him = Math.random() < 0.5
+  const him = isHim(not)
   const { worn, looks } = rivalLook(challenge, weather, tries, him)
   return makeCard({ who: any(CHARACTERS.filter((c) => c.id !== not && !!c.him === him)).id, hair: any(HAIR.filter((h) => h.id !== 'scarf')).id }, worn, (id) => looks[id], nameFor(challenge))
 }

@@ -369,6 +369,10 @@ export const CLOSET = [
       item('loafers', 'Loafers', SHOE, 'Cocoa', 76, D),
     ] },
     { name: 'Heels', slot: 'shoes', items: [
+      item('swirl-pumps', 'Swirl-heel pumps', ['leather', 'silk', 'denim'], 'mix:14.9,0.060,0.356', 50, { ...D, ...P, cut: true, turn: [0.12, 1] }),
+      item('fold-slingbacks', 'Folded slingbacks', ['leather', 'silk', 'denim'], 'mix:70.6,0.019,0.876', 50, { ...D, ...P, cut: true, turn: [0.2, 1.05] }),
+      item('tie-sandals', 'Ankle-tie sandals', ['leather', 'silk', 'denim'], 'mix:32.5,0.004,0.363', 50, { ...D, ...P, cut: true, turn: [0.34, 1.1] }),
+      item('pillow-mules', 'Pillow mules', ['leather', 'silk', 'denim'], 'mix:42.7,0.041,0.475', 50, { ...D, ...P, cut: true, turn: [0.32, 1.08] }),
       item('pointed-heels', 'Pointed heels', SHOE, 'Magenta', 52),
       item('strappy-heels', 'Strappy heels', SHOE, 'Gold', 48),
       item('platform-heels', 'Platform heels', SHOE, 'Violet', 54, D),
@@ -377,6 +381,11 @@ export const CLOSET = [
       item('ball-heels', 'Gold ball mules', SHOE, 'Grey', 88, D),
     ] },
     { name: 'Boots', slot: 'shoes', items: [
+      item('swirl-knit-boots', 'Twist-knit boots', ['knit', 'leather', 'silk'], 'mix:73.8,0.024,0.855', 50, { ...D, ...P, cut: true }),
+      item('fold-boots', 'Folded tall boots', ['leather', 'silk', 'denim'], 'mix:12.1,0.003,0.348', 50, { ...D, ...P, cut: true }),
+      item('arch-boots', 'Arch-sole boots', ['knit', 'leather', 'cotton'], 'mix:9.0,0.002,0.295', 50, { ...P, cut: true }),
+      item('riding-boots', 'Piped riding boots', ['wool', 'leather', 'denim'], 'mix:65.2,0.047,0.708', 50, { ...D, ...P, cut: true }),
+      item('spiral-thigh-boots', 'Spiral thigh boots', ['leather', 'silk', 'denim'], 'mix:14.7,0.060,0.360', 50, { ...D, ...P, cut: true }),
       item('knit-boots', 'Cable-knit boots', ['knit', 'leather', 'silk'], 'Camel', 6, { ...D, ...P }),
       item('wrap-boots', 'Wrapped tall boots', SHOE, 'Grey', 90, { ...D, ...P }),
       item('ankle-boots', 'Ankle boots', SHOE, 'Grey', 90, D),

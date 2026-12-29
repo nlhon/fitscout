@@ -5,7 +5,8 @@ import { drawOutfit } from './art.js'
 import { HOUSE, OUTFITS } from './catalog.js'
 import { css } from './color.js'
 import { earn, HERO, level, named, LEVELS, next, record } from './designer.js'
-import { ITEMS } from './catalog.js'
+import { isHim, ITEMS } from './catalog.js'
+import { play as hear } from './sound.js'
 import { MARKS, SCHEMES, judge, proportion } from './judge.js'
 
 const MINUTES = 3 // to get dressed for a challenge
@@ -87,6 +88,7 @@ export function createDeck(dialog, hooks) {
         if (at < 0 && isFull(cards)) return void (b.textContent = 'Collection is full')
         if (at < 0) cards.unshift({ ...card, from })
         else cards[at] = { ...cards[at], name: card.name }
+        hear('card')
         if (!store()) say('This browser is not storing data, so the card will be gone when you close the page.', true)
         else say(`Card saved: ${title(card)}`)
       }
@@ -233,6 +235,7 @@ export function createDeck(dialog, hooks) {
     const kept = { ...card, from: 'me' }
     cards.unshift(kept)
     const ok = store()
+    hear('card')
     one(kept, 'AURRA Style card saved')
     say(ok ? `Card saved: ${title(kept)}` : 'This browser is not storing data, so the card will be gone when you close the page.', !ok)
   }
@@ -302,6 +305,7 @@ export function createDeck(dialog, hooks) {
       card.from = 'trade'
       cards.unshift(card)
       store()
+      hear('card')
       one(card, 'New card')
       say(`${title(card)} added`)
     }
@@ -337,8 +341,11 @@ export function createDeck(dialog, hooks) {
     const best = Number(record.best[challenge.id]) || 0
     const go = (timed) => () => {
       // Rivals dress better the more often they lose.
-      game.rival ??= rivalCard(challenge, game.weather, 2 + Math.min(4, record.wins), hooks.who())
+      // She meets a woman, he meets a man.
+      const who = card?.who ?? hooks.who()
+      if (!game.rival || isHim(game.rival.who) !== isHim(who)) game.rival = rivalCard(challenge, game.weather, 2 + Math.min(4, record.wins), who)
       game.timed = timed
+      hear('begin')
       hooks.dress({ challenge, weather: game.weather, seconds: timed ? MINUTES * 60 : null }, card)
       dialog.close()
     }
@@ -451,6 +458,11 @@ export function createDeck(dialog, hooks) {
     say(`${late ? 'Time is up. ' : ''}${end}. You have ${a.total} points and the rival ${b.total}.${looks.length ? ` Level ${level()}. New ${looks.length > 1 ? 'looks' : 'look'}: ${looks.map((l) => l.name).join(', ')}.` : ''}`)
     hidden.offsetWidth // so that it is seen turning over
     hidden.classList.add('open')
+    // The rival turns over, then the outcome, and a new level last of all.
+    if (late) hear('up')
+    hear('flip', {}, late ? 0.7 : 0.1)
+    hear(won ? 'win' : 'near', {}, late ? 1.2 : 0.6)
+    if (got.up || looks.length) hear('level', {}, late ? 2.9 : 2.3)
   }
   // The points this earned, the way to the next look, and any look that opened.
   function reward({ parts, up }, looks, hero) {

@@ -1,4 +1,5 @@
 // The open closet: drag clothes onto her, or off her, or tap to put them on.
+import { play } from './sound.js'
 import { CANVAS, fits, ITEMS, RACKS as WOMEN, RACKS_MEN, ROOM } from './catalog.js'
 import { drawRoom, itemAt, pieceCanvas, railSize } from './art.js'
 
@@ -119,6 +120,7 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
     if (!e.target.dataset.i) return
     rack = +e.target.dataset.i
     page.rail = 0
+    play('slide')
     render()
   })
   layer.addEventListener('click', (e) => {
@@ -128,6 +130,7 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
     if (b.dataset.more) {
       const n = b.dataset.more === 'rail' ? pages(railItems(), hanging().at.length) : pages(inSlots(['shoes']), ROOM.shoes.length)
       page[b.dataset.more] = (page[b.dataset.more] + 1) % n
+      play('slide')
       return render()
     }
     // Keyboard and screen reader. Taps are handled when the finger lifts.

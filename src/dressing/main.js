@@ -1,6 +1,7 @@
 import '@fontsource-variable/instrument-sans'
 import './style.css'
 import { CANVAS, CHARACTERS, CLOSET, CLOSET_MEN, CONFLICTS, DECOR, decorParts, FABRICS, FIGURE, FIRST_CLOSET, FIRST_CLOSET_MEN, FIRST_HATS, fits, HAIR, HAIR_COLORS, HOUSE, isHim, ITEMS, NEW_MEN, OUTFITS, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, STARTER, STARTER_MEN } from './catalog.js'
+import * as sound from './sound.js'
 import { drawAvatar, drawFace, drawOutfit, drawThumb, itemAt, itemBox, plainDecor, warm } from './art.js'
 import { colorName, css } from './color.js'
 import { CHALLENGES } from './challenges.js'
@@ -440,9 +441,17 @@ function withItem(worn, id) {
   for (const other of CONFLICTS[slot] ?? []) delete next[other]
   return next
 }
+// Heard when a piece goes on. The outfit is whole with shoes and a dress, or with a top and a bottom.
+const isWhole = (w) => !!(w.shoes && (w.dress || (w.top && w.bottom)))
+let whole = false
+function hear(id) {
+  const now = isWhole(state.worn)
+  sound.play('wear', { slot: ITEMS.get(id).slot, fabric: lookOf(id).fabric, steps: Object.keys(state.worn).length, whole: now && !whole })
+}
 function putOn(id, teach = true) {
   const it = ITEMS.get(id)
   state.worn = withItem(state.worn, id)
+  hear(id)
   changed()
   say(`${it.name} on`)
   rail.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' })
@@ -453,11 +462,13 @@ function putOnOutfit({ name, worn, looks, lead }) {
   for (const id of Object.values(worn)) if (owns(id) && !(id in recolored)) recolored[id] = state.looks[id] ?? null
   state.worn = { ...worn }
   Object.assign(state.looks, structuredClone(looks))
+  sound.play('outfit')
   changed()
   say(`${name} on`)
   if (!state.tipSeen && !home) showTip(lead)
 }
 function changed() {
+  whole = isWhole(state.worn)
   paintAvatar()
   renderRail()
   markTiles()
@@ -547,6 +558,7 @@ const shade = $('shade')
 
 function restyle(patch) {
   if (!editing) return
+  if (!('shade' in patch) || 'color' in patch) sound.play('fabric' in patch ? 'fabric' : 'paint')
   state.looks[editing] = { ...lookOf(editing), ...patch }
   refreshEditor()
   queuePaint()
@@ -656,6 +668,7 @@ async function goHome() {
   // Paint the closet while the doors draw themselves in.
   await Promise.all([closetRoom.render(), new Promise((done) => setTimeout(done, 550))])
   if (mine !== act) return
+  sound.play('doors')
   room.classList.add('open')
   if (!state.dragged) setTimeout(() => mine === act && !state.dragged && !deck.open && !panel && !editing && showDragTip(), 1100)
 }
@@ -667,6 +680,7 @@ function goShopping(slot, rack) {
   closeSheet()
   hideTip(false)
   home = false
+  sound.play('doors')
   before = { ...state.worn }
   kept = null
   recolored = {}
@@ -718,6 +732,7 @@ const closetRoom = createClosetRoom({ stage, scene: $('scene'), avatar, layer: $
   keep(id) {
     state.dragged = true
     hideTip(false)
+    isWorn(id) ? hear(id) : sound.play('off')
     changed()
     say(`${ITEMS.get(id).name} ${isWorn(id) ? 'on' : 'off'}`)
   },
@@ -763,6 +778,7 @@ function tick() {
     game.left -= Math.min(1, (now - game.last) / 1000)
     const is = Math.ceil(game.left)
     if (is !== was && [60, 30, 10].includes(is)) say(`${is} seconds left`)
+    if (is !== was && is && (is <= 10 || is === 30)) sound.play('tick')
   }
   game.last = now
   const left = Math.max(0, Math.ceil(game.left))
@@ -869,6 +885,9 @@ const maker = createMaker($('maker'), {
   },
 })
 
+const showSound = () => { $('sound').setAttribute('aria-pressed', sound.isOn()) }
+$('sound').addEventListener('click', () => { sound.turn(!sound.isOn()); showSound(); say(`Sound ${sound.isOn() ? 'on' : 'off'}`) })
+showSound()
 $('cards-open').addEventListener('click', () => { hideTip(false); deck.list() })
 $('keep').addEventListener('click', () => {
   hideTip(false)
@@ -943,6 +962,7 @@ grid.addEventListener('click', (e) => {
     const ids = Object.values(outfit.worn)
     if (e.target.closest('.add') && hasLook(outfit)) {
       const had = ids.every(owns)
+      sound.play(had ? 'off' : 'add')
       // New pieces come in the colors of the outfit; her own keep theirs.
       if (!had) for (const id of ids) if (!owns(id)) state.looks[id] = { ...outfit.looks[id] }
       had ? state.owned = state.owned.filter((o) => !ids.includes(o)) : own(ids)
@@ -953,12 +973,16 @@ grid.addEventListener('click', (e) => {
   }
   const { id } = tile.dataset
   if (e.target.closest('.add') && isOpen(id)) {
+    sound.play(owns(id) ? 'off' : 'add')
     owns(id) ? state.owned = state.owned.filter((o) => o !== id) : own([id])
     markTiles()
     save()
     return say(`${ITEMS.get(id).name} ${owns(id) ? 'added to' : 'taken out of'} your closet`)
   }
-  if (game && !isOpen(id)) return showNote(`${ITEMS.get(id).name} ${howOf(id)}.`)
+  if (game && !isOpen(id)) {
+    sound.play('locked')
+    return showNote(`${ITEMS.get(id).name} ${howOf(id)}.`)
+  }
   if (tip.className === 'low') hideTip(false)
   const pick = tile.firstElementChild
   isWorn(id) ? openEditor(id, pick) : putOn(id)
@@ -1050,12 +1074,14 @@ $('ways').addEventListener('click', (e) => {
   restyle({ color, shade: +s })
   $('ways').querySelector('[aria-pressed="true"]').focus({ preventScroll: true })
 })
+shade.addEventListener('change', () => sound.play('paint'))
 shade.addEventListener('input', () => restyle({ shade: +shade.value }))
 $('tuck').addEventListener('click', (e) => e.target.dataset.over && restyle({ over: e.target.dataset.over === '1' }))
 $('done').addEventListener('click', closeEditor)
 $('off').addEventListener('click', () => {
   const it = ITEMS.get(editing)
   delete state.worn[it.slot]
+  sound.play('off')
   closeEditor()
   changed()
   if (home) closetRoom.render()
