@@ -118,6 +118,9 @@ then sees her card next to a rival's. While she dresses, her own outfit and the
 colors of her own clothes are put aside; they are what is saved, and they come back.
 
 - `challenges.js` holds the challenges. Add one by adding a line.
+- `party.js` is the game with friends: 2 to 4 players and one phone, three rounds
+  (`ROUNDS`), a crowd favorite (`FAVORITE`). The same brief, clock and wardrobe for
+  all, and nothing in it counts for the player's own points, clock or streak.
 - `twists.js` keeps it fresh. The clock goes from 3:00 to 1:00 with each win and
   back with each loss (`record.form`), and the rival improves with it. From the
   third challenge a brief has a special request (`ASKS`), and from the fourth, the

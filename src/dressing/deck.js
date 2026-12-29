@@ -9,6 +9,7 @@ import { isHim, ITEMS } from './catalog.js'
 import { play as hear } from './sound.js'
 import { does, dressyOf, MARKS, SCHEMES, judge } from './judge.js'
 import { explain } from './stylist.js'
+import { createParty } from './party.js'
 import { askFor, changeFor, clockOf, minutes } from './twists.js'
 
 
@@ -16,6 +17,7 @@ import { askFor, changeFor, clockOf, minutes } from './twists.js'
  * hooks: wear(card, on) put a card's look on, choices() who can wear it,
  * count(n) cards changed, who() the player's character, dress(game, card) start
  * getting dressed in the look of a card, quit() stop, closed() the cards were closed,
+ * photos() the player's own photo avatars,
  * receive() put newly opened designer looks in the closet, wearLook(look) wear one.
  */
 export function createDeck(dialog, hooks) {
@@ -358,6 +360,7 @@ export function createDeck(dialog, hooks) {
 
   /** A new challenge, or one that was not played yet. card: start in this look. id: this challenge. */
   function play(card, id) {
+    if (party.on) return party.resume()
     if (id) draw(CHALLENGES.find((c) => c.id === id))
     else if (!game || game.mine) draw()
     const who = card?.who ?? hooks.who()
@@ -372,7 +375,13 @@ export function createDeck(dialog, hooks) {
       hooks.dress({ challenge, weather: game.weather, seconds: game.seconds, asks: game.asks, change: timed && !!game.change }, card)
       dialog.close()
     }
+    // Alone or with friends, right at the top. Alone is already chosen.
+    const alone = button('On my own', () => {})
+    alone.setAttribute('aria-pressed', true)
+    const friends = button('With friends', () => party.setup())
+    friends.setAttribute('aria-pressed', false)
     show(challenge.name, card ? () => one(card) : list,
+      ...(card || challenge.drop ? [] : [div('sides modes', alone, friends)]),
       ...(card ? [div('small', face({ ...card, name: nameFor(challenge) })), text('You start in this look, and can change all of it.', 'hint')] : []),
       facts(),
       ...(challenge.hero ? [prize(challenge.hero)] : []),
@@ -389,11 +398,13 @@ export function createDeck(dialog, hooks) {
 
   /** The same facts again while getting dressed. The clock waits. */
   function brief() {
+    if (game.party) return show(game.challenge.name, null, facts(), text('The clock is stopped while you read.', 'hint'), div('row', party.ender(''), button('Back to dressing', () => dialog.close(), 'main')))
     show(game.challenge.name, null, facts(), text(game.seconds ? 'The clock is stopped while you read.' : 'Take your time.', 'hint'),
       div('row', button('Stop playing', () => { hooks.quit(); dialog.close() }), button('Back to dressing', () => dialog.close(), 'main')))
   }
 
   function result(mine, late, spare = 0) {
+    if (party.on) return party.done(mine, late)
     game.mine = mine
     // Rivals dress better the better it goes. She meets a woman, he meets a man.
     // The brief is final now, so the rival is judged by the same one.
@@ -513,6 +524,18 @@ export function createDeck(dialog, hooks) {
     return box
   }
   const heading3 = (words) => Object.assign(document.createElement('h3'), { textContent: words })
+
+  /* ---------- with friends ---------- */
+
+  let mineBefore = null // the player's own challenge, while a game with friends is on
+  const party = createParty({
+    show, say, div, text, strong, button, face, lens, zoom, saver, view, facts,
+    close: () => dialog.close(),
+    name: (words) => { heading.textContent = words },
+    use(theirs) { if (!game?.party) mineBefore = game; game = theirs },
+    over() { if (game?.party) game = mineBefore; mineBefore = null },
+    solo: () => play(),
+  }, hooks)
 
   dialog.addEventListener('close', () => hooks.closed())
   back.addEventListener('click', () => goBack?.())

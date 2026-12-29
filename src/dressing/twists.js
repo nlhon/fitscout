@@ -60,10 +60,11 @@ const fair = (ask, c, w, him) => !(ask.her && him) && !(ask.not ?? []).some((x) 
 /**
  * A request for this challenge, or null. late: one that can still be done in the
  * middle of dressing, and that goes with the first. last: the one of the last
- * game, which does not come twice in a row.
+ * game, which does not come twice in a row. mixed: women and men play together, so
+ * no piece that only one of them could wear.
  */
-export function askFor(c, w, him, { open, dressy, late, first, last }) {
-  if (!late && last !== 'piece' && Math.random() < 0.25) {
+export function askFor(c, w, him, { open, dressy, late, first, last, mixed }) {
+  if (!late && !mixed && last !== 'piece' && Math.random() < 0.25) {
     // Something that suits the event, so that building around it is possible. Never
     // a House of Nova piece: a request must not feel like an advertisement.
     const [lo, hi] = c.dress

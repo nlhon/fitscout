@@ -492,6 +492,7 @@ function flick(y, id, by) {
   hideTip(false)
   state.swiped = true
   if (y < FIGURE.chin) {
+    if (room.classList.contains('guest')) return // friends keep the avatar they picked
     const cast = CHARACTERS.filter((c) => !!c.him === him())
     const i = cast.findIndex((c) => c.id === state.who)
     return become(cast[(i + by + cast.length) % cast.length].id)
@@ -744,11 +745,17 @@ const closetRoom = createClosetRoom({ stage, scene: $('scene'), avatar, layer: $
 
 // Everything in the wardrobe can be worn. Her own outfit and the colors of her
 // own clothes are put aside, and come back afterwards.
-function startDressing({ challenge, weather, seconds, asks, change }, card) {
+// guest: who gets dressed in a game with friends. The player's own avatar comes back too.
+function startDressing({ challenge, weather, seconds, asks, change }, card, guest) {
   // A card of the other side is played by the last one dressed there. Afterwards the player is back.
   const back = him()
-  if (card) cross(isHim(card.who))
+  if (card ?? guest) cross(isHim((card ?? guest).who))
   const stash = { worn: home ? state.worn : keptOutfit(), looks: state.looks }
+  if (guest) {
+    Object.assign(stash, person())
+    Object.assign(state, cleanPerson(guest))
+    avatar.classList.add('waiting')
+  }
   if (home) goShopping()
   else {
     closeEditor()
@@ -765,6 +772,7 @@ function startDressing({ challenge, weather, seconds, asks, change }, card) {
   before = {}
   kept = null
   room.classList.add('challenge')
+  room.classList.toggle('guest', !!guest)
   $('brief').hidden = false
   $('brief-name').textContent = challenge.name
   renderAsks()
@@ -827,13 +835,14 @@ function stopDressing(late, quit = false) {
   const spare = game.clock ? Math.max(0, Math.floor(game.left)) : 0
   game = null
   $('news').hidden = true
-  room.classList.remove('challenge')
+  room.classList.remove('challenge', 'guest')
   $('brief').hidden = true
   stretch(false)
   renderTabs()
   renderGrid()
   changed()
   goHome()
+  renderMe()
   if (back !== null) cross(back)
   if (!quit) deck.result(card, late, spare)
 }
@@ -883,6 +892,7 @@ const deck = createDeck($('deck'), {
     say('Wearing the look from this card')
   },
   who: () => state.who,
+  photos: () => [state.me, state.meHim].filter(Boolean).map(cleanPerson),
   receive() {
     const looks = receive()
     if (looks.length) {
