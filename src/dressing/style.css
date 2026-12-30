@@ -30,10 +30,17 @@ button { margin: 0; padding: 0; border: 0; background: none; cursor: pointer; us
 #dept { position: absolute; z-index: 1; left: 50%; top: 6px; translate: -50% 0; transition: opacity 0.25s, visibility 0.25s; }
 :is(.home, .editing, .sheeted) #dept { opacity: 0; visibility: hidden; }
 #about-me .sides { margin: 0 16px 6px; }
-#avatar { touch-action: none; position: absolute; left: 0; top: 0; width: 1000px; height: 2240px; transform-origin: 0 0; opacity: 0; }
-.ready #avatar { opacity: 1; transition: transform 0.55s var(--ease), opacity 0.2s; }
+#figure { touch-action: none; position: absolute; left: 0; top: 0; width: 1000px; height: 2240px; transform-origin: 0 0; opacity: 0; }
+#avatar { display: block; width: 100%; height: 100%; }
+/* The same picture in layers that can move (alive.js). */
+.living { display: none; pointer-events: none; }
+.living, .living :is(div, canvas) { position: absolute; left: 0; top: 0; }
+.living div { width: 100%; height: 100%; }
+.alive .living { display: block; width: 100%; height: 100%; will-change: transform; }
+.alive #avatar, .living div canvas:nth-child(3) { opacity: 0; }
+.ready #figure { opacity: 1; transition: transform 0.55s var(--ease), opacity 0.2s; }
 /* The one who leaves does not stand in for the one who is still coming. */
-.ready #avatar.waiting { opacity: 0; transition: opacity 0.15s 0.1s; }
+.ready #figure.waiting { opacity: 0; transition: opacity 0.15s 0.1s; }
 #rail {
   position: absolute; z-index: 1; left: 8px; top: 50px; width: 82px; max-height: calc(55% - 54px); margin: 0; padding: 0;
   display: grid; gap: 4px; list-style: none; overflow-y: auto; scrollbar-width: none;
@@ -92,7 +99,7 @@ canvas { display: block; }
 .more { position: absolute; width: calc(38px * var(--unit)); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: #fff; box-shadow: 0 0 0 5px #111; display: grid; place-items: center; }
 .more svg { width: 58%; fill: none; stroke: #111; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .home #stage { touch-action: none; }
-.home #avatar { pointer-events: none; }
+.home #figure { pointer-events: none; }
 .dragging, .dragging * { cursor: grabbing !important; }
 .ghost { position: absolute; z-index: 3; left: 0; top: 0; pointer-events: none; filter: drop-shadow(0 10px 10px rgb(0 0 0 / 0.35)); transition: opacity 0.12s; }
 .ghost.on { opacity: 0; }

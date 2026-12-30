@@ -147,6 +147,10 @@ colors of her own clothes are put aside; they are what is saved, and they come b
   and the style lesson open with a tap. Keep it that short.
 - When the clock runs out, `timeUp()` in `main.js` offers 30 more seconds for 5 points
   or going on as she is. Nothing she made is lost.
+- `alive.js` lets a character with `alive: true` breathe, tilt the head and let loose hair
+  swing, blink (`avatar/<id>/lids.png`), and dip when something new goes on. It moves the layers that `paintFigure()`
+  paints apart: hair behind, body and clothes, head with hat and glasses, bag. She holds
+  still while a piece is edited, behind a window, and where the phone asks for less motion.
 - Undo keeps the last 40 steps (`noteStep()` in `main.js`) and starts afresh in each room.
 - The rival wears the best of a few house looks. Each win adds one more to choose
   from, so rivals get better, up to a limit.

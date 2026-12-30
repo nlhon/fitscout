@@ -418,6 +418,32 @@ function parts({ who, hair = 'scarf', dye: tone = null, skin = null }, small = f
   return hit
 }
 async function makeParts(who, hair, tone, skinId, size, figure) {
+  const [made, lids] = await Promise.all([dressedHead(who, hair, tone, skinId, size, figure), character(who).alive && size === 1 ? closedEyes(who, !character(who).him && (hair === 'own' || hair === 'scarf') ? null : skinId) : undefined])
+  return lids ? { ...made, 'avatar/lids': lids } : made
+}
+// The eyelids for a blink, in the person's skin color. Undefined if there are none.
+// With her own hair her face keeps its color, and so do they.
+async function closedEyes(who, skinId) {
+  const lids = await drawing(`avatar/${who}/lids`)
+  const flesh = SKINS.find((s) => s.id === skinId)?.rgb
+  if (!lids || !flesh) return lids ?? undefined
+  // Toned together with the face, so that both get the same color.
+  const face = await drawing(`avatar/${who}/face`)
+  if (!face) return undefined
+  const { width, height } = face.data
+  const shut = makeCanvas(width, height)
+  const ctx = shut.getContext('2d', { willReadFrequently: true })
+  ctx.drawImage(face.canvas, 0, 0)
+  ctx.drawImage(lids.canvas, lids.x - face.x, lids.y - face.y)
+  const all = toned({ ...face, canvas: shut, data: ctx.getImageData(0, 0, width, height) }, character(who).skin, flesh, `${who}|lids|${skinId}`, 'face', 1)
+  const canvas = makeCanvas(lids.data.width, lids.data.height)
+  const c = canvas.getContext('2d')
+  c.drawImage(all.canvas, face.x - lids.x, face.y - lids.y)
+  c.globalCompositeOperation = 'destination-in'
+  c.drawImage(lids.canvas, 0, 0)
+  return { ...lids, canvas }
+}
+async function dressedHead(who, hair, tone, skinId, size, figure) {
   const c = character(who)
   const color = HAIR_COLORS.find((h) => h.id === tone)?.rgb
   const of = (f) => drawing(`avatar/${who}/${f}`)
@@ -613,9 +639,53 @@ function turnFeet(ctx, canvas, a, [far, longer]) {
   for (const { x, y, w, h, side } of FEET) for (let d = 0; d < h * longer; d++) ctx.drawImage(from, x, y + Math.min(d / longer, h - 1), w, 1, x + (side * far * d * d) / (d + 30), y + d, w, 1)
 }
 
+// His neck is painted only up to the jaw. For a head that moves, the edge of the
+// jaw goes along with the head, and the neck runs on behind it.
+const necks = new WeakMap()
+function loosen(body, head) {
+  if (necks.has(body)) return necks.get(body)
+  const [x, y, w, h] = [360, 230, 290, 170]
+  const read = (a) => {
+    const c = makeCanvas(w, h)
+    const t = c.getContext('2d', { willReadFrequently: true })
+    t.drawImage(a.canvas, a.x - x, a.y - y, a.w, a.h)
+    return t.getImageData(0, 0, w, h)
+  }
+  const [skin, face] = [read(body), read(head)]
+  const solid = (img, px, py) => img.data[(py * w + px) * 4 + 3] > 128
+  const jaw = Array.from({ length: w }, (_, px) => { for (let py = h - 1; py >= 0; py--) if (solid(face, px, py)) return py; return -1 })
+  const chin = Math.max(...jaw) + 6
+  let [left, right] = [0, w - 1]
+  while (left < w && !solid(skin, left, chin)) left++
+  while (right > 0 && !solid(skin, right, chin)) right--
+  const [neck, edge] = [new ImageData(w, h), new ImageData(w, h)]
+  neck.data.set(skin.data)
+  const move = (px, py) => { const p = (py * w + px) * 4; edge.data.set(skin.data.subarray(p, p + 4), p); neck.data.fill(0, p, p + 4) }
+  const EDGE = 16
+  for (let px = 0; px < w; px++) {
+    if (px < left || px > right) { for (let py = 0; py < chin - 3; py++) move(px, py); continue }
+    if (jaw[px] < 0) continue
+    const from = Math.min(h - 1, jaw[px] + Math.round(EDGE * Math.min(1, (px - left) / 24, (right - px) / 24)) + 1)
+    for (let py = 0; py < from; py++) move(px, py)
+    const p = (from * w + px) * 4
+    for (let py = Math.max(0, jaw[px] - 46); py < from; py++) neck.data.set(skin.data.subarray(p, p + 4), (py * w + px) * 4)
+  }
+  const made = { x, y, w, h, neck: makeCanvas(w, h), chin: makeCanvas(w, h) }
+  made.neck.getContext('2d').putImageData(neck, 0, 0)
+  made.chin.getContext('2d').putImageData(edge, 0, 0)
+  necks.set(body, made)
+  return made
+}
+
+// What moves with the head.
+const HEADWEAR = new Set(['avatar/parting', 'avatar/head', 'avatar/hair', 'glasses', 'hat'])
+
 // Paints the figure and lists its clothes front to back.
-function paintFigure(ctx, layers, worn, lookOf) {
-  ctx.clearRect(0, 0, CANVAS.w, CANVAS.h)
+// split: contexts for the hair behind her, the body, the head and the bag, to paint
+// each on its own, so that they can move.
+function paintFigure(main, layers, worn, lookOf, split = null) {
+  for (const c of [main, ...Object.values(split ?? {})]) c.clearRect(0, 0, CANVAS.w, CANVAS.h)
+  const onto = (slot) => (!split ? main : slot === 'avatar/hair-back' ? split.hair : slot === 'bag' ? split.bag : HEADWEAR.has(slot) ? split.head : split.body)
   const hits = []
   const tuck = worn.top && worn.bottom && !lookOf(worn.top).over
   const him = forHim(worn)
@@ -655,11 +725,26 @@ function paintFigure(ctx, layers, worn, lookOf) {
   const boots = !him && layers.shoes && layers.bottom && bootFit(layers.shoes.art.main, layers.bottom.art.main)
   const order = boots?.around ? DRAW_ORDER.filter((s) => s !== 'shoes').flatMap((s) => (s === 'bottom' ? [s, 'shoes'] : s)) : DRAW_ORDER
   const low = !him && layers.bracelet ? pushed(layers.bracelet.art.main, [whole.outer, whole.top, whole.dress]) : null
+  // The head once more with its eyes closed: hair, glasses and hat stay in front of them.
+  if (split?.shut && layers['avatar/lids']) {
+    const top = Object.fromEntries(Object.entries(layers).filter(([slot]) => HEADWEAR.has(slot) || slot === 'who' || slot === 'skin'))
+    paintFigure(split.shut, { ...top, 'avatar/shut': layers['avatar/lids'] }, worn, lookOf)
+  }
+  const neck = split && him && body && layers['avatar/head'] && loosen(body, layers['avatar/head'])
+  if (neck) put(split.head, neck.chin, neck)
+  // A shadow falls on the body, and on the hair behind it.
+  const shade = (...of) => { for (const c of split ? [split.hair, split.body] : [main]) castShadow(c, ...of) }
   for (const step of order) {
+    const ctx = onto(step.startsWith('avatar/') ? step : step.split('.')[0])
     if (step.startsWith('avatar/')) {
       if (step === 'avatar/head' && pressed) ctx.drawImage(pressed, 0, 0)
       else if (step === 'avatar/body' && trimmed) ctx.drawImage(trimmed, 0, 0)
       else if (layers[step]) put(ctx, layers[step].canvas, layers[step])
+      if (step === 'avatar/head' && layers['avatar/shut']) put(ctx, layers['avatar/shut'].canvas, layers['avatar/shut'])
+      if (step === 'avatar/body' && neck) {
+        ctx.clearRect(neck.x, neck.y, neck.w, neck.h)
+        put(ctx, neck.neck, neck)
+      }
       continue
     }
     const [slot, part] = step.split('.')
@@ -688,7 +773,7 @@ function paintFigure(ctx, layers, worn, lookOf) {
       if (layer.art.detail) put(t, layer.art.detail.canvas, layer.art.detail)
       t.globalCompositeOperation = 'destination-out'
       t.fill(boots.cut)
-      castShadow(ctx, boots, c, { x: 0, y: 0, w: CANVAS.w, h: CANVAS.h }, SHADOWS[slot])
+      shade(boots, c, { x: 0, y: 0, w: CANVAS.w, h: CANVAS.h }, SHADOWS[slot])
       ctx.drawImage(c, 0, 0)
     } else if (slot === 'legwear' && layers.shoes?.art.cut) {
       // Tights go where the feet go.
@@ -724,11 +809,11 @@ function paintFigure(ctx, layers, worn, lookOf) {
         t.globalCompositeOperation = 'destination-out'
         t.fill(WAIST)
       }
-      castShadow(ctx, layer.art, c, { x: 0, y: 0, w: CANVAS.w, h: CANVAS.h }, SHADOWS.top)
+      shade(layer.art, c, { x: 0, y: 0, w: CANVAS.w, h: CANVAS.h }, SHADOWS.top)
       ctx.drawImage(c, 0, 0)
     } else {
       const fit = headFit(layers.who, ITEMS.get(worn[slot]))
-      if (SHADOWS[slot] && !inside) castShadow(ctx, layer.art.main, layer.main, layer.art.main, SHADOWS[slot])
+      if (SHADOWS[slot] && !inside) shade(layer.art.main, layer.main, layer.art.main, SHADOWS[slot])
       ctx.save()
       if (fit) ctx.transform(fit.a, fit.b, fit.c, fit.d, fit.e, fit.f)
       const aside = inside && layers.outer.art.cut
@@ -754,17 +839,24 @@ function paintFigure(ctx, layers, worn, lookOf) {
     ctx.restore()
     hits.unshift({ id: worn[slot], art: slide ? { ...layer.art.main, x: layer.art.main.x + aslant, y: layer.art.main.y + slide } : whole[slot].art.main, fit: headFit(layers.who, ITEMS.get(worn[slot])) })
   }
+  // The still picture is the parts on top of each other.
+  if (split) for (const part of ['hair', 'body', 'head', 'bag']) main.drawImage(split[part].canvas, 0, 0)
   return hits
 }
 
 /** Draws the whole figure. Stale calls are dropped so the last look wins. */
 let ticket = 0
+let had = new Set() // what was worn the last time
 let shown = [] // front to back, for finding what was tapped
-export async function drawAvatar(canvas, person, worn, lookOf) {
+export async function drawAvatar(canvas, person, worn, lookOf, living = null) {
   const mine = ++ticket
   const [now, look] = [{ ...worn }, (id) => lookOf(id)]
   const layers = await figure({ ...person }, now, look)
-  if (mine === ticket) shown = paintFigure(canvas.getContext('2d'), layers, now, look)
+  if (mine !== ticket) return
+  const moves = !!living && !!character(person.who)?.alive
+  shown = paintFigure(canvas.getContext('2d'), layers, now, look, moves ? living.ctx : null)
+  living?.show({ moves, blinks: !!layers['avatar/lids'], isHim: isHim(person.who), fresh: Object.values(now).some((id) => !had.has(id)) && had.size > 0 })
+  had = new Set(Object.values(now))
 }
 
 /** Gets someone ready out of sight, so that they are there at once when asked for. */

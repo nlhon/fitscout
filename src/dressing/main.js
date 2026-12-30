@@ -3,6 +3,7 @@ import './style.css'
 import { CANVAS, CHARACTERS, CLOSET, CLOSET_MEN, CONFLICTS, DECOR, decorParts, FABRICS, FIGURE, FIRST_CLOSET, FIRST_CLOSET_MEN, FIRST_HATS, fits, HAIR, HAIR_COLORS, HOUSE, isHim, ITEMS, NEW_MEN, OUTFITS, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, STARTER, STARTER_MEN } from './catalog.js'
 import * as sound from './sound.js'
 import { drawAvatar, drawFace, drawOutfit, drawThumb, itemAt, itemBox, plainDecor, warm } from './art.js'
+import { createAlive } from './alive.js'
 import { colorName, css, potOf } from './color.js'
 import { CHALLENGES } from './challenges.js'
 import { deliver, hasLook, HERO, howOf, isDesigner, isHouse, isOpen, level, LEVELS, lookWorn, named, next, record, tagOf } from './designer.js'
@@ -15,8 +16,8 @@ import { createMaker } from './photo.js'
 import { cleanLook, cleanPerson, decorateCards, defaultLook, makeCard, nameFor } from './cards.js'
 
 const $ = (id) => document.getElementById(id)
-const [room, stage, avatar, rail, cast, closet, grip, tabs, chips, grid, editor, sheet, tip] =
-  ['room', 'stage', 'avatar', 'rail', 'cast', 'closet', 'grip', 'tabs', 'chips', 'grid', 'editor', 'sheet', 'tip'].map($)
+const [room, stage, figure, avatar, rail, cast, closet, grip, tabs, chips, grid, editor, sheet, tip] =
+  ['room', 'stage', 'figure', 'avatar', 'rail', 'cast', 'closet', 'grip', 'tabs', 'chips', 'grid', 'editor', 'sheet', 'tip'].map($)
 
 /* ---------- state: character, clothes and closet only, kept in this browser ---------- */
 
@@ -165,6 +166,7 @@ function undo() {
 const HEAD = { x: 215, y: 0, w: 570, h: 620 }
 let shot = 0
 async function aim() {
+  living.wake()
   const mine = ++shot
   const id = editing
   const box = id ? await itemBox(ITEMS.get(id), state.who) : panel === 'me' ? HEAD : null
@@ -190,7 +192,7 @@ async function aim() {
   const k = box ? Math.min(view.w / (t.w * 1.12), view.h / (t.h * 1.12), full * 4, 1.4) : full
   const x = view.x + view.w / 2 - (t.x + t.w / 2) * k
   const y = view.y + view.h / 2 - (t.y + t.h / 2) * k
-  if (!home) return void (avatar.style.transform = `translate(${x}px, ${y}px) scale(${k})`)
+  if (!home) return void (figure.style.transform = `translate(${x}px, ${y}px) scale(${k})`)
   // In the closet the room must still fill the view.
   const s = Math.max(k / ROOM.scale, W / w, bottom / h)
   const at = (o, size, c, v) => Math.min(0, Math.max(v - size * s, c - o * s))
@@ -217,7 +219,7 @@ function place(k, x, y) {
   }
   $('pieces').style.setProperty('--unit', 1 / k)
   $('scene').style.transform = $('pieces').style.transform = `translate(${x}px, ${y}px) scale(${k})`
-  avatar.style.transform = `translate(${x + ROOM.origin.x * k}px, ${y + ROOM.origin.y * k}px) scale(${k * ROOM.scale})`
+  figure.style.transform = `translate(${x + ROOM.origin.x * k}px, ${y + ROOM.origin.y * k}px) scale(${k * ROOM.scale})`
 }
 
 /* ---------- drawing the screen ---------- */
@@ -230,10 +232,12 @@ const same = (a, b) => !!a && !!b && ['who', 'hair', 'dye', 'skin'].every((k) =>
 // The player has a photo avatar in each department.
 const meOf = (side) => state[side ? 'meHim' : 'me']
 const isMe = () => same(meOf(him()), person())
+// Still while a piece is being changed, and behind a window.
+const living = createAlive(figure, () => !!editing || !!document.querySelector('dialog[open]'))
 function paintAvatar() {
   const names = RAIL_ORDER.filter((s) => state.worn[s]).map((s) => ITEMS.get(state.worn[s]).name)
   avatar.setAttribute('aria-label', names.length ? `Avatar wearing ${names.join(', ')}` : 'Avatar in a plain base layer')
-  return drawAvatar(avatar, person(), state.worn, lookOf).finally(() => avatar.classList.remove('waiting'))
+  return drawAvatar(avatar, person(), state.worn, lookOf, living).finally(() => figure.classList.remove('waiting'))
 }
 
 function renderRail() {
@@ -406,7 +410,7 @@ function cross(side) {
     state.worn = back.worn
     ;({ before, kept, recolored } = back)
   }
-  avatar.classList.add('waiting')
+  figure.classList.add('waiting')
   state.other = { ...person(), worn: settled }
   Object.assign(state, cleanPerson(there))
   const { name } = TABS[tab]
@@ -822,7 +826,7 @@ function startDressing({ challenge, weather, seconds, asks, change }, card, gues
   if (guest) {
     Object.assign(stash, person())
     Object.assign(state, cleanPerson(guest))
-    avatar.classList.add('waiting')
+    figure.classList.add('waiting')
   }
   if (home) goShopping()
   else {
