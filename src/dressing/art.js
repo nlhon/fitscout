@@ -283,7 +283,22 @@ function fitted(art, canvas, [cx, cy, left, right, tall, turn], size, turned = f
     put(ctx, canvas, art)
     ctx.restore()
   }
-  return { x: 0, y: 0, w, h, canvas: c }
+  return { x: 0, y: 0, w, h, canvas: hanging(c, cy + 90, turn, size) }
+}
+// Below the jaw hair hangs straight down, however far the head is tilted.
+function hanging(from, y0, turn, size) {
+  if (Math.abs(turn) < 0.02) return from
+  const c = makeCanvas(from.width, from.height)
+  const ctx = c.getContext('2d')
+  const strip = Math.max(1, Math.round(2 * size))
+  ctx.drawImage(from, 0, 0, from.width, Math.round(y0 * size), 0, 0, from.width, Math.round(y0 * size))
+  for (let y = Math.round(y0 * size); y < from.height; y += strip) {
+    const down = y / size - y0
+    // It bends over the first 160, and is upright from there.
+    const bent = down < 160 ? (down * down) / 320 : down - 80
+    ctx.drawImage(from, 0, y, from.width, strip, bent * Math.tan(turn) * size, y, from.width, strip)
+  }
+  return c
 }
 
 // A face or body in another skin color. Shadows, lips and blush keep their
@@ -398,6 +413,17 @@ function redyed(head, face, color) {
   return { ...head, canvas: c }
 }
 
+// The hair in the shadow behind her neck, in another color.
+function shadowed(back, color) {
+  const { width, height, data } = back.data
+  const grey = new Uint8ClampedArray(data)
+  const lum = (p) => data[p] * 0.3 + data[p + 1] * 0.59 + data[p + 2] * 0.11
+  let [sum, n] = [0, 0]
+  for (let p = 0; p < data.length; p += 4) if (data[p + 3] > 200) { sum += lum(p); n++ }
+  for (let p = 0; p < data.length; p += 4) grey.fill(66 + lum(p) - sum / n, p, p + 3)
+  return { ...back, canvas: dye(grey, width, height, color) }
+}
+
 // The pictures of a person's body, face and hair, by their place in DRAW_ORDER.
 // person: { who, hair, dye, skin }, where hair is an id from HAIR, dye from
 // HAIR_COLORS and skin from SKINS, or null for her own color.
@@ -460,6 +486,7 @@ async function dressedHead(who, hair, tone, skinId, size, figure) {
       const face = await of('face')
       if (face) head = redyed(head, face, color)
     }
+    if (color && back && hair === 'own') back = shadowed(back, color)
     return { 'avatar/body': body, 'avatar/head': head, ...(back !== undefined && { 'avatar/hair-back': back }) }
   }
   const style = HAIR.find((h) => h.id === hair)
