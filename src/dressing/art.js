@@ -444,14 +444,17 @@ function parts({ who, hair = 'scarf', dye: tone = null, skin = null }, small = f
   return hit
 }
 async function makeParts(who, hair, tone, skinId, size, figure) {
-  const [made, lids] = await Promise.all([dressedHead(who, hair, tone, skinId, size, figure), character(who).alive && size === 1 ? closedEyes(who, !character(who).him && (hair === 'own' || hair === 'scarf') ? null : skinId) : undefined])
-  return lids ? { ...made, 'avatar/lids': lids } : made
+  const [made, lids] = await Promise.all([dressedHead(who, hair, tone, skinId, size, figure), size === 1 ? closedEyes(who, hair, skinId) : undefined])
+  if (lids) made['avatar/lids'] = lids
+  if (size === 1 && character(who).him) made['avatar/face'] = await drawing(`avatar/${who}/face`)
+  return made
 }
 // The eyelids for a blink, in the person's skin color. Undefined if there are none.
 // With her own hair her face keeps its color, and so do they.
-async function closedEyes(who, skinId) {
-  const lids = await drawing(`avatar/${who}/lids`)
-  const flesh = SKINS.find((s) => s.id === skinId)?.rgb
+async function closedEyes(who, hair, skinId) {
+  const { him, scarf } = character(who)
+  const lids = await drawing(`avatar/${who}/${scarf && hair === 'scarf' ? 'lids-scarf' : 'lids'}`)
+  const flesh = !him && (hair === 'own' || hair === 'scarf') ? null : SKINS.find((s) => s.id === skinId)?.rgb
   if (!lids || !flesh) return lids ?? undefined
   // Toned together with the face, so that both get the same color.
   const face = await drawing(`avatar/${who}/face`)
@@ -669,8 +672,9 @@ function turnFeet(ctx, canvas, a, [far, longer]) {
 // His neck is painted only up to the jaw. For a head that moves, the edge of the
 // jaw goes along with the head, and the neck runs on behind it.
 const necks = new WeakMap()
-function loosen(body, head) {
-  if (necks.has(body)) return necks.get(body)
+// face: his head without hair, which shows where the jaw is.
+function loosen(body, head, face) {
+  if (necks.get(head)?.body === body) return necks.get(head)
   const [x, y, w, h] = [360, 230, 290, 170]
   const read = (a) => {
     const c = makeCanvas(w, h)
@@ -678,9 +682,9 @@ function loosen(body, head) {
     t.drawImage(a.canvas, a.x - x, a.y - y, a.w, a.h)
     return t.getImageData(0, 0, w, h)
   }
-  const [skin, face] = [read(body), read(head)]
+  const [skin, bare, hair] = [read(body), read(face), read(head)]
   const solid = (img, px, py) => img.data[(py * w + px) * 4 + 3] > 128
-  const jaw = Array.from({ length: w }, (_, px) => { for (let py = h - 1; py >= 0; py--) if (solid(face, px, py)) return py; return -1 })
+  const jaw = Array.from({ length: w }, (_, px) => { for (let py = h - 1; py >= 0; py--) if (solid(bare, px, py) && solid(bare, px, Math.max(0, py - 6))) return py; return -1 })
   const chin = Math.max(...jaw) + 6
   let [left, right] = [0, w - 1]
   while (left < w && !solid(skin, left, chin)) left++
@@ -690,17 +694,26 @@ function loosen(body, head) {
   const move = (px, py) => { const p = (py * w + px) * 4; edge.data.set(skin.data.subarray(p, p + 4), p); neck.data.fill(0, p, p + 4) }
   const EDGE = 16
   for (let px = 0; px < w; px++) {
-    if (px < left || px > right) { for (let py = 0; py < chin - 3; py++) move(px, py); continue }
     if (jaw[px] < 0) continue
-    const from = Math.min(h - 1, jaw[px] + Math.round(EDGE * Math.min(1, (px - left) / 24, (right - px) / 24)) + 1)
+    const from = Math.min(h - 1, jaw[px] + Math.round(EDGE * Math.max(0, Math.min(1, (px - left) / 24, (right - px) / 24))) + 1)
     for (let py = 0; py < from; py++) move(px, py)
     const p = (from * w + px) * 4
     for (let py = Math.max(0, jaw[px] - 46); py < from; py++) neck.data.set(skin.data.subarray(p, p + 4), (py * w + px) * 4)
   }
-  const made = { x, y, w, h, neck: makeCanvas(w, h), chin: makeCanvas(w, h) }
-  made.neck.getContext('2d').putImageData(neck, 0, 0)
+  // Hair beside the neck stays there too, so that no gap opens between them.
+  const NEAR = 9
+  for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+    if (jaw[px] >= py || !(solid(neck, Math.min(w - 1, px + NEAR), py) || solid(neck, Math.max(0, px - NEAR), py))) hair.data[(py * w + px) * 4 + 3] = 0
+  }
+  const made = { body, x, y, w, h, neck: makeCanvas(w, h), chin: makeCanvas(w, h) }
+  const nape = makeCanvas(w, h)
+  nape.getContext('2d').putImageData(hair, 0, 0)
+  const under = made.neck.getContext('2d')
+  under.putImageData(neck, 0, 0)
+  under.globalCompositeOperation = 'destination-over'
+  under.drawImage(nape, 0, 0)
   made.chin.getContext('2d').putImageData(edge, 0, 0)
-  necks.set(body, made)
+  necks.set(head, made)
   return made
 }
 
@@ -757,7 +770,7 @@ function paintFigure(main, layers, worn, lookOf, split = null) {
     const top = Object.fromEntries(Object.entries(layers).filter(([slot]) => HEADWEAR.has(slot) || slot === 'who' || slot === 'skin'))
     paintFigure(split.shut, { ...top, 'avatar/shut': layers['avatar/lids'] }, worn, lookOf)
   }
-  const neck = split && him && body && layers['avatar/head'] && loosen(body, layers['avatar/head'])
+  const neck = split && him && body && layers['avatar/face'] && layers['avatar/head'] && loosen(body, layers['avatar/head'], layers['avatar/face'])
   if (neck) put(split.head, neck.chin, neck)
   // A shadow falls on the body, and on the hair behind it.
   const shade = (...of) => { for (const c of split ? [split.hair, split.body] : [main]) castShadow(c, ...of) }
@@ -880,9 +893,8 @@ export async function drawAvatar(canvas, person, worn, lookOf, living = null) {
   const [now, look] = [{ ...worn }, (id) => lookOf(id)]
   const layers = await figure({ ...person }, now, look)
   if (mine !== ticket) return
-  const moves = !!living && !!character(person.who)?.alive
-  shown = paintFigure(canvas.getContext('2d'), layers, now, look, moves ? living.ctx : null)
-  living?.show({ moves, blinks: !!layers['avatar/lids'], isHim: isHim(person.who), fresh: Object.values(now).some((id) => !had.has(id)) && had.size > 0 })
+  shown = paintFigure(canvas.getContext('2d'), layers, now, look, living?.ctx)
+  living?.show({ blinks: !!layers['avatar/lids'], isHim: isHim(person.who), fresh: Object.values(now).some((id) => !had.has(id)) && had.size > 0 })
   had = new Set(Object.values(now))
 }
 

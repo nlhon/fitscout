@@ -116,13 +116,12 @@ export function createAlive(figure, rest) {
 
   return {
     ctx,
-    /** Shows what was just painted. moves: whether this one can move; fresh: something new is on. */
-    show({ moves, blinks: can, isHim, fresh }) {
+    /** Shows what was just painted. fresh: something new is on. */
+    show({ blinks: can, isHim, fresh }) {
       blinks = can
       him = isHim
-      on = moves
-      figure.classList.toggle('alive', moves)
-      if (!moves) return
+      on = true
+      figure.classList.add('alive')
       for (const l of [back, head]) for (const [c, y] of [[l.top, 0], [l.low, LOOSE]]) {
         const to = c.getContext('2d')
         to.clearRect(0, 0, c.width, c.height)

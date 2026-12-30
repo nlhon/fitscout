@@ -40,6 +40,7 @@ placeholder with the same name; no code changes are needed.
 | `hair/<style>.png`, `<style>.back.png` | A hairstyle in greys, in front of the face and behind the body. Drawn 1000 wide for a head facing forward, eyes at 500, 300. **Grey 190** becomes the hair color. |
 | `hair/<style>.skin.png` | The skin that shows in the partings, in greys, for styles with `skin: true`. |
 | `avatar/<character>/hair-back.png` | Her own hair behind the body, for characters with `hairBack: true`. |
+| `avatar/<character>/lids.png` | The closed eyelids, for a blink. `lids-scarf.png` is the same cut to fit inside the headscarf, for characters with `scarf: true`. |
 | `avatar/tuck-mask.png`, `him-tuck-mask.png` | Any solid shape. Tops are erased here when tucked in. Redraw it if your figure has a different pose. |
 | `items/<id>.png` | The clothing item, in greys. This is the part that gets tinted. |
 | `items/<id>.detail.png` | Optional. Buttons, soles, buckles: drawn on top in their own colors. |
@@ -147,7 +148,7 @@ colors of her own clothes are put aside; they are what is saved, and they come b
   and the style lesson open with a tap. Keep it that short.
 - When the clock runs out, `timeUp()` in `main.js` offers 30 more seconds for 5 points
   or going on as she is. Nothing she made is lost.
-- `alive.js` lets a character with `alive: true` breathe, tilt the head and let loose hair
+- `alive.js` lets everyone breathe, tilt the head and let loose hair
   swing, blink (`avatar/<id>/lids.png`), and dip when something new goes on. It moves the layers that `paintFigure()`
   paints apart: hair behind, body and clothes, head with hat and glasses, bag. She holds
   still while a piece is edited, behind a window, and where the phone asks for less motion.
