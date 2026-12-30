@@ -5,7 +5,7 @@ import { drawOutfit } from './art.js'
 import { HOUSE, OUTFITS } from './catalog.js'
 import { css } from './color.js'
 import { earn, HERO, isOpen, level, named, LEVELS, next, record, remember } from './designer.js'
-import { isHim, ITEMS } from './catalog.js'
+import { isDressed, isHim, ITEMS } from './catalog.js'
 import { play as hear } from './sound.js'
 import { does, dressyOf, MARKS, SCHEMES, judge } from './judge.js'
 import { explain } from './stylist.js'
@@ -169,7 +169,8 @@ export function createDeck(dialog, hooks) {
 
   /* ---------- all cards ---------- */
 
-  function list() {
+  // gone: the card that was just deleted, and where it was.
+  function list(gone) {
     const grid = div('cards')
     for (const card of cards) {
       const b = button('', () => one(card), 'pick')
@@ -179,6 +180,12 @@ export function createDeck(dialog, hooks) {
       grid.append(b)
     }
     show('My AURRA Style cards', null,
+      ...(gone ? [div('undone', text('Card deleted'), button('Undo', () => {
+        cards.splice(gone.at, 0, gone.card)
+        store()
+        one(gone.card)
+        say('Card is back')
+      }, 'quiet'))] : []),
       cards.length ? grid : text('No cards yet. Finish a look and tap Save as card, or add one a friend sent you.', 'empty'),
       div('row', button('Add a card', add), button('Play', () => play(), 'main')))
   }
@@ -188,31 +195,34 @@ export function createDeck(dialog, hooks) {
   function one(card, note) {
     current = card
     const mine = card.from === 'me'
-    const remove = button('Remove', () => {
-      if (remove.dataset.sure) {
-        cards.splice(find(card), 1)
+    // Asks first, and can be taken back afterwards.
+    const remove = button('Delete card', () => {
+      const keep = button('Keep it', () => one(card))
+      ask.replaceChildren(text('Delete this card from your collection? The clothes stay in your closet.'), div('row', keep, button('Delete card', () => {
+        const at = find(card)
+        cards.splice(at, 1)
         store()
-        list()
-        say('Card removed')
-        return
-      }
-      remove.dataset.sure = 1
-      remove.textContent = 'Tap again to remove'
+        list({ card, at })
+      }, 'main')))
+      ask.className = 'sure'
+      ask.scrollIntoView({ block: 'nearest' })
+      keep.focus({ preventScroll: true })
     }, 'quiet')
-    const rename = button('New name', () => {
+    const rename = button('New title', () => {
       const at = find(card)
       let name
-      do name = newName()
+      do name = newName({ ...card, name: name ?? card.name })
       while (cards.some((c) => encode(c) === encode({ ...card, name })))
       cards[at] = { ...card, name }
       store()
       one(cards[at])
       say(title(cards[at]))
     }, 'quiet')
-    show(note ?? title(card), list,
+    const ask = div('row', button('Wear it', () => wear(card), 'quiet'), ...(mine && !isPlayed(card) ? [rename] : []), remove)
+    show(note ?? title(card), () => list(),
       div('solo', face(card), lens(() => zoom(card), 'Look closer')),
       div('row', button('Share or trade', () => trade(card)), button('Play', () => play(card), 'main')),
-      div('row', button('Wear it', () => wear(card), 'quiet'), ...(mine && !isPlayed(card) ? [rename] : []), remove),
+      ask,
       text('Play starts a style challenge in this look, and you can change it. Wear it lets you or your avatar try it on, and adds its clothes to your closet.', 'hint'))
   }
 
@@ -233,7 +243,7 @@ export function createDeck(dialog, hooks) {
     if (twin) return one(twin, 'Already a card')
     if (isFull(cards)) {
       list()
-      return say('Your collection is full. Remove a card to save another.', true)
+      return say('Your collection is full. Delete a card to save another.', true)
     }
     const kept = { ...card, from: 'me' }
     cards.unshift(kept)
@@ -291,7 +301,7 @@ export function createDeck(dialog, hooks) {
   }
 
   function add(from) {
-    const back = from?.who ? () => trade(from) : list
+    const back = from?.who ? () => trade(from) : () => list()
     const field = document.createElement('textarea')
     field.id = 'paste-code'
     field.rows = 5
@@ -304,7 +314,7 @@ export function createDeck(dialog, hooks) {
       if (!card) return say(field.value.trim() ? 'That code is not complete. Ask your friend to copy all of it again.' : 'Paste a code first.', true)
       const at = find(card)
       if (at >= 0) return one(cards[at], 'You have this one')
-      if (isFull(cards)) return say('Your collection is full. Remove a card to add another.', true)
+      if (isFull(cards)) return say('Your collection is full. Delete a card to add another.', true)
       card.from = 'trade'
       cards.unshift(card)
       store()
@@ -380,7 +390,7 @@ export function createDeck(dialog, hooks) {
     alone.setAttribute('aria-pressed', true)
     const friends = button('With friends', () => party.setup())
     friends.setAttribute('aria-pressed', false)
-    show(challenge.name, card ? () => one(card) : list,
+    show(challenge.name, card ? () => one(card) : () => list(),
       ...(card ? [] : [div('sides modes', alone, friends)]),
       ...(card ? [div('small', face({ ...card, name: nameFor(challenge) })), text('You start in this look, and can change all of it.', 'hint')] : []),
       facts(),
@@ -417,7 +427,7 @@ export function createDeck(dialog, hooks) {
     a.total = Math.max(0, a.total - cost)
     const words = explain(mine, challenge, weather, a)
     const won = a.total > b.total
-    const dressed = Object.keys(mine.worn).length > 0
+    const dressed = isDressed(mine.worn)
     if (asks[0]) record.ask = asks[0].id
     const got = earn({ id: challenge.id, total: dressed ? a.total : 0, won: won && !game.won, tied: a.total === b.total, again: game.played, hero: challenge.hero, spare: game.won ? 0 : spare })
     const { before } = got

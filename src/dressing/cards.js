@@ -1,27 +1,48 @@
 // A finished look as a card: its name, trade code and picture.
-import { CHARACTERS, CONFLICTS, fits, HAIR, HAIR_COLORS, HOUSE, isHim, ITEMS, PRINTS, RETIRED, SKINS } from './catalog.js'
+import { CHARACTERS, CONFLICTS, fits, HAIR, HAIR_COLORS, HOUSE, isDressed, isHim, ITEMS, ownPair, PRINTS, RETIRED, SKINS } from './catalog.js'
 import { CHALLENGES } from './challenges.js'
 import { isColor } from './color.js'
 import { lookWorn } from './designer.js'
 import { drawPortrait, makeCanvas, plainDecor } from './art.js'
-import { rivalLook, traits } from './judge.js'
+import { measure, rivalLook, traits } from './judge.js'
 
 export const CARD = { w: 750, h: 1050 }
 const LIMIT = 60
 const KEY = 'dressing-room-cards-v1'
 
-// Names are picked from these, never typed, so nothing personal can end up on
-// a card that is passed around. Only add to the ends: codes refer to them.
-const FIRST = ['Sunday', 'Rooftop', 'Paper', 'Rainy day', 'Front row', 'Corner shop', 'Backstage', 'Garden', 'Late train', 'Birthday', 'Museum', 'Holiday']
-const LAST = ['parade', 'errand', 'encore', 'postcard', 'matinee', 'riot', 'daydream', 'detour', 'picnic', 'disco', 'portrait', 'getaway']
+// Titles are picked from these, never typed, so nothing personal can end up on a
+// card that is passed around. Each is a moment in real life, with how dressy a look
+// has to be for it (0 to 4) and, for some, how warm (from traits in judge.js).
+// Only add to the end: codes refer to them by number.
+const MOMENTS = [
+  ['Moving day', 0, 1.4], ['Farmers market', 0, 1.8], ['Weekend road trip', 0, 1.8], ['Dog park date', 0, 1.7], ['Game day', 0, 1.6], ['Exam day', 0, 1.8],
+  ['School drop-off', 0.6, 1.9], ['Meeting the neighbors', 0.6, 2], ['Running into an ex', 1, 3], ['Cooking for a crowd', 0.6, 2], ['Casual Friday', 1.2, 2.2], ['Apartment viewing', 1.2, 2.3],
+  ['Coffee with a mentor', 1.4, 2.5], ['Parent-teacher night', 1.4, 2.5], ['Blind date', 1.5, 3], ['Lunch with the boss', 1.7, 2.7], ['First day at work', 1.7, 2.8], ['Asking for a raise', 1.8, 2.9],
+  ['Team presentation', 1.8, 2.8], ['Networking breakfast', 1.8, 2.8], ['Signing the lease', 1.5, 2.6], ['Second interview', 2, 3], ['Client lunch', 1.9, 2.9], ['Meeting the parents', 1.5, 2.7],
+  ['Final interview', 2.1, 3.2], ['Closing the deal', 2.2, 3.4], ['Board meeting', 2.2, 3.3], ['Investor dinner', 2.4, 3.6], ['TV interview', 2.2, 3.5], ['Graduation day', 2, 3.2],
+  ['Anniversary dinner', 2.3, 4], ['Engagement party', 2.4, 4], ['Best friend’s wedding', 2.6, 4], ['Opening night at the theater', 2.6, 4], ['Black-tie fundraiser', 3, 4], ['Accepting an award', 2.8, 4],
+  ['Backyard barbecue', 0, 1.8, 0, 6], ['Vacation day one', 0, 2.2, 0, 6], ['Summer engagement party', 1.8, 3.4, 0, 5], ['Winter weekend away', 0.6, 2.4, 9, 99], ['Holiday party', 2.2, 4, 7, 99], ['Winter city break', 1, 2.6, 9, 99],
+]
+const SIDE = 12 // a title is kept as two numbers below this
+const momentOf = ([a, b]) => (a * SIDE + b) % MOMENTS.length
 
 const any = (list) => list[Math.floor(Math.random() * list.length)]
-export const newName = () => [Math.floor(Math.random() * FIRST.length), Math.floor(Math.random() * LAST.length)]
+/** A title that suits the look, and is not the one it has. */
+export function newName(card) {
+  const { dressy, warm } = measure(card)
+  const now = card.name && momentOf(card.name)
+  const free = MOMENTS.map((m, i) => i).filter((i) => i !== now)
+  // The nearest ones, where nothing suits.
+  const off = (i) => { const [, lo, hi, cold = 0, hot = 99] = MOMENTS[i]; return Math.max(0, lo - dressy, dressy - hi) + (warm < cold || warm > hot ? 9 : 0) }
+  const least = Math.min(...free.map(off))
+  const i = any(free.filter((n) => off(n) <= least))
+  return [Math.floor(i / SIDE), i % SIDE]
+}
 // A look dressed for a challenge is called after it: the third part of its name says which.
 const played = (name) => CHALLENGES.find((c) => c.id === name[2])
 export const nameFor = (challenge) => [0, 0, challenge.id]
 export const isPlayed = (card) => !!played(card.name)
-export const title = (card) => played(card.name)?.name ?? `${FIRST[card.name[0]]} ${LAST[card.name[1]]}`
+export const title = (card) => played(card.name)?.name ?? MOMENTS[momentOf(card.name)][0]
 
 export const defaultLook = (id) => {
   const it = ITEMS.get(id)
@@ -44,15 +65,14 @@ export function cleanPerson({ who, hair, dye, skin }) {
   const tone = SKINS.some((s) => s.id === skin) ? skin : null
   // Men have only their own hair so far, in any color.
   if (c.him) return { who: c.id, skin: tone, hair: 'own', dye: HAIR_COLORS.some((h) => h.id === dye) ? dye : null }
-  let style = HAIR.some((h) => h.id === hair) && (hair !== 'scarf' || c.scarf) ? hair : 'own'
-  // Her own hair is painted together with her own skin, so another skin color needs another hairstyle.
-  if (tone && (style === 'own' || style === 'scarf')) style = 'waves'
+  const style = HAIR.some((h) => h.id === hair) && (hair !== 'scarf' || c.scarf) ? hair : 'own'
   return { who: c.id, skin: tone, hair: style, dye: style !== 'scarf' && HAIR_COLORS.some((h) => h.id === dye) ? dye : null }
 }
 
-export function makeCard(person, worn, lookOf, name = newName()) {
+export function makeCard(person, worn, lookOf, name) {
   const looks = Object.fromEntries(Object.values(worn).map((id) => [id, cleanLook(id, lookOf(id))]))
-  return { ...cleanPerson(person), worn: { ...worn }, looks, name }
+  const card = { ...cleanPerson(person), worn: { ...worn }, looks }
+  return { ...card, name: name ?? newName(card) }
 }
 
 /* ---------- trade codes ---------- */
@@ -64,7 +84,9 @@ const sum = (text) => {
 }
 // Codes from before hairstyles have no hair in them: she is as she was painted.
 const asPainted = (who) => (CHARACTERS.find((c) => c.id === who)?.scarf ? 'scarf' : 'own')
-const hairCode = ({ who, hair, dye, skin }) => (skin ? [hair, dye, skin] : hair === asPainted(who) && !dye ? [] : [hair, dye])
+// The 1 at the end says that the earrings are among the items. In codes without it she
+// has on the ones she was painted with.
+const hairCode = ({ who, hair, dye, skin }) => (isHim(who) ? (skin ? [hair, dye, skin] : dye ? [hair, dye] : []) : [hair, dye, skin, 1])
 export function encode(card) {
   const items = Object.values(card.worn).sort().map((id) => {
     const l = card.looks[id]
@@ -78,8 +100,8 @@ export function decode(text) {
   const m = /LOOK\.([\w-]{20,4000})\.([a-z0-9]{4})/.exec(String(text).replace(/\s+/g, ''))
   if (!m || sum(m[1]) !== m[2]) return null
   try {
-    const [who, name, items, hair, dye, skin] = JSON.parse(atob(m[1].replaceAll('-', '+').replaceAll('_', '/')))
-    if (!(CHARACTERS.some((c) => c.id === who) || Object.hasOwn(RETIRED, who)) || !(name[0] in FIRST) || !(name[1] in LAST)) return null
+    const [who, name, items, hair, dye, skin, listed] = JSON.parse(atob(m[1].replaceAll('-', '+').replaceAll('_', '/')))
+    if (!(CHARACTERS.some((c) => c.id === who) || Object.hasOwn(RETIRED, who)) || ![0, 1].every((i) => Number.isInteger(+name[i]) && name[i] >= 0 && name[i] < SIDE)) return null
     const [worn, looks] = [{}, {}]
     for (const [id, color, shade, fabric, print, over] of items) {
       const look = cleanLook(id, { color, shade, fabric, print, over })
@@ -88,7 +110,10 @@ export function decode(text) {
       worn[slot] = id
       looks[id] = look
     }
-    return Object.keys(worn).length ? { ...cleanPerson({ who, hair: hair ?? asPainted(who), dye, skin }), worn, looks, name: [+name[0], +name[1], ...(played(name) ? [name[2]] : [])] } : null
+    if (!isDressed(worn)) return null
+    const person = cleanPerson({ who, hair: hair ?? asPainted(who), dye, skin })
+    if (!listed) for (const [slot, id] of Object.entries(ownPair(person.who))) { worn[slot] = id; looks[id] = defaultLook(id) }
+    return { ...person, worn, looks, name: [+name[0], +name[1], ...(played(name) ? [name[2]] : [])] }
   } catch {
     return null
   }
@@ -100,7 +125,8 @@ export function decode(text) {
 export function rivalCard(challenge, weather, tries, not, asks) {
   const him = isHim(not)
   const { worn, looks } = rivalLook(challenge, weather, tries, him, asks)
-  return makeCard({ who: any(CHARACTERS.filter((c) => c.id !== not && !!c.him === him)).id, hair: any(HAIR.filter((h) => h.id !== 'scarf')).id }, worn, (id) => looks[id], nameFor(challenge))
+  const { id: who } = any(CHARACTERS.filter((c) => c.id !== not && !!c.him === him))
+  return makeCard({ who, hair: any(HAIR.filter((h) => h.id !== 'scarf')).id }, { ...ownPair(who), ...worn }, (id) => looks[id] ?? defaultLook(id), nameFor(challenge))
 }
 
 /* ---------- the collection, kept in this browser ---------- */
@@ -108,14 +134,18 @@ export function rivalCard(challenge, weather, tries, not, asks) {
 export function loadCards() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY))
-    return saved.map(({ code, from }) => ({ ...decode(code), from: ['trade', 'rival', 'idea'].includes(from) ? from : 'me' })).filter((c) => c.who).slice(0, LIMIT)
+    return saved.map(({ code, from, v }) => {
+      const card = decode(code)
+      // Cards from before titles were real moments get one that suits them.
+      return card && { ...card, ...(!v && !isPlayed(card) && { name: newName(card) }), from: ['trade', 'rival', 'idea'].includes(from) ? from : 'me' }
+    }).filter(Boolean).slice(0, LIMIT)
   } catch {
     return []
   }
 }
 export function saveCards(cards) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(cards.map((c) => ({ code: encode(c), from: c.from }))))
+    localStorage.setItem(KEY, JSON.stringify(cards.map((c) => ({ code: encode(c), from: c.from, v: 2 }))))
     return true
   } catch {
     return false

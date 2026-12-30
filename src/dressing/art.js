@@ -1,5 +1,5 @@
 // Loads the PNG slots and tints them. One grey drawing gives every color.
-import { CANVAS, CHARACTERS, DECOR, decorParts, DRAW_ORDER, FABRICS, FIGURE, HAIR, HAIR_COLORS, HEAD_SPOTS, isHim, wornOpen, ITEMS, PRINTS, ROOM, SKINS } from './catalog.js'
+import { CANVAS, CHARACTERS, DECOR, decorParts, DRAW_ORDER, FABRICS, FIGURE, HAIR, HAIR_COLORS, HEAD_SPOTS, isHim, wornOpen, ITEMS, ownPair, PRINTS, ROOM, SKINS } from './catalog.js'
 import { rgb } from './color.js'
 
 const ROOT = `${import.meta.env.BASE_URL}wardrobe/`
@@ -26,8 +26,7 @@ async function pixels(path) {
 
 // A drawing cropped to its painted area: { x, y, w, h, data, canvas }.
 // Any size will do: 1000 is always the width.
-function crop(img) {
-  const k = CANVAS.w / img.width
+function crop(img, k = CANVAS.w / img.width) {
   // Looks for paint from each side inward, and stops at the first it finds.
   const { width, height, data } = img
   const row = (y) => { for (let p = y * width * 4 + 3, end = p + width * 4; p < end; p += 4) if (data[p] > 8) return true; return false }
@@ -213,7 +212,10 @@ async function dressed(item, look, onShelf = false) {
     const { texture } = FABRICS[look.fabric]
     const tex = texture ? await load(`fabrics/${texture}`, (t) => t) : null
     const print = look.print === 'plain' ? null : await load(`prints/${look.print}`, (t) => t)
-    hit = { key, art, main: tint(art.main, look, tex, print, item.painted), back: art.back && tint(art.back, look, null, null, item.painted) }
+    // As painted, it keeps the many colors of its picture.
+    const plain = item.asPainted && look.color === item.color && look.shade === item.shade
+    const main = plain ? art.main.canvas : tint(item.asPainted ? (art.main.greys ??= inGreys(art.main)) : art.main, look, tex, print, item.painted)
+    hit = { key, art, main, back: art.back && tint(art.back, look, null, null, item.painted) }
     tinted.set(id, hit)
   }
   return hit
@@ -231,6 +233,50 @@ function headFit(who, item) {
   const [x, y, sx, sy, turn] = to
   const round = item.left && c.glasses[0] > 500 ? -1 : 1
   return new DOMMatrix().translate(x, y).rotate((turn * 180) / Math.PI).translate(0, item.sits?.[0] ?? 0).scale(sx * round * (item.sits?.[1] ?? 1), sy * (item.sits?.[1] ?? 1)).translate(-from[0], -from[1])
+}
+
+// A pair of earrings on one head: each hangs from its ear, and goes behind the
+// cheek where that is in front. On a head that looks to the left they trade places.
+const hung = new WeakMap()
+const earsOf = (c, hair) => (hair === 'scarf' && c.earsScarf) || (hair === 'own' && c.earsOwn) || c.ears
+function onEars(layer, item, who, hair) {
+  const c = character(who)
+  const spots = c && earsOf(c, hair)
+  if (!layer || !spots) return null
+  const kept = hung.get(layer.main)
+  if (kept?.spots === spots) return kept
+  const [x, y, w, h] = [300, 280, 400, 260]
+  const canvas = makeCanvas(w, h)
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  const { main } = layer.art
+  for (const [i, [to, down, cheek]] of spots.entries()) {
+    const one = makeCanvas(w, h)
+    const t = one.getContext('2d')
+    t.translate(-x, -y)
+    t.save()
+    const from = c.turned ? 1 - i : i
+    const [ex, ey] = item.ears[from]
+    t.translate(to, down)
+    if (c.turned) t.scale(-1, 1)
+    t.translate(-ex, -ey)
+    t.beginPath()
+    t.rect(from ? 500 : 0, 0, 500, CANVAS.h)
+    t.clip()
+    put(t, layer.main, main)
+    t.restore()
+    if (cheek) {
+      t.globalCompositeOperation = 'destination-out'
+      const far = i ? 0 : CANVAS.w
+      t.beginPath()
+      for (const [px, py] of [...cheek, [far, cheek.at(-1)[1]], [far, cheek[0][1]]]) t.lineTo(px, py)
+      t.fill()
+    }
+    ctx.drawImage(one, 0, 0)
+  }
+  const a = crop(Object.assign(ctx.getImageData(0, 0, w, h)), 1)
+  const made = { spots, main: a.canvas, art: { main: { ...a, x: a.x + x, y: a.y + y } } }
+  hung.set(layer.main, made)
+  return made
 }
 
 /* ---------- hair ---------- */
@@ -301,6 +347,24 @@ function hanging(from, y0, turn, size) {
   return c
 }
 
+// Each value becomes the average of those around it.
+function evened(map, width, height, reach) {
+  for (const [step, last, size] of [[1, width, height], [width, height, width]]) {
+    const out = new Float32Array(map.length)
+    for (let line = 0; line < size; line++) {
+      const start = line * (step === 1 ? width : 1)
+      for (let i = 0; i < last; i++) {
+        const [from, to] = [Math.max(0, i - reach), Math.min(last - 1, i + reach)]
+        let sum = 0
+        for (let j = from; j <= to; j++) sum += map[start + j * step]
+        out[start + i * step] = sum / (to - from + 1)
+      }
+    }
+    map = out
+  }
+  return map
+}
+
 // A face or body in another skin color. Shadows, lips and blush keep their
 // difference from the skin; whites, eyes and gold are left alone.
 const WARM = [0.82, 1.04, 1.18] // shadows on a man's skin stay warm
@@ -336,12 +400,19 @@ function toned(art, painted, skin, key, name, size) {
   const rest = 0.7 * Math.min(1, Math.max(0.3, lum(skin) / base)) // softer blush on darker skin
   const gleam = 1 - (lum(skin) / 255) ** 2 // pale skin has little room to get lighter
   const out = new ImageData(new Uint8ClampedArray(data), width, height)
-  for (let p = 0; p < data.length; p += 4) {
-    const [r, g, b] = [data[p], data[p + 1], data[p + 2]]
-    if (!data[p + 3] || r < g || r < b || cloth(r, g, b)) continue
+  const share = (r, g, b) => {
+    if (r < g || r < b || cloth(r, g, b)) return 0
     const s = sat(r, Math.min(g, b))
-    const w = body ? (him ? ramp(0.12, 0.28, s) : ramp(0.035, 0.07, s)) : ramp(own * 0.2, own * 0.45, s) * Math.max(1 - ramp(own + 0.25, own + 0.4, s), ramp(tint - 0.1, tint, hue(r, g, b))) * (s < 0.24 ? 1 : ramp(tint - 0.22, tint - 0.1, hue(r, g, b)))
-    if (!w) continue
+    return body ? (him ? ramp(0.12, 0.28, s) : ramp(0.035, 0.07, s)) : ramp(own * 0.2, own * 0.45, s) * Math.max(1 - ramp(own + 0.25, own + 0.4, s), ramp(tint - 0.1, tint, hue(r, g, b))) * (s < 0.24 ? 1 : ramp(tint - 0.22, tint - 0.1, hue(r, g, b)))
+  }
+  let much = new Float32Array(width * height)
+  for (let p = 0, i = 0; p < data.length; p += 4, i++) if (data[p + 3]) much[i] = share(data[p], data[p + 1], data[p + 2])
+  // The whites of her eyes are painted with grain: evened out, so that no dots stay behind.
+  if (!body && !him) much = evened(much, width, height, size < 1 ? 1 : 2)
+  for (let p = 0, i = 0; p < data.length; p += 4, i++) {
+    const w = much[i]
+    if (!w || !data[p + 3]) continue
+    const [r, g, b] = [data[p], data[p + 1], data[p + 2]]
     const t = (r * 0.3 + g * 0.59 + b * 0.11) / base
     for (let i = 0; i < 3; i++) {
       const lit = him ? skin[i] * (t <= 1 ? t ** WARM[i] : 1 + (Math.min(t, 1.35) - 1) * gleam) : t <= 1 ? skin[i] * t : skin[i] + (255 - skin[i]) * Math.min(1, (t - 1) * 0.8)
@@ -413,6 +484,44 @@ function redyed(head, face, color) {
   return { ...head, canvas: c }
 }
 
+// Her head as painted, in another skin color: only what is face changes, not her hair.
+function reskinned(head, face, c, skin, key) {
+  if (!face) return head
+  const { width, height, data } = head.data
+  const other = toned({ ...head, canvas: head.canvas }, c.skin, skin, `own|${key}`, 'face', 1)
+  const cover = makeCanvas(width, height)
+  const t = cover.getContext('2d', { willReadFrequently: true })
+  t.drawImage(face.canvas, face.x - head.x, face.y - head.y)
+  const bare = t.getImageData(0, 0, width, height)
+  // A little beyond the face too, for what shines through at the hairline.
+  const near = makeCanvas(width, height).getContext('2d', { willReadFrequently: true })
+  for (let a = 0; a < 12; a++) near.drawImage(face.canvas, face.x - head.x + 8 * Math.cos((a * Math.PI) / 6), face.y - head.y + 8 * Math.sin((a * Math.PI) / 6))
+  const around = near.getImageData(0, 0, width, height).data
+  const mask = new Float32Array(width * height)
+  const ramp = (a, b, v) => Math.min(1, Math.max(0, (v - a) / (b - a)))
+  const red = c.id === 'copper' // her hair is close to skin in color
+  for (let p = 0, i = 0; p < data.length; p += 4, i++) {
+    const [r, g, b] = [data[p], data[p + 1], data[p + 2]]
+    const [light, sat, hue] = [r * 0.3 + g * 0.59 + b * 0.11, (r - b) / Math.max(1, r), (r - g) / Math.max(1, r - b)]
+    // Black and white hair and a white scarf have no color that could be taken for skin.
+    if (c.scarf) mask[i] = ramp(0.2, 0.32, sat) * ramp(0.3, 0.45, hue)
+    else if (around[p + 3] > 60) {
+      const off = Math.abs(r - bare.data[p]) + Math.abs(g - bare.data[p + 1]) + Math.abs(b - bare.data[p + 2])
+      mask[i] = Math.max(bare.data[p + 3] > 60 ? ramp(130, 80, off) : 0, red ? ramp(75, 110, light) * ramp(0.6, 0.5, sat) : ramp(60, 90, light) * ramp(45, 75, r - b))
+    }
+  }
+  evened(mask, width, height, 1).forEach((v, i) => { bare.data[i * 4 + 3] = 255 * v })
+  t.putImageData(bare, 0, 0)
+  t.globalCompositeOperation = 'source-in'
+  t.drawImage(other.canvas, 0, 0)
+  const canvas = makeCanvas(width, height)
+  const ctx = canvas.getContext('2d')
+  ctx.drawImage(head.canvas, 0, 0)
+  ctx.globalCompositeOperation = 'source-atop'
+  ctx.drawImage(cover, 0, 0)
+  return { ...head, canvas }
+}
+
 // The hair in the shadow behind her neck, in another color.
 function shadowed(back, color) {
   const { width, height, data } = back.data
@@ -450,11 +559,10 @@ async function makeParts(who, hair, tone, skinId, size, figure) {
   return made
 }
 // The eyelids for a blink, in the person's skin color. Undefined if there are none.
-// With her own hair her face keeps its color, and so do they.
 async function closedEyes(who, hair, skinId) {
-  const { him, scarf } = character(who)
+  const { scarf } = character(who)
   const lids = await drawing(`avatar/${who}/${scarf && hair === 'scarf' ? 'lids-scarf' : 'lids'}`)
-  const flesh = !him && (hair === 'own' || hair === 'scarf') ? null : SKINS.find((s) => s.id === skinId)?.rgb
+  const flesh = SKINS.find((s) => s.id === skinId)?.rgb
   if (!lids || !flesh) return lids ?? undefined
   // Toned together with the face, so that both get the same color.
   const face = await drawing(`avatar/${who}/face`)
@@ -546,6 +654,7 @@ async function dressedHead(who, hair, tone, skinId, size, figure) {
       const face = await of('face')
       if (face) head = redyed(head, face, color)
     }
+    if (flesh && head) head = reskinned(head, await of('face'), c, flesh, `${who}|${hair}|${skinId}`)
     if (color && back && hair === 'own') back = shadowed(back, color)
     return { 'avatar/body': body, 'avatar/head': head, ...(back !== undefined && { 'avatar/hair-back': back }) }
   }
@@ -561,7 +670,8 @@ async function dressedHead(who, hair, tone, skinId, size, figure) {
 export async function itemBox(item, who) {
   const art = await itemArt(item)
   if (!art) return null
-  const { x, y, w, h } = art.main
+  const worn = item.slot === 'earrings' && who && onEars({ main: art.main.canvas, art }, item, who, null)
+  const { x, y, w, h } = (worn || { art }).art.main
   const fit = headFit(who, item)
   if (!fit) return { x, y, w, h }
   const at = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([a, b]) => fit.transformPoint({ x: a, y: b }))
@@ -583,6 +693,7 @@ async function figure(person, worn, lookOf) {
     parts(person, false, figureFor(worn)).then((made) => Object.assign(layers, made)),
     drawing(isHim(person.who) ? 'avatar/him-tuck-mask' : 'avatar/tuck-mask').then((m) => { layers['avatar/tuck-mask'] = m }),
   ])
+  if (layers.earrings) layers.earrings = onEars(layers.earrings, ITEMS.get(worn.earrings), person.who, person.hair)
   return layers
 }
 
@@ -775,7 +886,7 @@ function loosen(body, head, face) {
 }
 
 // What moves with the head.
-const HEADWEAR = new Set(['avatar/parting', 'avatar/head', 'avatar/hair', 'glasses', 'hat'])
+const HEADWEAR = new Set(['avatar/parting', 'avatar/head', 'earrings', 'avatar/hair', 'glasses', 'hat'])
 
 // Paints the figure and lists its clothes front to back.
 // split: contexts for the hair behind her, the body, the head and the bag, to paint
@@ -1014,10 +1125,13 @@ export async function drawOutfit(canvas, { worn, looks }) {
   ctx.drawImage(whole, x0, y0, w, h, (canvas.width - w * k) / 2, (canvas.height - h * k) / 2, w * k, h * k)
 }
 
-/** Draws a person's face and hair into a small round button. */
+/** Draws a person's face and hair into a small round button. person.on: { id, look } of the earrings, or null for none. */
 export async function drawFace(canvas, person, zoom = 1) {
   const key = (canvas.dataset.key = JSON.stringify(person))
-  const made = await parts(person, canvas.width < 300)
+  const { on = ownPair(person.who).earrings && { id: ownPair(person.who).earrings } } = person
+  const it = on && ITEMS.get(on.id)
+  const [head, pair] = await Promise.all([parts(person, canvas.width < 300), it && dressed(it, on.look ?? { color: it.color, shade: it.shade, fabric: it.fabrics[0], print: 'plain' })])
+  const made = { ...head, ...(pair && { earrings: onEars(pair, it, person.who, person.hair) }) }
   if (canvas.dataset.key !== key) return
   const ctx = canvas.getContext('2d')
   const him = isHim(person.who) // his head is higher and smaller
@@ -1026,7 +1140,10 @@ export async function drawFace(canvas, person, zoom = 1) {
   ctx.clearRect(0, 0, canvas.width, canvas.height)
   ctx.setTransform(k, 0, 0, k, canvas.width / 2 - 500 * k, canvas.height / 2 - (him ? 206 : 270) * k)
   ctx.imageSmoothingQuality = 'high'
-  for (const step of DRAW_ORDER) if (step.startsWith('avatar/') && made[step]) put(ctx, made[step].canvas, made[step])
+  for (const step of DRAW_ORDER) {
+    if (step === 'earrings' && made.earrings) put(ctx, made.earrings.main, made.earrings.art.main)
+    else if (step.startsWith('avatar/') && made[step]) put(ctx, made[step].canvas, made[step])
+  }
 }
 
 // Draws an item so that its top centre is at x, y.

@@ -29,6 +29,7 @@ export const DRAW_ORDER = [
   'scarf',
   'avatar/parting',
   'avatar/head',
+  'earrings',
   'avatar/hair',
   'glasses',
   'hat',
@@ -45,12 +46,15 @@ export const DRAW_ORDER = [
 // fit: the same for the styles with sheet: true. turned: she looks to the left,
 // so those are turned round.
 // color, skin: her own hair and skin color. scarf: she was painted wearing one.
+// earrings: the pair she was painted with. ears: where a pair hangs, on her left and
+// right in the picture: [x, y, the edge of her cheek if the earring goes behind it].
+// earsOwn: the same under her own hair, and earsScarf under her scarf, where that differs.
 export const CHARACTERS = [
-  { id: 'copper', look: 'copper waves', hairBack: true, glasses: [452, 296, 1.16, 1.16, -0.23], hat: [474, 196, 1.12, 1.04, -0.17], hair: [452, 303, 0.97, 1.03, 1.1, -0.23], fit: [449, 296, 1.15, 1.03, 1.02, -0.17], turned: true, color: [214, 84, 40], skin: [239, 191, 164] },
-  { id: 'fringe', look: 'green eyes and freckles', hairBack: true, glasses: [508, 306, 1.28, 1.24, 0], hat: [504, 214, 1.24, 1.16, 0], hair: [508, 313, 1, 1, 1, 0], fit: [510, 303, 1.04, 1.12, 1.05, 0], color: [92, 58, 54], skin: [247, 220, 205] },
-  { id: 'bun', look: 'big black curls and rose earrings', scarf: true, hairBack: true, glasses: [505, 303, 0.88, 0.96, -0.06], hat: [478, 232, 1.16, 1.14, -0.04], hair: [505, 312, 0.76, 0.62, 0.97, -0.05], fit: [508, 304, 0.89, 0.97, 0.95, -0.05], color: [52, 42, 36], skin: [203, 123, 88] },
-  { id: 'silver', look: 'silver hair and gold earrings', scarf: true, hairBack: true, glasses: [516, 296, 1.12, 1.12, -0.03], hat: [490, 190, 1.3, 1.3, 0.04], hair: [516, 303, 1.12, 0.68, 1.07, -0.03], fit: [507, 297, 1.02, 1.17, 1.02, -0.03], color: [226, 221, 214], skin: [242, 170, 118] },
-  { id: 'raven', look: 'long black hair and gold hoops', hairBack: true, glasses: [516, 293, 1.0, 1.04, 0.14], hat: [496, 190, 1.2, 1.12, 0.1], hair: [519, 300, 1.12, 0.78, 1.05, 0.12], fit: [517, 291, 1.12, 1.2, 1.05, 0.2], color: [54, 44, 42], skin: [241, 168, 117] },
+  { id: 'copper', ears: [[386, 331, [[379, 290], [385, 325], [391, 345], [399, 362], [415, 382], [435, 398], [452, 412]]], [547, 326]], earsOwn: [[388, 336, [[379, 290], [387, 325], [392, 345], [400, 365], [415, 382], [435, 398], [452, 412]]], [541, 340]], look: 'copper waves', hairBack: true, glasses: [452, 296, 1.16, 1.16, -0.23], hat: [474, 196, 1.12, 1.04, -0.17], hair: [452, 303, 0.97, 1.03, 1.1, -0.23], fit: [449, 296, 1.15, 1.03, 1.02, -0.17], turned: true, color: [214, 84, 40], skin: [239, 191, 164] },
+  { id: 'fringe', earrings: 'tortoise-hoops', ears: [[421, 342, [[418, 300], [420, 325], [424, 340], [428, 350], [433, 360], [441, 372], [449, 382], [470, 398]]], [590, 342, [[596, 300], [594, 325], [590, 340], [582, 358], [569, 374], [556, 390], [540, 398]]]], look: 'green eyes and freckles', hairBack: true, glasses: [508, 306, 1.28, 1.24, 0], hat: [504, 214, 1.24, 1.16, 0], hair: [508, 313, 1, 1, 1, 0], fit: [510, 303, 1.04, 1.12, 1.05, 0], color: [92, 58, 54], skin: [247, 220, 205] },
+  { id: 'bun', earrings: 'carved-drops', ears: [[431, 347], [557, 345, [[562, 325], [551, 352], [540, 377], [529, 393], [515, 404]]]], earsScarf: [[431, 347, [[400, 330], [400, 359], [470, 359], [471, 360]]], [557, 345, [[566, 325], [566, 359], [553, 359], [540, 377], [529, 393], [515, 404]]]], look: 'big black curls and rose earrings', scarf: true, hairBack: true, glasses: [505, 303, 0.88, 0.96, -0.06], hat: [478, 232, 1.16, 1.14, -0.04], hair: [505, 312, 0.76, 0.62, 0.97, -0.05], fit: [508, 304, 0.89, 0.97, 0.95, -0.05], color: [52, 42, 36], skin: [203, 123, 88] },
+  { id: 'silver', earrings: 'amber-drops', ears: [[423, 332], [568, 350, [[571, 342], [567, 353], [557, 368], [545, 384], [530, 400]]]], look: 'silver hair and gold earrings', scarf: true, hairBack: true, glasses: [516, 296, 1.12, 1.12, -0.03], hat: [490, 190, 1.3, 1.3, 0.04], hair: [516, 303, 1.12, 0.68, 1.07, -0.03], fit: [507, 297, 1.02, 1.17, 1.02, -0.03], color: [226, 221, 214], skin: [242, 170, 118] },
+  { id: 'raven', earrings: 'gold-hoops', ears: [[400, 316], [556, 350, [[566, 332], [555, 350], [541, 368], [528, 384], [515, 394]]]], earsOwn: [[400, 316], [561, 353, [[571, 335], [567, 347], [561, 358], [552, 367], [541, 378], [530, 386], [518, 395]]]], look: 'long black hair and gold hoops', hairBack: true, glasses: [516, 293, 1.0, 1.04, 0.14], hat: [496, 190, 1.2, 1.12, 0.1], hair: [519, 300, 1.12, 0.78, 1.05, 0.12], fit: [517, 291, 1.12, 1.2, 1.05, 0.2], color: [54, 44, 42], skin: [241, 168, 117] },
   // The men share one body and clothes of their own. They have only the hair they were painted
   // with, but it is a picture apart, so that hair and skin can take other colors.
   { id: 'him-curls', him: true, look: 'brown curls and a mustache', glasses: [456, 215, 0.78, 0.88, -0.08], hat: [486, 128, 1.09, 0.94, -0.06], color: [72, 46, 36], skin: [218, 136, 85] },
@@ -69,6 +73,10 @@ export const CHARACTERS = [
   { id: 'him-rows', him: true, look: 'cornrows and a short beard', glasses: [562, 205, 0.78, 0.88, 0.06], hat: [520, 122, 0.94, 0.88, 0.05], color: [62, 50, 44], skin: [193, 117, 72] },
   { id: 'him-bald', him: true, look: 'a shaved head and a beard', glasses: [556, 201, 0.78, 0.88, 0.06], hat: [526, 126, 0.88, 0.86, 0.05], color: [52, 40, 32], skin: [190, 114, 66] },
 ]
+/** What she wears before anyone chooses anything: the earrings she was painted with. */
+export const ownPair = (who) => { const { earrings } = CHARACTERS.find((c) => c.id === who) ?? {}; return earrings ? { earrings } : {} }
+/** Whether an outfit has any clothes in it: earrings alone are none. */
+export const isDressed = (worn) => Object.keys(worn).some((slot) => slot !== 'earrings')
 export const isHim = (who) => !!CHARACTERS.find((c) => c.id === who)?.him
 /** Whether an item is made for this side: the men's (true) or the women's. */
 export const fits = (id, him) => { const { for: whose = 'her' } = ITEMS.get(id); return whose === 'all' || (whose === 'him') === him }
@@ -197,7 +205,7 @@ export const PRINTS = {
 }
 
 // Head to toe, for the rail of worn items.
-export const RAIL_ORDER = ['hat', 'glasses', 'necklace', 'scarf', 'outer', 'vest', 'top', 'dress', 'belt', 'bottom', 'legwear', 'shoes', 'gloves', 'bracelet', 'bag']
+export const RAIL_ORDER = ['hat', 'glasses', 'earrings', 'necklace', 'scarf', 'outer', 'vest', 'top', 'dress', 'belt', 'bottom', 'legwear', 'shoes', 'gloves', 'bracelet', 'bag']
 
 // Putting on the first takes off the others.
 export const CONFLICTS = { dress: ['top', 'bottom'], top: ['dress'], bottom: ['dress'] }
@@ -248,6 +256,15 @@ const WAYS = {
 const nova = (id, name, fabric, ways, flags = {}) => {
   const list = ways.split(' ').map((w) => [w, ...WAYS[w]])
   return item(id, name, [fabric], list[0][1], list[0][2], { painted: true, house: HOUSE.id, ways: list, ...flags })
+}
+
+const FINISH = {
+  Gold: ['Gold', 46], Silver: ['Grey', 28], Rosegold: ['mix:38,0.075,0.72', 42], Black: ['Grey', 90], Amber: ['Amber', 46], Red: ['Red', 52], Emerald: ['Emerald', 58],
+  Cobalt: ['Cobalt', 58], Tortoise: ['Cocoa', 78], Ivory: ['Sand', 8], Honey: ['mix:70.2,0.123,0.768', 50],
+}
+const pair = (id, name, fabric, ears, ways) => {
+  const list = ways.split(' ').map((w) => [w === 'Rosegold' ? 'Rose gold' : w, ...FINISH[w]])
+  return item(id, name, [fabric], list[0][1], list[0][2], { asPainted: true, ears, ways: list })
 }
 
 // A house is who made a piece; designer is how special it is. The looks of a house
@@ -428,6 +445,14 @@ export const CLOSET = [
       item('bucket-bag', 'Bucket bag', ['leather', 'cotton', 'denim'], 'Mustard', 52, D),
       item('shoulder-bag', 'Shoulder bag', ['leather', 'denim', 'silk'], 'Emerald', 62, D),
       item('canvas-tote', 'Canvas tote', ['cotton', 'leather', 'denim'], 'Sand', 18),
+    ] },
+    // Cut from the portraits. The first color is as painted. ears: where each one of
+    // the pair hangs in its own picture.
+    { name: 'Earrings', slot: 'earrings', items: [
+      pair('gold-hoops', 'Triple hoops', 'metal', [[400, 316], [556, 350]], 'Gold Silver Rosegold Black'),
+      pair('amber-drops', 'Amber drops', 'enamel', [[423, 332], [568, 350]], 'Amber Red Emerald Cobalt'),
+      pair('carved-drops', 'Carved drops', 'metal', [[431, 347], [557, 345]], 'Gold Silver Rosegold Black'),
+      pair('tortoise-hoops', 'Tortoise hoops', 'enamel', [[421, 342], [590, 342]], 'Tortoise Black Ivory Honey'),
     ] },
     { name: 'Necklaces', slot: 'necklace', items: [
       item('chunky-chain', 'Chunky chain', METAL, 'Gold', 46),
@@ -667,9 +692,10 @@ OUTFITS.push(
 )
 
 export const STARTER = ['wool-coat', 'turtleneck', 'straight-jeans', 'ankle-boots']
+export const EARRINGS = ['gold-hoops', 'amber-drops', 'carved-drops', 'tortoise-hoops']
 export const FIRST_HATS = ['beret', 'wide-brim-hat', 'bucket-hat', 'ball-cap']
 // What is in the closet on the first visit. The rest is in the store.
-export const FIRST_CLOSET = [...STARTER, 'boxy-tee', 'button-shirt', 'wrap-blouse', 'slim-pants', 'mini-skirt', 'tailored-shorts', 'skater-dress', 'slip-midi', 'crop-jacket', 'low-sneakers', 'pointed-heels', 'loafers', ...FIRST_HATS, 'shoulder-bag', 'round-glasses']
+export const FIRST_CLOSET = [...STARTER, ...EARRINGS, 'boxy-tee', 'button-shirt', 'wrap-blouse', 'slim-pants', 'mini-skirt', 'tailored-shorts', 'skater-dress', 'slip-midi', 'crop-jacket', 'low-sneakers', 'pointed-heels', 'loafers', ...FIRST_HATS, 'shoulder-bag', 'round-glasses']
 
 // What can hang on the closet rail, one name at a time.
 // spare: also the bags that do not fit on their shelf.
@@ -679,7 +705,7 @@ export const RACKS = [
   { name: 'Dresses', slots: ['dress'] },
   { name: 'Coats', slots: ['outer'] },
   { name: 'Hats', slots: ['hat'] },
-  { name: 'Extras', slots: ['scarf', 'belt', 'necklace', 'bracelet', 'glasses', 'gloves', 'legwear'], spare: true },
+  { name: 'Extras', slots: ['earrings', 'necklace', 'scarf', 'belt', 'bracelet', 'glasses', 'gloves', 'legwear'], spare: true },
 ]
 // The same for the men's side. suit: only pieces of a suit, which hang together.
 export const STARTER_MEN = ['crew-tee', 'indigo-jeans', 'court-sneakers', 'steel-watch']

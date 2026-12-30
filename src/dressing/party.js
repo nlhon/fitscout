@@ -3,7 +3,7 @@
 // It never touches the player's own points, level, clock or winning streak.
 import { drawFace } from './art.js'
 import { CHALLENGES } from './challenges.js'
-import { CHARACTERS, isHim } from './catalog.js'
+import { CHARACTERS, isHim, isDressed } from './catalog.js'
 import { isOpen } from './designer.js'
 import { dressyOf, judge, MARKS } from './judge.js'
 import { play as hear } from './sound.js'
@@ -237,7 +237,7 @@ export function createParty(ui, hooks) {
     const j = r.marks[i]
     const box = div('talk', div('talk-head', circle(party.people[i]), div('', strong(`${player(i)}, ${got} points`),
       ...(r.favorite === i ? [text(`${FAVORITE} of them as the crowd favorite`, 'hint')] : []), ...(cost ? [text(`${cost} off for extra time`, 'hint')] : []), ...(sum === null ? [] : [text(`${sum} in total`, 'hint')]))))
-    if (!Object.keys(card.worn).length) {
+    if (!isDressed(card.worn)) {
       box.append(text(`${late ? 'Time ran out before there was an outfit' : 'There is no outfit to talk about yet'}. Next round, start with one piece you love, and build everything else around it.`))
       return box
     }
@@ -269,7 +269,7 @@ export function createParty(ui, hooks) {
     // Each winner with their best look of the game.
     const best = (i) => party.rounds.reduce((a, b) => (points(b)[i] > points(a)[i] ? b : a)).looks[i].card
     show(outcome(who, ''), null,
-      table(who.length, ...who.map((i) => { const card = best(i); return seat(i, card, face(card), ...(Object.keys(card.worn).length ? [saver(card, 'quiet')] : [])) })),
+      table(who.length, ...who.map((i) => { const card = best(i); return seat(i, card, face(card), ...(isDressed(card.worn) ? [saver(card, 'quiet')] : [])) })),
       text(who.length > 1 ? 'The best look of each winner' : 'The winner’s best look', 'hint'),
       div('talks', ...places.map((i) => div('talk', div('talk-head', circle(party.people[i]), strong(player(i)), strong(sums[i]))))),
       div('row', button('Done', end), button('Play again', () => { party.rounds = []; hear('begin'); deal() }, 'main')))

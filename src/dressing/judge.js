@@ -39,6 +39,7 @@ const FACTS = {
   'swirl-knit-boots': [2.2, 2.5, 'heel boots statement'], 'fold-boots': [2.4, 2.7, 'heel boots statement'], 'arch-boots': [1.8, 1.5, 'boots statement playful'], 'riding-boots': [2.4, 1.9, 'boots tailored'], 'spiral-thigh-boots': [2.8, 2.7, 'heel boots statement'],
   'ankle-boots': [1.6, 2.1, 'heel boots tailored'], 'knee-boots': [2.2, 2.2, 'heel boots tailored'], 'thigh-boots': [2.8, 2.5, 'heel boots statement'],
   'top-handle-bag': [0, 2.6, 'tailored'], 'chain-bag': [0, 2.8, ''], 'crescent-bag': [0, 2.1, 'playful'], 'box-clutch': [0, 3.3, 'statement'], 'bucket-bag': [0, 1.9, 'romantic'], 'shoulder-bag': [0, 2, ''], 'canvas-tote': [0, 1.1, ''],
+  'gold-hoops': [0, 2.4, ''], 'amber-drops': [0, 2.4, ''], 'carved-drops': [0, 2.6, ''], 'tortoise-hoops': [0, 1.8, ''],
   'chunky-chain': [0, 2.5, 'statement'], 'layered-chains': [0, 2.4, ''], 'crystal-choker': [0, 3.2, 'statement romantic'], 'bib-necklace': [0, 2.5, 'statement playful'], 'pearl-necklace': [0, 2.7, 'romantic'], pendant: [0, 2.2, ''],
   'bangle-stack': [0, 2.3, 'playful'], 'sculpted-cuff': [0, 2.7, 'statement tailored'],
   'bubble-boucle': [4, 2, 'statement playful'], 'quilt-puffer': [4.7, 1.8, 'statement playful'], 'bubble-navy': [4.1, 2, 'statement'], 'gloss-puffer': [4.8, 1.8, 'statement playful'], 'stripe-puffer': [4.9, 1.6, 'statement'], 'braid-jacket': [4.4, 2.7, 'statement romantic'],
@@ -130,7 +131,8 @@ export const MOODS = {
 }
 
 function read(card) {
-  const pieces = Object.values(card.worn).map((id) => {
+  // Earrings are for the player's own pleasure so far: they cost and earn nothing.
+  const pieces = Object.values(card.worn).filter((id) => ITEMS.get(id).slot !== 'earrings').map((id) => {
     const it = ITEMS.get(id)
     const look = card.looks[id]
     const [warm, dressy, notes] = FACTS[id] ?? [it.slot === 'outer' ? 3 : 1, 2, '']
@@ -355,6 +357,9 @@ export function dressyOf(id, c, w) {
   const wet = shoe && ((w.rain && is.includes('open')) || (w.snow && !is.includes('boots')))
   return thin || far || hot || wet ? -1 : dressy
 }
+
+/** How dressy a look is, from 0 to 4, and how warm. */
+export const measure = (card) => { const { dressy, warm } = read(card); return { dressy, warm } }
 
 /** A look in four words, for its card. */
 export function traits(card) {

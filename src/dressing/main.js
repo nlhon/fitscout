@@ -1,6 +1,6 @@
 import '@fontsource-variable/instrument-sans'
 import './style.css'
-import { CANVAS, CHARACTERS, CLOSET, CLOSET_MEN, CONFLICTS, DECOR, decorParts, FABRICS, FIGURE, FIRST_CLOSET, FIRST_CLOSET_MEN, FIRST_HATS, fits, HAIR, HAIR_COLORS, HOUSE, isHim, ITEMS, NEW_MEN, OUTFITS, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, STARTER, STARTER_MEN } from './catalog.js'
+import { CANVAS, CHARACTERS, CLOSET, CLOSET_MEN, CONFLICTS, DECOR, decorParts, EARRINGS, FABRICS, FIGURE, FIRST_CLOSET, FIRST_CLOSET_MEN, FIRST_HATS, fits, HAIR, HAIR_COLORS, HOUSE, isDressed, isHim, ITEMS, NEW_MEN, OUTFITS, ownPair, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, SKINS, STARTER, STARTER_MEN } from './catalog.js'
 import * as sound from './sound.js'
 import { drawAvatar, drawFace, drawOutfit, drawThumb, itemAt, itemBox, plainDecor, warm } from './art.js'
 import { createAlive } from './alive.js'
@@ -62,7 +62,7 @@ function keptOutfit() {
 }
 
 function restore() {
-  state.hats = true
+  state.hats = state.earrings = true
   state.men = 2 // which of the men's first pieces were given
   const dress = (ids) => Object.fromEntries(ids.map((id) => [ITEMS.get(id).slot, id]))
   state.other = { ...cleanPerson({ who: 'him-curls' }), worn: dress(STARTER_MEN) }
@@ -96,6 +96,12 @@ function restore() {
   }
   // Closets from before the hat rack get its first hats, once.
   if (!saved.hats) own(FIRST_HATS)
+  // From before earrings came off: she has on the ones she was painted with.
+  if (!saved.earrings) {
+    own(EARRINGS)
+    const she = him() ? state.other : state
+    she.worn = { ...ownPair(she.who), ...she.worn }
+  }
   // And closets from before the men moved in get theirs.
   if (!saved.men) own(FIRST_CLOSET_MEN)
   else if (saved.men !== 2) own(NEW_MEN)
@@ -306,7 +312,7 @@ function enter(on) {
   grid.querySelector(on ? 'h2' : '.house-door').focus({ preventScroll: true })
 }
 const outfitOf = (tile) => OUTFITS.find((o) => o.id === tile.dataset.outfit)
-const wearsAll = ({ worn }) => Object.keys({ ...worn, ...state.worn }).every((s) => worn[s] === state.worn[s])
+const wearsAll = ({ worn }) => Object.keys({ ...worn, ...state.worn }).every((s) => s === 'earrings' || worn[s] === state.worn[s])
 function renderGrid() {
   if (!tab && !game) return renderOutfits()
   // In a challenge the Designer tab has single pieces: a whole look would do the
@@ -353,13 +359,15 @@ function markTiles() {
 
 const face = (attr, id, name, label = name) => `<button type="button" data-${attr}="${id}" aria-label="${label}"><canvas width="132" height="132"></canvas>${name ? `<span>${name}</span>` : ''}</button>`
 function renderMe() {
-  drawFace($('me').firstElementChild, person(), 1.1)
+  const on = state.worn.earrings ? { id: state.worn.earrings, look: lookOf(state.worn.earrings) } : null
+  drawFace($('me').firstElementChild, { ...person(), on }, 1.1)
   for (const b of room.querySelectorAll('[data-side]')) b.setAttribute('aria-pressed', (b.dataset.side === 'men') === him())
   if (panel !== 'me') return
   if (!cast.children.length) {
     cast.innerHTML = '<button type="button" data-who="me"><canvas width="132" height="132"></canvas><span></span></button>' + CHARACTERS.map((c) => face('who', c.id, '', c.look)).join('')
     $('hair').innerHTML = HAIR.map((h) => face('hair', h.id, h.name)).join('')
     $('dyes').innerHTML = [{ id: '', name: 'Natural' }, ...HAIR_COLORS].map((h) => `<button type="button" class="paint" data-dye="${h.id}" aria-label="${h.name}"></button>`).join('')
+    $('skins').innerHTML = [{ id: '', name: 'As painted' }, ...SKINS].map((k) => `<button type="button" class="paint" data-skin="${k.id}" aria-label="${k.name}"></button>`).join('')
   }
   const c = CHARACTERS.find((p) => p.id === state.who)
   $('hair').hidden = him() // men have only their own hair so far
@@ -372,22 +380,26 @@ function renderMe() {
   me.setAttribute('aria-pressed', isMe())
   if (made) drawFace(me.firstChild, made)
   for (const b of [...cast.children].slice(1).filter((x) => !x.hidden)) {
-    b.setAttribute('aria-pressed', b.dataset.who === state.who && !state.skin)
+    b.setAttribute('aria-pressed', b.dataset.who === state.who && !isMe())
     drawFace(b.firstChild, cleanPerson({ who: b.dataset.who }))
   }
   cast.classList.toggle('many', him())
-  const on = cast.querySelector('[aria-pressed=true]')
-  if (on) cast.scrollLeft = on.offsetLeft - cast.offsetLeft - (cast.clientWidth - on.offsetWidth) / 2
+  const now = cast.querySelector('[aria-pressed=true]')
+  if (now) cast.scrollLeft = now.offsetLeft - cast.offsetLeft - (cast.clientWidth - now.offsetWidth) / 2
   if (!him()) for (const b of $('hair').children) {
-    b.hidden = (b.dataset.hair === 'scarf' && (!c.scarf || !!state.skin)) || (b.dataset.hair === 'own' && !!state.skin)
+    b.hidden = b.dataset.hair === 'scarf' && !c.scarf
     b.setAttribute('aria-pressed', b.dataset.hair === state.hair)
-    if (!b.hidden) drawFace(b.firstChild, cleanPerson({ ...person(), hair: b.dataset.hair }))
+    if (!b.hidden) drawFace(b.firstChild, { ...cleanPerson({ ...person(), hair: b.dataset.hair }), on })
   }
   for (const b of $('dyes').children) {
     const rgb = HAIR_COLORS.find((h) => h.id === b.dataset.dye)?.rgb ?? c.color
     b.style.setProperty('--paint', `rgb(${rgb})`)
     b.setAttribute('aria-pressed', b.dataset.dye === (state.dye ?? ''))
     b.disabled = state.hair === 'scarf'
+  }
+  for (const b of $('skins').children) {
+    b.style.setProperty('--paint', `rgb(${SKINS.find((k) => k.id === b.dataset.skin)?.rgb ?? c.skin})`)
+    b.setAttribute('aria-pressed', b.dataset.skin === (state.skin ?? ''))
   }
   $('bare').disabled = !state.worn.hat && state.hair !== 'scarf'
 }
@@ -428,7 +440,15 @@ function uncolor(colors) {
 function restylePerson(patch, text) {
   if (patch.who) cross(isHim(patch.who))
   const mine = isMe() && !patch.who
+  const was = ownPair(state.who).earrings
   Object.assign(state, cleanPerson({ ...person(), ...patch }))
+  // Someone else comes with earrings of their own, unless the player picked a pair or took them off.
+  if (patch.who && !him() && state.worn.earrings === was) {
+    const { earrings, ...rest } = state.worn
+    state.worn = { ...rest, ...ownPair(state.who) }
+    renderRail()
+    markTiles()
+  }
   if (mine) state[him() ? 'meHim' : 'me'] = person()
   paintAvatar()
   renderMe()
@@ -519,7 +539,7 @@ function putOn(id, teach = true) {
 function putOnOutfit({ name, worn, looks, lead }) {
   if (!home) kept = keptOutfit()
   for (const id of Object.values(worn)) if (owns(id) && !(id in recolored)) recolored[id] = state.looks[id] ?? null
-  state.worn = { ...worn }
+  state.worn = { ...(state.worn.earrings && { earrings: state.worn.earrings }), ...worn }
   Object.assign(state.looks, structuredClone(looks))
   sound.play('outfit')
   changed()
@@ -638,13 +658,13 @@ function queuePaint() {
     // Catch anything that changed while the figure was being drawn.
     const id = editing
     if (id) for (const c of room.querySelectorAll(`:is(#rail, #grid) [data-id="${id}"] canvas`)) drawThumb(c, ITEMS.get(id), lookOf(id))
-    if (id && painted !== JSON.stringify(state.looks[id])) {
-      painted = JSON.stringify(state.looks[id])
+    if (id && shownLook !== JSON.stringify(state.looks[id])) {
+      shownLook = JSON.stringify(state.looks[id])
       queuePaint()
     }
   })
 }
-let painted = ''
+let shownLook = ''
 
 function refreshEditor() {
   const it = ITEMS.get(editing)
@@ -652,7 +672,8 @@ function refreshEditor() {
   $('ed-name').textContent = it.name
   const show = it.ways || (mode === 'print' && !it.printable) ? 'color' : mode
   $('ed-color').textContent = it.ways ? it.ways.find(([, c, s]) => c === look.color && s === look.shade)?.[0] ?? '' : colorName(potOf(look.color, look.shade))
-  $('ways').hidden = $('ways-note').hidden = !it.ways
+  $('ways').hidden = !it.ways
+  $('ways-note').hidden = !it.house
   $('shade-arc').hidden = !!it.ways
   if (it.ways) $('ways').innerHTML = it.ways.map(([name, c, s]) => `<button type="button" data-way="${c} ${s}" aria-label="${name}" aria-pressed="${c === look.color && s === look.shade}" style="--way:${css(c, s)}"></button>`).join('')
   $('ed-color').hidden = show !== 'color'
@@ -837,7 +858,7 @@ function startDressing({ challenge, weather, seconds, asks, change }, card, gues
   parked = null
   hideTip(false)
   game = { challenge, left: seconds, last: performance.now(), stash, back: back === him() ? null : back, clock: seconds && setInterval(tick, 200), weather, asks, change: change ? Math.round(seconds * 0.55) : null, done: 0 }
-  state.worn = openPart(card?.worn ?? {})
+  state.worn = openPart(card?.worn ?? ownPair(state.who))
   const only = asks.find((a) => a.only)?.only
   if (only && !card) state.worn = withItem(state.worn, only)
   state.looks = structuredClone({ ...stash.looks, ...card?.looks })
@@ -901,7 +922,7 @@ function tick() {
 // Nobody loses a look to the clock: a little more time costs a few points.
 const MORE = { seconds: 30, points: 5 }
 function timeUp() {
-  const dressed = Object.keys(state.worn).length > 0
+  const dressed = isDressed(state.worn)
   sound.play('up')
   $('news').hidden = true
   $('late-words').textContent = isWhole(state.worn) ? 'Are you happy with your look?' : dressed ? 'Your look is not finished yet.' : 'There is nothing on yet.'
@@ -1033,7 +1054,7 @@ showSound()
 $('cards-open').addEventListener('click', () => { hideTip(false); deck.list() })
 $('keep').addEventListener('click', () => {
   hideTip(false)
-  if (!Object.keys(state.worn).length) return say(`Put something on ${him() ? 'him' : 'her'} first`)
+  if (!isDressed(state.worn)) return say(`Put something on ${him() ? 'him' : 'her'} first`)
   deck.keep(makeCard(person(), state.worn, lookOf))
 })
 
@@ -1061,6 +1082,10 @@ $('hair').addEventListener('click', (e) => {
 $('dyes').addEventListener('click', (e) => {
   const b = e.target.closest('button')
   if (b) restylePerson({ dye: b.dataset.dye || null }, b.getAttribute('aria-label'))
+})
+$('skins').addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (b) restylePerson({ skin: b.dataset.skin || null }, `Skin tone: ${b.getAttribute('aria-label')}`)
 })
 $('bare').addEventListener('click', () => {
   delete state.worn.hat
