@@ -531,3 +531,31 @@ canvas { display: block; }
 @media (max-width: 350px) {
   .dab { width: 30px; height: 30px; margin: -15px; }
 }
+
+/* A challenge played out in its place (scene.js). Everything in .place is in the units of the picture. */
+.scene { position: absolute; inset: 0; z-index: 3; overflow: hidden; background: #111; color: #fff; user-select: none; -webkit-user-select: none; }
+.scene > * { position: absolute; }
+.place { left: 0; top: 0; width: 941px; height: 1672px; transform-origin: 0 0; opacity: 0; transition: opacity 0.35s; }
+.lit .place { opacity: 1; }
+.place > *, .floor > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.floor { transform-origin: 50% 70%; }
+.floor > i { position: absolute; border-radius: 50%; background: radial-gradient(rgb(255 226 150 / 0.75), rgb(255 190 90 / 0.22) 40%, #0000 70%); animation: glimmer 3s ease-in-out infinite; }
+@keyframes glimmer { 0%, 100% { opacity: 0.25; } 45% { opacity: 0.95; } 60% { opacity: 0.6; } }
+.paper { z-index: 5; pointer-events: none; }
+.actor { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.actor .body { position: absolute; left: 0; top: 0; width: 1000px; height: 2240px; }
+.actor .shade { position: absolute; left: -290px; top: -38px; width: 580px; height: 76px; border-radius: 50%; background: radial-gradient(closest-side, rgb(50 20 30 / 0.5), rgb(50 20 30 / 0)); }
+.dim { inset: 0; background: rgb(8 8 20 / 0.72); opacity: 0; pointer-events: none; }
+.scene-cards { inset: 64px 16px 116px; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 14px; }
+.scene-cards .side { width: min(calc(50% - 7px), calc((100dvh - 330px) * 0.7)); color: #fff; }
+.scene-cards:is([data-n='3'], [data-n='4']) .side { width: min(calc(50% - 7px), calc((100dvh - 420px) * 0.34)); }
+.scene-cards .side > b { font-size: 40px; line-height: 1.1; font-variant-numeric: tabular-nums; opacity: 0.85; }
+.scene-cards:is([data-n='3'], [data-n='4']) .side > b { font-size: 28px; }
+.scene-cards .best { opacity: 1 !important; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 3px; }
+.scene-cards p { margin: 0; text-align: center; font-size: 15px; }
+.scene-cards .plus { min-height: 1.3em; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.scene-bar { left: 16px; right: 16px; bottom: 16px; min-height: 78px; display: grid; align-content: center; gap: 2px; padding: 12px 16px; background: #fff; color: var(--ink); text-align: center; }
+.scene-bar b { font-size: 22px; line-height: 1.2; }
+.scene-bar p { margin: 0; font-size: 15px; line-height: 1.35; text-wrap: balance; }
+#deck .scene-skip { right: 12px; top: 12px; height: 44px; padding: 0 20px; background: #fff; color: var(--ink); }
+.flip.still > * { transition: none; }

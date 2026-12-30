@@ -1295,6 +1295,66 @@ function cardRoom(decor, lookOf, him) {
   return picture
 }
 
+/** The picture of a place (scenes.js), or null. */
+export function scenePicture(file) {
+  const path = `scenes/${file}`
+  if (!files.has(path)) {
+    files.set(path, fetch(`${ROOT}${path}`).then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      return res.blob()
+    }).then(createImageBitmap).catch((err) => {
+      console.warn(`Scene is missing or unreadable: public/wardrobe/${path} (${err.message})`)
+      files.delete(path)
+      return null
+    }))
+  }
+  return files.get(path)
+}
+
+/** Paints someone for a scene, in moving layers too if there are any. Returns how low their feet are. */
+export async function drawActor(canvas, person, worn, lookOf, living = null) {
+  const layers = await figure({ who: person.who, hair: person.hair, dye: person.dye, skin: person.skin }, worn, lookOf)
+  paintFigure(canvas.getContext('2d'), layers, worn, lookOf, living?.ctx)
+  const lids = layers['avatar/lids']
+  living?.show({ eyes: lids ? { ...lids, behind: !!worn.glasses } : null, isHim: isHim(person.who), fresh: false })
+  return feet(canvas)
+}
+// The lowest paint near the middle: the shoes, and not a train or a long coat behind them.
+function feet(canvas) {
+  const k = 10
+  const small = makeCanvas(CANVAS.w / k, CANVAS.h / k)
+  const ctx = small.getContext('2d', { willReadFrequently: true })
+  ctx.drawImage(canvas, 0, 0, small.width, small.height)
+  const { data, width, height } = ctx.getImageData(0, 0, small.width, small.height)
+  for (let y = height - 1; y > height / 2; y--) for (let x = 38; x < 62; x++) if (data[(y * width + x) * 4 + 3] > 120) return (y + 0.7) * k
+  return FIGURE.floor
+}
+
+/** Paints the figure in a scene into a rectangle, for a card. */
+export async function drawInScene(ctx, { x, y, w, h }, person, worn, lookOf, { file, far, near, card: [floor, top] }) {
+  const [place, layers] = await Promise.all([scenePicture(file), figure(person, worn, lookOf)])
+  if (!place) return false
+  const doll = makeCanvas(CANVAS.w, CANVAS.h)
+  paintFigure(doll.getContext('2d'), layers, worn, lookOf)
+  const foot = feet(doll)
+  const k = w / place.width
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(place, 0, top, place.width, h / k, x, y, w, h)
+  const s = ((floor - far) / (near - far)) * 0.56 * k
+  const [mid, down] = [x + w / 2, y + (floor - top) * k]
+  ctx.save()
+  ctx.translate(mid, down)
+  ctx.scale(1, 0.13)
+  const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 250 * s)
+  shade.addColorStop(0, 'rgb(50 20 30 / 0.5)')
+  shade.addColorStop(1, 'rgb(50 20 30 / 0)')
+  ctx.fillStyle = shade
+  ctx.fillRect(-300 * s, -300 * s, 600 * s, 600 * s)
+  ctx.restore()
+  ctx.drawImage(doll, mid - 500 * s, down - foot * s, CANVAS.w * s, CANVAS.h * s)
+  return true
+}
+
 /** Paints the figure in the closet into a rectangle, for a card. */
 export async function drawPortrait(ctx, { x, y, w, h }, person, worn, lookOf, defaultLook, decor) {
   const [scene, layers] = await Promise.all([cardRoom(decor, defaultLook, isHim(person.who)), figure(person, worn, lookOf)])

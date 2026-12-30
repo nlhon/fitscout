@@ -6,6 +6,7 @@ import { CHALLENGES } from './challenges.js'
 import { CHARACTERS, isHim, isDressed } from './catalog.js'
 import { isOpen } from './designer.js'
 import { dressyOf, judge, MARKS } from './judge.js'
+import { picture, wonFor } from './cards.js'
 import { play as hear } from './sound.js'
 import { explain } from './stylist.js'
 import { askFor, minutes } from './twists.js'
@@ -125,6 +126,7 @@ export function createParty(ui, hooks) {
   function brief() {
     const { game } = round()
     ui.use(game)
+    ui.readyScene(game.challenge.id)
     show(game.challenge.name, null, text(`${number()}. Read this together.`, 'hint'), ui.facts(),
       div('row', ender(''), button(`${player(turnOf(0))} goes first`, () => go(pass), 'main')))
   }
@@ -146,12 +148,28 @@ export function createParty(ui, hooks) {
   function done(card, late, cost = 0) {
     const r = round()
     r.looks[party.up] = { card, late, cost }
+    picture(card) // painted while the phone goes around
     if (late) hear('up')
-    go(r.looks.filter(Boolean).length < party.people.length ? pass : vote)
+    if (r.looks.filter(Boolean).length < party.people.length) go(pass)
+    else if (ui.hasScene(r.game.challenge.id)) return go(arrive)
+    else go(vote)
     if (late) say('Time is up.', true)
   }
 
   /* ---------- the reveal ---------- */
+
+  // Everyone walks in together, where there is a picture of the place.
+  function arrive() {
+    const mine = party
+    const { game, looks } = round()
+    party.stage = vote // after a look somewhere else, it goes on from there
+    ui.scenes.open(game.challenge.id, async (scene) => {
+      const cards = looks.map((l) => l.card)
+      scene.caption(game.challenge.name, 'Everyone is here')
+      await scene.prepare(cards, cards.at(-1))
+      await scene.arrive(cards, game.challenge.name, 'Everyone is here')
+    }).then(() => { if (party === mine) go(vote) })
+  }
 
   const seat = (i, card, shown, ...more) => div('side', text(player(i), 'who'), div('held', shown, lens(() => zoom(card, saver(card, 'main')), `Look closer at the look of ${player(i)}`)), ...more)
   const table = (n, ...kids) => { const t = div('table group', ...kids); t.dataset.n = n; return t }
@@ -187,39 +205,65 @@ export function createParty(ui, hooks) {
   const leaders = (all) => all.map((n, i) => [n, i]).filter(([n]) => n === Math.max(...all)).map(([, i]) => i)
   const outcome = (who, rest) => (who.length > 1 ? `${list(who.map(player))} tie` : `${player(who[0])} wins${rest}`)
 
+  // The cards are counted in the place itself, and it reacts. Then come the words.
   function scores() {
+    const mine = party
+    const r = round()
+    if (r.crowned || !ui.hasScene(r.game.challenge.id)) return board()
+    const got = points(r)
+    const who = leaders(got)
+    const cards = r.looks.map((l) => l.card)
+    let seen = false
+    ui.scenes.open(r.game.challenge.id, async (scene) => {
+      seen = true
+      scene.caption('The scores')
+      await scene.prepare(cards, cards[who[0]])
+      await scene.count(cards.map((card, i) => ({ name: player(i), card })), ui.beatsOf(r.marks, [
+        { name: 'Extra time', points: r.looks.map((l, i) => -Math.min(l.cost, r.marks[i].total)) },
+        { name: 'Crowd favorite', points: cards.map((_, i) => (r.favorite === i ? FAVORITE : 0)) },
+      ]))
+      if (scene.over) return
+      if (who.length === cards.length) await scene.react(cards, [], outcome(who, ''), scene.spec.lines.tie, 0.5, 'win')
+      else await scene.react(who.map((i) => cards[i]), cards.filter((_, i) => !who.includes(i)), outcome(who, ''), scene.spec.lines.group, 1, 'win')
+    }).then(() => { if (party === mine) board(seen) })
+  }
+  function board(seen) {
     const r = round()
     const got = points(r)
     const sums = totals()
     const last = party.rounds.length === ROUNDS.length
     const who = leaders(got)
+    // On the card of the winner is the place, if there is a picture of it.
+    if (!r.crowned) for (const i of who) if (isDressed(r.looks[i].card.worn)) r.looks[i].card = { ...r.looks[i].card, name: wonFor(r.game.challenge) }
+    r.crowned = true
     const numbers = got.map(() => strong('–'))
     const places = got.map((n, i) => i).sort((a, b) => got[b] - got[a])
     const words = div('talks', ...places.map((i) => talk(r, i, got[i], party.rounds.length > 1 ? sums[i] : null)))
     const next = button(last ? 'See who won' : 'Next round', () => (last ? go(final) : deal()), 'main')
     const heading = number()
-    const board = table(got.length, ...r.looks.map(({ card }, i) => seat(i, card, face(card), numbers[i])))
+    const tableau = table(got.length, ...r.looks.map(({ card }, i) => seat(i, card, face(card), numbers[i])))
     const foot = div('row', next)
-    show(heading, null, board, words, foot)
+    show(heading, null, tableau, words, foot)
     words.hidden = foot.hidden = true
     // From the last place up to the first. A tap shows everything at once.
     const order = [...places].reverse()
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
     let began = performance.now()
     let over = false
-    const finish = () => {
+    const finish = (quiet) => {
       if (over) return
       over = true
       numbers.forEach((el, i) => { el.textContent = got[i]; el.classList.toggle('best', who.includes(i)) })
       words.hidden = foot.hidden = false
       ui.name(outcome(who, ` ${number().toLowerCase().replace(/ of.*/, '')}`))
-      hear('win')
+      if (quiet !== true) hear('win')
       say(`${outcome(who, '')}. ${places.map((i) => `${player(i)}, ${got[i]} points`).join('. ')}.`)
     }
     const EACH = 1100
     let sounded = -1
+    if (seen === true) return finish(true)
     const step = () => {
-      if (over || !board.isConnected) return
+      if (over || !tableau.isConnected) return
       const t = performance.now() - began
       const now = Math.floor(t / EACH)
       if (still || now >= order.length) return finish()
@@ -227,7 +271,7 @@ export function createParty(ui, hooks) {
       if (now !== sounded) { sounded = now; hear('tick'); hear('tap', {}, 0.7) }
       requestAnimationFrame(step)
     }
-    board.addEventListener('click', (e) => { if (!over) { e.stopPropagation(); finish() } }, true)
+    tableau.addEventListener('click', (e) => { if (!over) { e.stopPropagation(); finish() } }, true)
     step()
   }
 

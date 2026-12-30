@@ -26,6 +26,16 @@ keeps its own closet (`decor` and `decorHim`); his starts in the Loft.
   pieces with `star: true` are designer pieces.
 - `HIS` in `judge.js` holds the rules that differ in menswear, such as black tie.
 
+## Scenes
+
+A challenge with a picture of its place (`scenes.js`) is played out there by
+`scene.js` before its result: everyone walks in, the cards slide in and the marks
+count up with the closest one last, and then the place reacts. A tap goes on, Skip
+goes to the result, and people who ask for less motion get no scene. The card that
+wins shows the place instead of the closet. To add one, put a picture of 941 x 1672
+with an empty floor in `public/wardrobe/scenes` and describe it in `SCENES` under the
+id of its challenge.
+
 ## Replacing the placeholder art
 
 Every picture is a transparent PNG in `public/wardrobe`. Save yours over the

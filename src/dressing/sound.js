@@ -115,6 +115,13 @@ const SOUNDS = {
     ;[5, 7, 8, 10].forEach((n, i) => bell(n, 0.2 + i * 0.05, 0.5, 0.04))
   },
   begin: () => [0, 2, 5].forEach((n, i) => bell(n, i * 0.13, i === 2 ? 0.7 : 0.25, 0.09)),
+  // Heels on a stone floor, closer and closer.
+  step: ({ near = 1 } = {}) => click(760 + Math.random() * 60, 0, 0.05 + near * 0.08),
+  // A mild night, and lights that come on.
+  evening() {
+    breath(500, 0, 2.2, 0.06, { to: 900, attack: 0.7 })
+    ;[0, 3, 5, 7].forEach((n, i) => bell(n, 0.2 + i * 0.24, 0.9, 0.035))
+  },
   tick: () => click(880, 0, 0.14),
   up: () => [5, 3].forEach((n, i) => bell(n, i * 0.18, 0.6, 0.1)),
   flip: () => breath(700, 0, 0.32, 0.18, { to: 2600, attack: 0.08 }),

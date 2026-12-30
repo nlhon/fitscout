@@ -3,8 +3,9 @@ import { CHARACTERS, CONFLICTS, fits, HAIR, HAIR_COLORS, HOUSE, isDressed, isHim
 import { CHALLENGES } from './challenges.js'
 import { isColor } from './color.js'
 import { lookWorn } from './designer.js'
-import { drawPortrait, makeCanvas, plainDecor } from './art.js'
+import { drawInScene, drawPortrait, makeCanvas, plainDecor } from './art.js'
 import { measure, rivalLook, traits } from './judge.js'
+import { SCENES } from './scenes.js'
 
 export const CARD = { w: 750, h: 1050 }
 const LIMIT = 60
@@ -41,6 +42,8 @@ export function newName(card) {
 // A look dressed for a challenge is called after it: the third part of its name says which.
 const played = (name) => CHALLENGES.find((c) => c.id === name[2])
 export const nameFor = (challenge) => [0, 0, challenge.id]
+/** The name of a card that won its challenge: it shows the place, if there is a picture of it. */
+export const wonFor = (challenge) => (Object.hasOwn(SCENES, challenge.id) ? [0, 0, challenge.id, 1] : nameFor(challenge))
 export const isPlayed = (card) => !!played(card.name)
 export const title = (card) => played(card.name)?.name ?? MOMENTS[momentOf(card.name)][0]
 
@@ -113,7 +116,7 @@ export function decode(text) {
     if (!isDressed(worn)) return null
     const person = cleanPerson({ who, hair: hair ?? asPainted(who), dye, skin })
     if (!listed) for (const [slot, id] of Object.entries(ownPair(person.who))) { worn[slot] = id; looks[id] = defaultLook(id) }
-    return { ...person, worn, looks, name: [+name[0], +name[1], ...(played(name) ? [name[2]] : [])] }
+    return { ...person, worn, looks, name: [+name[0], +name[1], ...(played(name) ? [name[2], ...(name[3] === 1 && Object.hasOwn(SCENES, name[2]) ? [1] : [])] : [])] }
   } catch {
     return null
   }
@@ -196,7 +199,8 @@ async function paint(card, scale = 1) {
   ctx.beginPath()
   ctx.roundRect(art.x, art.y, art.w, art.h, 20)
   ctx.clip()
-  await drawPortrait(ctx, art, card, card.worn, (id) => card.looks[id], defaultLook, decors[+isHim(card.who)])
+  const scene = card.name[3] && SCENES[card.name[2]]
+  if (!scene || !(await drawInScene(ctx, art, card, card.worn, (id) => card.looks[id], scene))) await drawPortrait(ctx, art, card, card.worn, (id) => card.looks[id], defaultLook, decors[+isHim(card.who)])
   ctx.restore()
   const designer = lookWorn(card.worn)
   if (designer) {

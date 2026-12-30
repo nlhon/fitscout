@@ -1,5 +1,5 @@
 // The card collection: look at cards, trade them by code, play a style challenge.
-import { closeUp, decode, describe, encode, isFull, isPlayed, loadCards, nameFor, newName, picture, rivalCard, saveCards, title } from './cards.js'
+import { closeUp, decode, describe, encode, isFull, isPlayed, loadCards, nameFor, newName, picture, rivalCard, saveCards, title, wonFor } from './cards.js'
 import { CHALLENGES } from './challenges.js'
 import { drawOutfit } from './art.js'
 import { HOUSE, OUTFITS } from './catalog.js'
@@ -10,6 +10,7 @@ import { play as hear } from './sound.js'
 import { does, dressyOf, MARKS, SCHEMES, judge } from './judge.js'
 import { explain } from './stylist.js'
 import { createParty } from './party.js'
+import { createScenes, hasScene, readyScene } from './scene.js'
 import { askFor, changeFor, clockOf, minutes } from './twists.js'
 
 
@@ -87,7 +88,7 @@ export function createDeck(dialog, hooks) {
     const b = button('Save this card', () => {
       if (find(card) < 0) {
         // A look kept before it was played takes the name of the challenge.
-        const at = twinOf(card, (c) => !isPlayed(c))
+        const at = twinOf(card, (c) => !isPlayed(c) || c.name[2] === card.name[2])
         if (at < 0 && isFull(cards)) return void (b.textContent = 'Collection is full')
         if (at < 0) cards.unshift({ ...card, from })
         else cards[at] = { ...cards[at], name: card.name }
@@ -382,6 +383,7 @@ export function createDeck(dialog, hooks) {
       game.seconds = timed ? seconds : null
       game.who = who
       hear('begin')
+      readyScene(challenge.id)
       hooks.dress({ challenge, weather: game.weather, seconds: game.seconds, asks: game.asks, change: timed && !!game.change }, card)
       dialog.close()
     }
@@ -417,6 +419,7 @@ export function createDeck(dialog, hooks) {
   function result(mine, late, spare = 0, cost = 0) {
     if (party.on) return party.done(mine, late, cost)
     game.mine = mine
+    const again = game.played
     // Rivals dress better the better it goes. She meets a woman, he meets a man.
     // The brief is final now, so the rival is judged by the same one.
     game.rival ??= rivalCard(game.challenge, game.weather, 2 + record.form, mine.who, game.asks)
@@ -435,6 +438,10 @@ export function createDeck(dialog, hooks) {
     game.won ||= won
     game.played = true
     const looks = got.up || got.opened ? hooks.receive() : []
+
+    // A card that wins shows the place. In the scene it does not yet, or it would tell.
+    const early = mine
+    if (won && dressed) mine = game.mine = { ...mine, name: wonFor(challenge) }
 
     const end = won ? 'You win' : a.total < b.total ? 'The rival wins' : 'A tie'
     const hidden = div('card flip', div('back'), face(rival))
@@ -483,6 +490,7 @@ export function createDeck(dialog, hooks) {
     lesson.className = 'lesson'
     lesson.append(Object.assign(document.createElement('summary'), { textContent: 'Today’s style lesson' }), ...(dressed ? [...colors(mine, a), ...(shape ? [strong('Fit and proportion'), text(shape)] : []), strong('For your own closet'), text(rule)] : []))
     const next = button('Next challenge', () => play(), 'main')
+    const page = (seen) => {
     show(`${end}, ${a.total} to ${b.total}`, null,
       text(`${late ? 'Time is up. ' : ''}${challenge.name}: ${challenge.goal[0].toLowerCase()}${challenge.goal.slice(1)}.`, 'hint'),
       div('table',
@@ -503,6 +511,11 @@ export function createDeck(dialog, hooks) {
       }), next))
     for (const [i, canvas] of view.querySelectorAll('.unlock canvas').entries()) drawOutfit(canvas, looks[i])
     say(`${late ? 'Time is up. ' : ''}${end}. You have ${a.total} points and the rival ${b.total}.${looks.length ? ` Level ${level()}. New ${looks.length > 1 ? 'looks' : 'look'}: ${looks.map((l) => l.name).join(', ')}.` : ''}`)
+    if (seen) {
+      hidden.classList.add('still', 'open')
+      if (got.up || looks.length) hear('level', {}, 0.3)
+      return
+    }
     hidden.offsetWidth // so that it is seen turning over
     hidden.classList.add('open')
     // The rival turns over, then the outcome, and a new level last of all.
@@ -510,6 +523,37 @@ export function createDeck(dialog, hooks) {
     hear('flip', {}, late ? 0.7 : 0.1)
     hear(won ? 'win' : 'near', {}, late ? 1.2 : 0.6)
     if (got.up || looks.length) hear('level', {}, late ? 2.9 : 2.3)
+    }
+    if (!dressed || !hasScene(challenge.id)) return page(false)
+    if (late) hear('up')
+    playOut(early, rival, a, b, cost, !again).then(page)
+  }
+  // The marks as they are told: the one that is closest comes last, so that nobody knows too early.
+  function beatsOf(judged, more = []) {
+    const beats = MARKS.map(({ id, name }) => ({ name, points: judged.map((j) => j.marks[id].value) }))
+    const gap = ({ points }) => Math.max(...points) - Math.min(...points)
+    return [...more.filter(({ points }) => points.some(Boolean)), ...beats.sort((x, y) => gap(y) - gap(x))]
+  }
+  const CLOSE = 6 // points apart, or less
+  /** The scene of a challenge, before its result. entrance: also shows her walking in. Resolves to whether it was seen. */
+  async function playOut(mine, rival, a, b, cost, entrance) {
+    const { challenge } = game
+    let seen = false
+    await scenes.open(challenge.id, async (scene) => {
+      seen = true
+      const { lines } = scene.spec
+      if (entrance) scene.caption(challenge.name, challenge.role)
+      await scene.prepare([mine, rival], mine)
+      if (entrance) await scene.arrive([mine], challenge.name, challenge.role)
+      if (!scene.over) await scene.count([{ name: 'You', card: mine }, { name: 'Rival', card: rival, hidden: true }], beatsOf([a, b], [{ name: 'Extra time', points: [-Math.min(cost, a.total + cost), 0] }]))
+      if (scene.over) return
+      const gap = a.total - b.total
+      if (gap > 0) await scene.react([mine], [rival], 'You win', lines.win, 1, 'win')
+      else if (!gap) await scene.react([mine, rival], [], 'A tie', lines.tie, 0.5, 'near')
+      else if (gap >= -CLOSE) await scene.react([mine, rival], [], 'So close', lines.close, 0.3, 'near')
+      else await scene.react([rival], [mine], 'The rival wins', lines.lost, 0, 'near')
+    })
+    return seen
   }
   // The points this earned, the way to the next look, and any look that opened.
   function reward({ parts, up }, looks, hero) {
@@ -541,8 +585,9 @@ export function createDeck(dialog, hooks) {
   /* ---------- with friends ---------- */
 
   let mineBefore = null // the player's own challenge, while a game with friends is on
+  const scenes = createScenes(dialog, { div, text, strong, button, face })
   const party = createParty({
-    show, say, div, text, strong, button, face, lens, zoom, saver, view, facts,
+    scenes, hasScene, readyScene, beatsOf, show, say, div, text, strong, button, face, lens, zoom, saver, view, facts,
     close: () => dialog.close(),
     name: (words) => { heading.textContent = words },
     use(theirs) { if (!game?.party) mineBefore = game; game = theirs },
