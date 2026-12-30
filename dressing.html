@@ -19,6 +19,7 @@
         <button id="brief" type="button" hidden><span><b id="brief-name"></b><span id="brief-sky"></span></span><span id="clock"></span></button>
         <button id="news" type="button" hidden></button>
         <ul id="rail" aria-label="Wearing now"></ul>
+        <button id="undo" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 5L4 9.500l4.500 4.500"/><path d="M4.500 9.500H14a5 5 0 0 1 0 10H9"/></svg>Undo</button>
         <div id="go"><button id="leave" type="button" hidden>Leave it</button><button id="finish" type="button">My closet</button></div>
         <div id="top">
           <button id="me" type="button" aria-label="Character and hair"><canvas width="132" height="132"></canvas></button>
@@ -46,12 +47,12 @@
         <div class="controls">
           <div id="modes" role="group" aria-label="What to change">
             <button type="button" data-mode="color">Color</button>
+            <button type="button" data-mode="mix">Mix</button>
             <button type="button" data-mode="print">Print</button>
           </div>
           <div id="palette" role="group" aria-label="Paint palette">
             <svg class="plate" viewBox="0 0 340 158" aria-hidden="true">
               <path d="M172 4C78 0 8 30 6 82C4 132 72 156 158 155C206 154 214 136 238 134C262 132 270 150 296 142C324 133 336 106 334 78C330 28 260 7 172 4Z" />
-              <ellipse cx="270" cy="113" rx="19" ry="13" transform="rotate(-18 270 113)" />
             </svg>
             <div id="puddle">
               <svg viewBox="0 0 130 58" aria-hidden="true"><path class="wet" d="M20 14C40 0 88 2 108 12C132 24 130 44 102 51C74 60 30 58 13 45C-3 33 4 24 20 14Z" /><path class="stir" d="M34 30c10 -14 44 -14 58 -3c10 12 -20 20 -38 14c-14 -6 2 -16 18 -12" /></svg>
@@ -61,11 +62,12 @@
           <div id="ways" role="group" aria-label="House of Nova colors" hidden></div>
           <div id="prints" role="group" aria-label="Print" hidden></div>
           <p id="ed-color" aria-live="polite"></p>
+          <div id="mixed" hidden><span aria-live="polite"></span><button id="mix-clear" type="button">Start over</button></div>
           <p id="ways-note" hidden>House of Nova pieces come in their own colors.</p>
           <div id="shade-arc">
-            <svg viewBox="0 0 220 44" aria-hidden="true">
-              <defs><linearGradient id="shades" gradientUnits="userSpaceOnUse" x1="14" x2="206" y1="0" y2="0"></linearGradient></defs>
-              <path class="rim" /><path class="track" stroke="url(#shades)" /><circle r="11" />
+            <svg viewBox="0 0 300 58" aria-hidden="true">
+              <defs><linearGradient id="shades" gradientUnits="userSpaceOnUse" x1="20" x2="280" y1="0" y2="0"></linearGradient></defs>
+              <path class="rim" /><path class="track" stroke="url(#shades)" /><circle r="16" />
             </svg>
             <input id="shade" type="range" min="0" max="100" aria-label="Shade, lighter to darker" />
             <p><span>Lighter</span><b>Shade <i id="shade-name"></i></b><span>Darker</span></p>
@@ -113,6 +115,13 @@
         <div id="maker-view"></div>
         <p id="maker-say" aria-live="polite"></p>
         <div id="maker-row" class="row"></div>
+      </dialog>
+      <dialog id="late" aria-labelledby="late-title">
+        <h2 id="late-title" tabindex="-1">Time is up</h2>
+        <p id="late-words"></p>
+        <button id="late-more" class="btn main" type="button"><b>Finish my look</b><small></small></button>
+        <button id="late-go" class="btn" type="button"></button>
+        <div id="late-save"></div>
       </dialog>
       <p id="say" class="sr" aria-live="polite"></p>
     </main>

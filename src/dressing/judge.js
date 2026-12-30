@@ -27,7 +27,7 @@ const FACTS = {
   'mini-skirt': [0.5, 1.9, 'playful'], 'pleated-midi': [1.5, 2.3, 'romantic'], 'slip-skirt': [1.4, 2.3, 'romantic'], 'bubble-skirt': [0.6, 2.3, 'statement playful'], 'tailored-shorts': [0.5, 1.7, 'tailored'],
   'shift-mini': [2, 2.2, 'tailored'], 'skater-dress': [2, 1.9, 'playful romantic'], 'balloon-mini': [1.3, 2.9, 'statement playful'], 'slip-midi': [1.8, 2.6, 'romantic'], 'shirt-dress': [3, 2.1, 'tailored'],
   'column-maxi': [2.4, 3.4, 'tailored long'], 'tiered-maxi': [2.5, 1.9, 'romantic long'], 'slit-gown': [2.4, 3.6, 'statement long'],
-  'crop-jacket': [2.4, 1.8, 'playful'], bomber: [2.8, 1.3, 'playful'], 'faux-fur': [4.5, 2.6, 'statement playful'], blazer: [2.5, 2.6, 'tailored'], 'power-blazer': [2.5, 2.8, 'statement tailored'],
+  'teddy-crop': [3.8, 1.7, 'playful'], 'crop-jacket': [2.4, 1.8, 'playful'], bomber: [2.8, 1.3, 'playful'], 'faux-fur': [4.5, 2.6, 'statement playful'], blazer: [2.5, 2.6, 'tailored'], 'power-blazer': [2.5, 2.8, 'statement tailored'],
   trench: [3.4, 2.5, 'tailored'], 'wool-coat': [5, 2.5, 'tailored'], duster: [1.5, 2.1, 'romantic'], cape: [4, 3, 'statement'], cardigan: [2.8, 1.7, 'romantic'],
   'quilted-coat': [5, 3.2, 'statement tailored'], 'puffer-vest': [4.2, 1.8, 'statement playful'], 'rib-capelet': [2.8, 2.7, 'statement'], 'two-tone-blazer': [2.6, 3.1, 'statement tailored'],
   'cape-trench': [3.2, 2.7, 'statement tailored'], 'knit-cape-dress': [3.4, 2.9, 'statement romantic'], 'goddess-gown': [2.2, 3.9, 'statement romantic long'], 'draped-gown': [1.9, 3.5, 'statement romantic'],
@@ -70,7 +70,7 @@ const CLOTH = {
   metal: [1, 0.2], enamel: [1, 0], sheer: [0.6, 0], opaque: [1, 0],
 }
 // How much of the picture each kind of piece takes up.
-const AREA = { dress: 4, outer: 3, bottom: 2.4, top: 2, shoes: 1, bag: 0.8, legwear: 0.8, scarf: 0.6, hat: 0.6 }
+const AREA = { dress: 4, outer: 3, bottom: 2.4, top: 2, vest: 1.6, shoes: 1, bag: 0.8, legwear: 0.8, scarf: 0.6, hat: 0.6 }
 const SMALL = ['hat', 'glasses', 'necklace', 'bracelet', 'gloves', 'belt', 'scarf']
 // How much warmth suits the weather, from and to.
 const WARMTH = { hot: [0.5, 3.3], warm: [1.8, 5.2], mild: [5, 8.8], cool: [8.2, 12.5], cold: [11, 18] }
@@ -156,7 +156,7 @@ function read(card) {
   const statements = pieces.filter((p) => p.is.has('statement'))
   const extras = count((p) => p.small)
   const dressy = share((p) => p.dressy)
-  const missing = [!has('dress') && !has('top') && 'a top', !has('dress') && !has('bottom') && 'a bottom', !has('shoes') && 'shoes'].filter(Boolean)
+  const missing = [!has('dress') && !has('top') && !has('vest') && 'a top', !has('dress') && !has('bottom') && 'a bottom', !has('shoes') && 'shoes'].filter(Boolean)
   const bright = share((p) => p.vivid)
   const moods = {
     strong: 0.6 * share((p) => p.is.has('tailored')) + 0.3 * share((p) => p.look.shade > 60) + (spread > 35 ? 0.15 : 0) + 0.15 * +!!pieces.find((p) => p.is.has('thin') || p.is.has('heel')) + 0.12 * share((p) => p.look.fabric === 'leather'),
@@ -390,7 +390,7 @@ export function houseLook(him = false, only = null) {
     const it = ITEMS.get(worn[s])
     const kept = ['necklace', 'bracelet', 'glasses'].includes(s)
     const [color, shade] = it.ways ? any(it.ways).slice(1) : kept ? [it.color, it.shade] : s === star ? [lead, 38 + Math.floor(Math.random() * 30)] : ['shoes', 'bag', 'scarf', 'hat'].includes(s) && Math.random() < 0.4 ? [second, 52] : any([ground, ground, other])
-    return [worn[s], { color, shade, fabric: any(it.fabrics), print: s === printed && it.printable ? any(['leopard', 'dots', 'stripes', 'check', 'floral']) : 'plain', over: !!it.over }]
+    return [worn[s], { color, shade, fabric: any(it.fabrics), print: s === printed && it.printable ? any(['leopard', 'dots', 'stripes', 'check', 'floral']) : 'plain', over: it.opens && Math.random() < 0.4 ? !it.over : !!it.over }]
   }))
   return { worn, looks }
 }

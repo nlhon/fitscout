@@ -23,8 +23,13 @@ export const SWATCHES = [
   }),
 ]
 
-// The dabs set out on the palette. Everything else comes from mixing.
-export const PAINTS = ['Grey', 'Sand', 'Camel', 'Cocoa', 'Olive', 'Green', 'Teal', 'Azure', 'Cobalt', 'Violet', 'Pink', 'Red', 'Orange', 'Yellow']
+// The dabs set out on the palette. Everything else comes from mixing. Black and
+// white are the two ends of grey, so looks and cards know them as Grey.
+export const PAINTS = ['White', 'Black', 'Grey', 'Sand', 'Camel', 'Cocoa', 'Olive', 'Green', 'Teal', 'Azure', 'Cobalt', 'Violet', 'Pink', 'Red', 'Orange', 'Yellow']
+/** A dab as a color and a shade; the shade is null where any will do. */
+export const pot = (name) => (name === 'Black' ? ['Grey', 100] : name === 'White' ? ['Grey', 1] : [name, null])
+/** The dab that a color came from. */
+export const potOf = (color, shade) => (color === 'Grey' && shade >= 90 ? 'Black' : color === 'Grey' && shade <= 8 ? 'White' : color)
 
 // A color is a name from the list, or a mix written as "mix:hue,chroma,mid".
 const MIX = /^mix:(\d+(?:\.\d+)?),(0?\.\d+|0),(0?\.\d+)$/
@@ -37,12 +42,28 @@ export const isColor = (color) => typeof color === 'string' && (MIX.test(color) 
 
 const flat = ({ h, c, mid }) => [mid, c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)]
 
-/** Stirs some of paint b into paint a. Like real paint, it dulls a little. */
-export function mix(a, b, share = 0.4) {
-  const [p, q] = [flat(swatch(a)), flat(swatch(b))]
-  const [mid, x, y] = p.map((v, i) => v + (q[i] - v) * share)
+/** Mixes paints, given as [color, shade], in equal parts or by weight: { color, shade }. */
+export function blend(paints, weights = paints.map(() => 1)) {
+  const total = weights.reduce((a, b) => a + b, 0)
+  const lights = paints.map(([name, shade]) => linear(name, shade ?? 50).map((v) => Math.min(1, Math.max(0.012, v))))
+  // Paint takes light away, so blue and yellow make green. A little of the
+  // plain average keeps mixes from going muddy.
+  const [r, g, b] = [0, 1, 2].map((i) => {
+    const thin = Math.exp(lights.reduce((t, l, k) => t + Math.log(l[i]) * weights[k], 0) / total)
+    return thin * 0.88 + (lights.reduce((t, l, k) => t + l[i] * weights[k], 0) / total) * 0.12
+  })
+  const [l, m, s] = [0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b, 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b, 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b].map(Math.cbrt)
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s
+  const x = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s
+  const y = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+  // A color can be only so dark or light by itself; the shade does the rest.
+  const mid = Math.min(0.88, Math.max(0.32, L))
+  const shade = Math.round(L < mid ? 50 + 50 * Math.min(1, (mid - L) / (mid - 0.2)) : 50 - 50 * Math.min(1, (L - mid) / (0.975 - mid)))
   const h = (Math.atan2(y, x) * 180) / Math.PI
-  return `mix:${((h + 360) % 360).toFixed(1)},${Math.hypot(x, y).toFixed(3)},${mid.toFixed(3)}`
+  // Two bright paints keep more of their brightness than the sum says, but never gain any.
+  const bright = paints.map(([name]) => swatch(name).c).filter((c) => c > 0.04)
+  const c = Math.min(Math.max(0, ...bright), Math.hypot(x, y) * (bright.length > 1 ? 1.45 : 1.1))
+  return { color: `mix:${((h + 360) % 360).toFixed(1)},${c.toFixed(3)},${mid.toFixed(3)}`, shade }
 }
 
 /** What to call a color: its name, or the nearest one for a mix. */
@@ -66,8 +87,7 @@ function linearRgb(L, c, h) {
   ]
 }
 
-/** [r, g, b] for a color at a shade from 0 (lightest) to 100 (darkest). */
-export function rgb(name, shade) {
+function linear(name, shade) {
   const { h, c, mid } = swatch(name)
   const s = shade / 50 - 1
   const L = s < 0 ? mid + (0.975 - mid) * -s : mid + (0.2 - mid) * s
@@ -78,7 +98,12 @@ export function rgb(name, shade) {
   const fits = (v) => linearRgb(L, v, h).every((x) => x > -0.0005 && x < 1.0005)
   if (fits(hi)) lo = hi
   else for (let i = 0; i < 12; i++) fits((lo + hi) / 2) ? (lo = (lo + hi) / 2) : (hi = (lo + hi) / 2)
-  return linearRgb(L, lo, h).map((x) => {
+  return linearRgb(L, lo, h)
+}
+
+/** [r, g, b] for a color at a shade from 0 (lightest) to 100 (darkest). */
+export function rgb(name, shade) {
+  return linear(name, shade).map((x) => {
     const v = Math.min(1, Math.max(0, x))
     return Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055))
   })

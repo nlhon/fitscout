@@ -44,6 +44,7 @@ placeholder with the same name; no code changes are needed.
 | `items/<id>.png` | The clothing item, in greys. This is the part that gets tinted. |
 | `items/<id>.detail.png` | Optional. Buttons, soles, buckles: drawn on top in their own colors. |
 | `items/<id>.back.png` | Optional, greys, for outerwear, dresses and men's collars. The part behind the figure, such as a coat lining or a train. |
+| `items/<id>.open.png`, `.open.back.png` | For pieces with `opens`: the same piece worn open, and its lining behind her neck. Its sleeves must cover her arms, which are left out from the shoulders to the wrists. `over` in a look says which way it is worn (`wornOpen()`). |
 | `items/<id>.cut.png` | Menswear, for pieces with `cut: true`. Any solid shape: the body is erased here, so that no skin shows beside a sleeve, a leg or a shoe. For a hat, a man's hair is erased here instead, so that none sticks out above it. |
 | `items/<id>.skin.png` | Sandals with `skin: true`: the bare foot between the straps, in greys. Grey 190 becomes the skin color. |
 | `items/<id>.pair.png`, `.pair.detail.png` | Shoes: a pair seen from the side, for the closet shelf and the store. Also the whole belt, watch or bag, for pieces with `whole: true`. Any size. |
@@ -144,6 +145,9 @@ colors of her own clothes are put aside; they are what is saved, and they come b
 - The result page opens with why the look works and the one thing that would help
   most. Then there is one line for each mark, with both scores. The other reasons
   and the style lesson open with a tap. Keep it that short.
+- When the clock runs out, `timeUp()` in `main.js` offers 30 more seconds for 5 points
+  or going on as she is. Nothing she made is lost.
+- Undo keeps the last 40 steps (`noteStep()` in `main.js`) and starts afresh in each room.
 - The rival wears the best of a few house looks. Each win adds one more to choose
   from, so rivals get better, up to a limit.
 

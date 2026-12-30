@@ -105,7 +105,9 @@ function color(r, seed) {
 }
 function shape(r, seed, named) {
   const by = (slot) => r.has(slot)
-  const [top, bottom, dress, outer, belt] = ['top', 'bottom', 'dress', 'outer', 'belt'].map(by)
+  const vest = by('vest')
+  const top = by('top') ?? vest // a vest can be a top of its own
+  const [bottom, dress, outer, belt] = ['bottom', 'dress', 'outer', 'belt'].map(by)
   const say = (p) => (named.includes(p.name) ? noun(p) : the(p))
   const [a, b] = r.pieces.filter((p) => p.area >= 1 && CLOTH[p.look.fabric]).filter((p, i, all) => all.findIndex((q) => q.look.fabric === p.look.fabric) === i)
   const [one, two] = a && b ? [`${CLOTH[a.look.fabric]} of ${say(a)}`, `${CLOTH[b.look.fabric]} of ${say(b)}`] : []
@@ -115,13 +117,15 @@ function shape(r, seed, named) {
     `The ${one} and the ${two} feel very different, and that makes a simple combination look rich.`,
   ])
   let line = ''
-  if (dress) line = belt ? `The ${belt.name} defines the waist of ${say(dress)}, which gives the silhouette a clear shape.`
+  const under = vest && (by('top') ?? dress)
+  if (under) line = `Layering ${say(vest)} over ${say(under)} adds depth, and it draws a clean line down the front of the body.`
+  else if (dress) line = belt ? `The ${belt.name} defines the waist of ${say(dress)}, which gives the silhouette a clear shape.`
     : FULL_DRESS.has(dress.id) ? `${upper(say(dress))} ${verb(dress, 'has', 'have')} plenty of volume, and that generous shape is what people will notice first.`
       : `${upper(say(dress))} ${verb(dress, 'falls', 'fall')} in one continuous line, which looks elegant without trying too hard.`
   else if (top && bottom) {
     const [t, u] = [LOOSE.has(top.id), LOOSE.has(bottom.id)]
     if (t !== u) { const [wide, slim] = t ? [top, bottom] : [bottom, top]; line = pick(seed >> 1, [`The roomy shape of ${say(wide)} is balanced by the closer fit of ${say(slim)}, so the outfit feels relaxed but still has structure.`, `Pairing the volume of ${say(wide)} with the neater line of ${say(slim)} keeps the outfit comfortable and well balanced.`]) }
-    else if (top.look.over) line = `Wearing ${say(top)} loose over ${say(bottom)} gives the outfit an easy, natural feeling.`
+    else if (top.look.over && top !== vest) line = `Wearing ${say(top)} loose over ${say(bottom)} gives the outfit an easy, natural feeling.`
     else if (t) line = `${upper(say(top))} and ${say(bottom)} are both roomy, and tucking in the top keeps the waist visible, so the volume looks intentional.`
     else if (outer && SHORT.has(outer.id)) line = `${upper(say(outer))} ${verb(outer, 'ends', 'end')} near the waist, which leaves a long, clean line below.`
     else line = `Tucking in ${say(top)} creates a clear waistline with a long line below it, a proportion most people find pleasing.`
@@ -287,7 +291,7 @@ const RULE = {
   polish: 'Before you leave the house, take one last look at your shoes, your bag and one accessory. Those three details do the most to make an outfit look finished.',
 }
 const LOOSE = new Set(['boxy-tee', 'crew-sweater', 'drape-top', 'wide-jeans', 'pleated-trousers', 'cargo-pants', 'wrap-trousers', 'column-trousers', 'rib-hoodie', 'slash-sweater', 'pleat-trousers', 'crease-trousers', 'pleated-midi', 'bubble-skirt', 'boxy-crew', 'camp-shirt', 'wide-pleats', 'field-cargos', 'work-trousers', 'pleated-brown'])
-const SHORT = new Set(['crop-jacket', 'bomber', 'faux-fur', 'rib-capelet', 'bubble-boucle', 'quilt-puffer', 'bubble-navy', 'gloss-puffer', 'stripe-puffer', 'braid-jacket', 'suede-trucker', 'racing-bomber', 'biker-jacket', 'cloud-puffer', 'chore-jacket'])
+const SHORT = new Set(['teddy-crop', 'crop-jacket', 'bomber', 'faux-fur', 'rib-capelet', 'bubble-boucle', 'quilt-puffer', 'bubble-navy', 'gloss-puffer', 'stripe-puffer', 'braid-jacket', 'suede-trucker', 'racing-bomber', 'biker-jacket', 'cloud-puffer', 'chore-jacket'])
 const FULL_DRESS = new Set(['knit-cape-dress', 'balloon-mini', 'skater-dress', 'tiered-maxi', 'shirt-dress'])
 /** What the shapes teach. It gives no points. */
 export function proportion(card) {

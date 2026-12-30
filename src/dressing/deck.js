@@ -403,8 +403,9 @@ export function createDeck(dialog, hooks) {
       div('row', button('Stop playing', () => { hooks.quit(); dialog.close() }), button('Back to dressing', () => dialog.close(), 'main')))
   }
 
-  function result(mine, late, spare = 0) {
-    if (party.on) return party.done(mine, late)
+  /** cost: points off for the extra time that was taken. */
+  function result(mine, late, spare = 0, cost = 0) {
+    if (party.on) return party.done(mine, late, cost)
     game.mine = mine
     // Rivals dress better the better it goes. She meets a woman, he meets a man.
     // The brief is final now, so the rival is judged by the same one.
@@ -413,6 +414,7 @@ export function createDeck(dialog, hooks) {
     // Trying again keeps what was new the first time.
     game.lately ??= record.lately.flat()
     const [a, b] = [judge(mine, challenge, weather, game.lately, asks), judge(rival, challenge, weather, [], asks)]
+    a.total = Math.max(0, a.total - cost)
     const words = explain(mine, challenge, weather, a)
     const won = a.total > b.total
     const dressed = Object.keys(mine.worn).length > 0
@@ -455,7 +457,7 @@ export function createDeck(dialog, hooks) {
     }))
     // The colors she wore, from the largest piece down.
     const colors = (card, j) => {
-      const big = ['dress', 'outer', 'top', 'bottom', 'shoes', 'bag', 'scarf', 'hat'].map((s) => card.worn[s]).filter(Boolean).slice(0, 6)
+      const big = ['dress', 'outer', 'vest', 'top', 'bottom', 'shoes', 'bag', 'scarf', 'hat'].map((s) => card.worn[s]).filter(Boolean).slice(0, 6)
       const dots = div('dots', ...big.map((id) => {
         const i = document.createElement('i')
         i.style.background = css(card.looks[id].color, card.looks[id].shade)
@@ -476,6 +478,7 @@ export function createDeck(dialog, hooks) {
       div('table',
         side('You', mine, face(mine), a, (cls) => (dressed ? [saver(mine, cls, 'me')] : [])),
         side('Rival', rival, hidden, b, (cls) => [saver(rival, cls)])),
+      ...(cost && dressed ? [text(`Your extra time took ${cost} points off.`, 'hint')] : []),
       ...(a.total > before && before ? [text(`A new best for you, up from ${before}.`, 'result')] : []),
       ...(dressed
         ? [div('stylist', heading3(a.total >= 60 ? 'Why it works' : 'What is already working'), text(words.works),
@@ -541,5 +544,5 @@ export function createDeck(dialog, hooks) {
   back.addEventListener('click', () => goBack?.())
   dialog.querySelector('#deck-close').addEventListener('click', () => dialog.close())
   hooks.count(cards.length)
-  return { list, keep, play: (id) => play(undefined, id), brief, turn, does, result, wear: hooks.wear, get open() { return dialog.open }, get current() { return current } }
+  return { list, keep, saver, play: (id) => play(undefined, id), brief, turn, does, result, wear: hooks.wear, get open() { return dialog.open }, get current() { return current } }
 }

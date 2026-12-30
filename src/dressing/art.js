@@ -1,5 +1,5 @@
 // Loads the PNG slots and tints them. One grey drawing gives every color.
-import { CANVAS, CHARACTERS, DECOR, decorParts, DRAW_ORDER, FABRICS, FIGURE, HAIR, HAIR_COLORS, HEAD_SPOTS, isHim, ITEMS, PRINTS, ROOM, SKINS } from './catalog.js'
+import { CANVAS, CHARACTERS, DECOR, decorParts, DRAW_ORDER, FABRICS, FIGURE, HAIR, HAIR_COLORS, HEAD_SPOTS, isHim, wornOpen, ITEMS, PRINTS, ROOM, SKINS } from './catalog.js'
 import { rgb } from './color.js'
 
 const ROOT = `${import.meta.env.BASE_URL}wardrobe/`
@@ -58,11 +58,12 @@ function load(path, read) {
 const drawing = (path) => load(path, crop)
 
 /** All drawings for an item, or null if its main PNG is missing. */
-export async function itemArt(item) {
+export async function itemArt(item, open = false) {
+  const file = `items/${item.id}${open ? '.open' : ''}`
   const [main, detail, back, cut, skin] = await Promise.all([
-    drawing(`items/${item.id}`),
-    item.detail ? drawing(`items/${item.id}.detail`) : null,
-    item.back ? drawing(`items/${item.id}.back`) : null,
+    drawing(file),
+    item.detail ? drawing(`${file}.detail`) : null,
+    item.back || open ? drawing(`${file}.back`) : null,
     item.cut ? drawing(`items/${item.id}.cut`) : null,
     item.skin ? drawing(`items/${item.id}.skin`) : null,
     ...item.fabrics.filter((f) => FABRICS[f].texture).map((f) => load(`fabrics/${FABRICS[f].texture}`, (t) => t)),
@@ -203,9 +204,9 @@ function tint(art, look, texture, print, painted) {
 const tinted = new Map()
 async function dressed(item, look, onShelf = false) {
   const pair = onShelf && (item.slot === 'shoes' || item.whole) ? await pairArt(item) : null
-  const art = pair ?? await itemArt(item)
+  const art = pair ?? await itemArt(item, wornOpen(item, look))
   if (!art) return null
-  const id = pair ? `${item.id}.pair` : item.id
+  const id = pair ? `${item.id}.pair` : wornOpen(item, look) ? `${item.id}.open` : item.id
   const key = `${look.color}|${look.shade}|${look.fabric}|${look.print}`
   let hit = tinted.get(id)
   if (hit?.key !== key) {
@@ -229,7 +230,7 @@ function headFit(who, item) {
   if (!to || !from) return null
   const [x, y, sx, sy, turn] = to
   const round = item.left && c.glasses[0] > 500 ? -1 : 1
-  return new DOMMatrix().translate(x, y).rotate((turn * 180) / Math.PI).scale(sx * round, sy).translate(-from[0], -from[1])
+  return new DOMMatrix().translate(x, y).rotate((turn * 180) / Math.PI).translate(0, item.sits?.[0] ?? 0).scale(sx * round * (item.sits?.[1] ?? 1), sy * (item.sits?.[1] ?? 1)).translate(-from[0], -from[1])
 }
 
 /* ---------- hair ---------- */
@@ -496,13 +497,33 @@ function castShadow(ctx, key, canvas, a, [blur, down, dark]) {
   ctx.restore()
 }
 // How far each kind of piece stands off: [blur, distance, darkness].
-const SHADOWS = { outer: [26, 15, 0.42], bag: [20, 12, 0.36], bottom: [14, 9, 0.34], dress: [14, 9, 0.34], top: [14, 9, 0.34], scarf: [14, 9, 0.36], belt: [9, 6, 0.36], necklace: [6, 5, 0.34], bracelet: [6, 5, 0.34], shoes: [7, 4, 0.34], gloves: [6, 3, 0.26] }
+const SHADOWS = { outer: [26, 15, 0.42], bag: [20, 12, 0.36], bottom: [14, 9, 0.34], dress: [14, 9, 0.34], top: [14, 9, 0.34], vest: [14, 9, 0.34], scarf: [14, 9, 0.36], belt: [9, 6, 0.36], necklace: [6, 5, 0.34], bracelet: [6, 5, 0.34], shoes: [7, 4, 0.34], gloves: [6, 3, 0.26] }
 
 // Whether an outfit is from the men's side.
 const forHim = (worn) => Object.values(worn).some((id) => ITEMS.get(id).for === 'him')
 // What a jacket leaves in view of the top under it on a man: no sleeves beside its sleeves.
 const UNDER = new Path2D('M420 250H580L610 438L678 477L694 1247H316L324 480L390 442Z')
 
+// Beside and under a vest: the body of a tucked shirt, without its sleeves.
+const WAIST = new Path2D('M392 600H608L640 830H378Z')
+// Her body without her arms. Under a coat with sleeves, only this much of a top or
+// a dress can show beside the coat.
+const TORSO = new Path2D('M455 380H530L545 492L580 500L596 595L578 700L592 775L610 815L668 900L690 980H1000V2240H0V980H370L384 900L408 830L416 775L410 690L390 595L398 495L440 488Z')
+// Her arms down to the wrists, which nothing should show of beside an open coat's sleeves.
+const ARMS = new Path2D('M398 495L240 760L262 860L385 925L425 880L438 775L414 690L390 595ZM582 490H640L730 960L650 975L592 830L568 770L574 700L596 595Z')
+function underCoat(layer, coat) {
+  const c = makeCanvas(CANVAS.w, CANVAS.h)
+  const t = c.getContext('2d')
+  t.fill(TORSO)
+  put(t, coat.main, coat.art.main)
+  t.globalCompositeOperation = 'source-in'
+  const top = makeCanvas(CANVAS.w, CANVAS.h)
+  const u = top.getContext('2d')
+  put(u, layer.main, layer.art.main)
+  if (layer.art.detail) put(u, layer.art.detail.canvas, layer.art.detail)
+  t.drawImage(top, 0, 0)
+  return { ...layer, main: c, art: { ...layer.art, main: { x: 0, y: 0, w: CANVAS.w, h: CANVAS.h, canvas: c }, detail: null } }
+}
 // The hand that carries a bag.
 const HAND = new Path2D('M688 1139H812V1296H688Z')
 // How far a watch moves down so that most of it shows below these sleeves.
@@ -518,6 +539,23 @@ function peek(art, over) {
     for (let row = Math.min(m.data.height - 1, Math.round((1160 - m.y) * sy)); row > (art.y - m.y) * sy; row--) if (m.data.data[(row * m.data.width + col) * 4 + 3] > 128) { cuff = Math.max(cuff, m.y + row / sy); break }
   }
   return cuff ? Math.max(0, cuff - art.y - art.h * 0.3) : 0
+}
+
+// How far a bracelet moves down her arm to show below a long sleeve, or null if
+// no sleeve covers her wrist.
+const WRIST = [0.158, 531] // the middle of the arm: x = y * a + b
+function pushed(art, over) {
+  const solid = (y) => over.some((layer) => {
+    const m = layer?.art.main
+    if (!m) return false
+    const [col, row] = [Math.round(((y * WRIST[0] + WRIST[1] - m.x) * m.data.width) / m.w), Math.round(((y - m.y) * m.data.height) / m.h)]
+    return col >= 0 && row >= 0 && col < m.data.width && row < m.data.height && m.data.data[(row * m.data.width + col) * 4 + 3] > 128
+  })
+  const end = art.y + art.h
+  if (!solid(end - 6)) return null
+  let y = end
+  while (y < 1040 && solid(y)) y += 2
+  return y < 1040 ? Math.min(44, y - end + art.h * 0.5) : 0
 }
 
 // Tall boots and trousers. Boots wide enough at the top go around the trousers,
@@ -585,14 +623,17 @@ function paintFigure(ctx, layers, worn, lookOf) {
   const cuts = Object.entries(layers).filter(([slot]) => slot !== 'hat').map(([, l]) => l?.art?.cut).filter(Boolean)
   const body = layers['avatar/body']
   const turn = worn.shoes && ITEMS.get(worn.shoes).turn
+  const outer = !him && layers.outer && ITEMS.get(worn.outer)
+  const sleeved = outer && wornOpen(outer, lookOf(worn.outer))
   let trimmed = null
-  if (cuts.length && body) {
+  if ((cuts.length || sleeved) && body) {
     trimmed = makeCanvas(CANVAS.w, CANVAS.h)
     const t = trimmed.getContext('2d')
     put(t, body.canvas, body)
     if (turn) turnFeet(t, body.canvas, body, turn)
     t.globalCompositeOperation = 'destination-out'
     for (const cut of cuts) put(t, cut.canvas, cut)
+    if (sleeved) t.fill(ARMS)
   }
   // His hair, pressed down under a hat.
   let pressed = null
@@ -606,8 +647,14 @@ function paintFigure(ctx, layers, worn, lookOf) {
     if (f) t.setTransform(f)
     put(t, cap.canvas, cap)
   }
+  const whole = layers
+  if (outer && (!outer.arms || sleeved)) {
+    layers = { ...layers }
+    for (const slot of ['top', 'dress']) if (layers[slot]) layers[slot] = underCoat(layers[slot], layers.outer)
+  }
   const boots = !him && layers.shoes && layers.bottom && bootFit(layers.shoes.art.main, layers.bottom.art.main)
   const order = boots?.around ? DRAW_ORDER.filter((s) => s !== 'shoes').flatMap((s) => (s === 'bottom' ? [s, 'shoes'] : s)) : DRAW_ORDER
+  const low = !him && layers.bracelet ? pushed(layers.bracelet.art.main, [whole.outer, whole.top, whole.dress]) : null
   for (const step of order) {
     if (step.startsWith('avatar/')) {
       if (step === 'avatar/head' && pressed) ctx.drawImage(pressed, 0, 0)
@@ -624,14 +671,16 @@ function paintFigure(ctx, layers, worn, lookOf) {
     }
     if ((part === 'tucked' && !tuck) || (part === 'over' && tuck)) continue
     // On a man a watch goes under the sleeve, and slides down until it shows.
-    if (slot === 'bracelet' && him !== (part === 'under')) continue
+    // On a woman it does so only when a sleeve reaches her wrist.
+    if (slot === 'bracelet' && (him || low !== null) !== (part === 'under')) continue
     // His belt sits on the trousers, so a top that hangs over them hides it.
     if (him && slot === 'belt' && worn.top && !tuck) continue
-    const slide = part === 'under' ? peek(layer.art.main, [layers.outer, layers.top]) : 0
+    const slide = part !== 'under' ? 0 : him ? peek(layer.art.main, [layers.outer, layers.top]) : low
+    const aslant = him ? 0 : slide * WRIST[0]
     const inside = him && slot === 'top' && layers.outer
     ctx.save()
     if (inside) ctx.clip(UNDER)
-    if (slide) ctx.translate(0, slide)
+    if (slide) ctx.translate(aslant, slide)
     if (boots && slot === (boots.around ? 'bottom' : 'shoes')) {
       const c = makeCanvas(CANVAS.w, CANVAS.h)
       const t = c.getContext('2d')
@@ -670,6 +719,11 @@ function paintFigure(ctx, layers, worn, lookOf) {
         t.globalCompositeOperation = 'destination-out'
         put(t, aside.canvas, aside)
       }
+      if (slot === 'top' && layers.vest && !wornOpen(ITEMS.get(worn.vest), lookOf(worn.vest))) {
+        // A vest holds the shirt in at the waist.
+        t.globalCompositeOperation = 'destination-out'
+        t.fill(WAIST)
+      }
       castShadow(ctx, layer.art, c, { x: 0, y: 0, w: CANVAS.w, h: CANVAS.h }, SHADOWS.top)
       ctx.drawImage(c, 0, 0)
     } else {
@@ -698,7 +752,7 @@ function paintFigure(ctx, layers, worn, lookOf) {
       ctx.drawImage(trimmed ?? body.canvas, ...(trimmed ? [0, 0] : [body.x, body.y, body.w, body.h]))
     }
     ctx.restore()
-    hits.unshift({ id: worn[slot], art: slide ? { ...layer.art.main, y: layer.art.main.y + slide } : layer.art.main, fit: headFit(layers.who, ITEMS.get(worn[slot])) })
+    hits.unshift({ id: worn[slot], art: slide ? { ...layer.art.main, x: layer.art.main.x + aslant, y: layer.art.main.y + slide } : whole[slot].art.main, fit: headFit(layers.who, ITEMS.get(worn[slot])) })
   }
   return hits
 }
@@ -728,7 +782,7 @@ export function itemAt(x, y) {
 
 /** Draws one item, centred, into a thumbnail canvas. */
 export async function drawThumb(canvas, item, look) {
-  const key = (canvas.dataset.key = `${item.id}|${look.color}|${look.shade}|${look.fabric}|${look.print}`)
+  const key = (canvas.dataset.key = `${item.id}|${look.color}|${look.shade}|${look.fabric}|${look.print}|${wornOpen(item, look)}`)
   const layer = await dressed(item, look, true)
   if (canvas.dataset.key !== key) return
   canvas.parentElement?.classList.toggle('empty', !layer)
@@ -813,7 +867,7 @@ export async function pieceCanvas(item, look, sx, sy = sx, onShelf = true) {
   return c
 }
 
-const HANGS = new Set(['top', 'bottom', 'dress', 'outer', 'legwear'])
+const HANGS = new Set(['top', 'vest', 'bottom', 'dress', 'outer', 'legwear'])
 /** How big an item is on the closet rail. */
 export async function railSize(item) {
   const { scale, squash, step, hats } = ROOM.rail

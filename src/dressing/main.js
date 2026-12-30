@@ -3,7 +3,7 @@ import './style.css'
 import { CANVAS, CHARACTERS, CLOSET, CLOSET_MEN, CONFLICTS, DECOR, decorParts, FABRICS, FIGURE, FIRST_CLOSET, FIRST_CLOSET_MEN, FIRST_HATS, fits, HAIR, HAIR_COLORS, HOUSE, isHim, ITEMS, NEW_MEN, OUTFITS, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, STARTER, STARTER_MEN } from './catalog.js'
 import * as sound from './sound.js'
 import { drawAvatar, drawFace, drawOutfit, drawThumb, itemAt, itemBox, plainDecor, warm } from './art.js'
-import { colorName, css } from './color.js'
+import { colorName, css, potOf } from './color.js'
 import { CHALLENGES } from './challenges.js'
 import { deliver, hasLook, HERO, howOf, isDesigner, isHouse, isOpen, level, LEVELS, lookWorn, named, next, record, tagOf } from './designer.js'
 import { createArc } from './arc.js'
@@ -105,10 +105,59 @@ function restore() {
 }
 let saveTimer
 function save() {
+  noteStep()
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
     try { localStorage.setItem(KEY, JSON.stringify({ ...state, ...(game ? game.stash : { worn: home ? state.worn : keptOutfit() }) })) } catch { /* playing without saving is fine */ }
   }, 150)
+}
+
+/* ---------- undo ---------- */
+
+// Every change to the look ends in save(), so that is where steps are noted: what
+// she wears, the colors, and who she is. Going from room to room starts afresh.
+let steps = []
+let now = ''
+let sliding = false // a slide along the shades is one step, however long it is
+const stepNow = () => JSON.stringify({ person: person(), me: state.me, meHim: state.meHim, worn: state.worn, looks: state.looks, kept, recolored })
+function noteStep() {
+  if (sliding) return
+  const next = stepNow()
+  if (next === now) return
+  steps = [...steps.slice(-39), now]
+  now = next
+  $('undo').hidden = false
+}
+function forget() {
+  steps = []
+  now = stepNow()
+  $('undo').hidden = true
+}
+function undo() {
+  if (!steps.length) return
+  const was = state.looks
+  now = steps.pop()
+  const { person: who, ...rest } = JSON.parse(now)
+  ;({ kept, recolored } = rest)
+  Object.assign(state, who, { me: rest.me, meHim: rest.meHim, worn: rest.worn, looks: rest.looks })
+  $('undo').hidden = !steps.length
+  hideTip(false)
+  palette.clear()
+  if (editing && !isWorn(editing)) closeEditor()
+  if (editing) {
+    refreshEditor()
+    fabrics.set(ITEMS.get(editing).fabrics.indexOf(lookOf(editing).fabric))
+  }
+  sound.play('off')
+  changed()
+  renderMe()
+  // The pictures in the store wear the colors too.
+  for (const c of grid.querySelectorAll('[data-id] canvas')) {
+    const { id } = c.closest('[data-id]').dataset
+    if (JSON.stringify(was[id]) !== JSON.stringify(state.looks[id])) drawThumb(c, ITEMS.get(id), lookOf(id))
+  }
+  if (home) closetRoom.render()
+  say('Undone')
 }
 
 /* ---------- camera ---------- */
@@ -122,6 +171,7 @@ async function aim() {
   if (mine !== shot) return
   const W = room.clientWidth
   const H = room.clientHeight
+  room.style.setProperty('--bar', `${$('bar').offsetHeight}px`)
   // Panels may still be sliding, so use where they will end up.
   const bottom = id ? H - editor.offsetHeight + 14 : panel ? H - sheet.offsetHeight : home ? H - $('bar').offsetHeight + 2 : H * (closet.classList.contains('tall') ? 0.24 : 0.55)
   const [w, h] = [ROOM.w, ROOM.h]
@@ -363,6 +413,7 @@ function cross(side) {
   TABS = DEPARTMENTS[+side]
   chooseTab(Math.max(0, TABS.findIndex((c) => c.name === name)))
   changed()
+  forget()
   renderMe()
   if (home) closetRoom.render()
 }
@@ -446,7 +497,7 @@ function withItem(worn, id) {
   return next
 }
 // Heard when a piece goes on. The outfit is whole with shoes and a dress, or with a top and a bottom.
-const isWhole = (w) => !!(w.shoes && (w.dress || (w.top && w.bottom)))
+const isWhole = (w) => !!(w.shoes && (w.dress || ((w.top || w.vest) && w.bottom)))
 let whole = false
 function hear(id) {
   const now = isWhole(state.worn)
@@ -500,7 +551,7 @@ function flick(y, id, by) {
     const i = cast.findIndex((c) => c.id === state.who)
     return become(cast[(i + by + cast.length) % cast.length].id)
   }
-  const slot = id ? ITEMS.get(id).slot : y < FIGURE.waist ? 'top' : y < FIGURE.ankle ? 'bottom' : 'shoes'
+  const slot = id && ITEMS.get(id).slot !== 'vest' ? ITEMS.get(id).slot : y < FIGURE.waist ? 'top' : y < FIGURE.ankle ? 'bottom' : 'shoes'
   const all = [...ITEMS.values()].filter((it) => it.slot === slot && isOpen(it.id) && fits(it.id, him())).map((it) => it.id)
   const at = all.indexOf(state.worn[slot])
   putOn(all[at < 0 ? 0 : (at + by + all.length) % all.length], false)
@@ -553,13 +604,16 @@ function hideTip(learned) {
 
 /* ---------- edit panel ---------- */
 
-const palette = createPalette($('palette'), (color) => restyle({ color }))
+const palette = createPalette($('palette'), (paint) => restyle(paint), (words) => {
+  $('mixed').firstElementChild.textContent = words || 'Tap colors to mix them'
+  $('mix-clear').hidden = !words
+})
 const fabrics = createArc($('fabrics'), { onPick: (i) => restyle({ fabric: ITEMS.get(editing).fabrics[i] }) })
 $('prints').innerHTML = Object.entries(PRINTS).map(([id, p]) => `<button type="button" data-print="${id}"><i style="${id === 'plain' ? '' : `background-image:url(${import.meta.env.BASE_URL}wardrobe/prints/${id}.png)`}"></i><span>${p.name}</span></button>`).join('')
 const SHADES = ['lightest', 'light', 'medium', 'dark', 'darkest']
 // The shade slider rides a shallow arc: height of the curve at 0..1 across.
-const arcY = (t) => 12 + 22 * (2 * t - 1) ** 2
-for (const p of room.querySelectorAll('#shade-arc path')) p.setAttribute('d', `M14 ${arcY(0)}Q110 ${2 * arcY(0.5) - arcY(0)} 206 ${arcY(1)}`)
+const arcY = (t) => 16 + 22 * (2 * t - 1) ** 2
+for (const p of room.querySelectorAll('#shade-arc path')) p.setAttribute('d', `M20 ${arcY(0)}Q150 ${2 * arcY(0.5) - arcY(0)} 280 ${arcY(1)}`)
 const shade = $('shade')
 
 function restyle(patch) {
@@ -592,16 +646,18 @@ function refreshEditor() {
   const it = ITEMS.get(editing)
   const look = lookOf(editing)
   $('ed-name').textContent = it.name
-  const show = it.printable ? mode : 'color'
-  $('ed-color').textContent = it.ways ? it.ways.find(([, c, s]) => c === look.color && s === look.shade)?.[0] ?? '' : colorName(look.color)
+  const show = it.ways || (mode === 'print' && !it.printable) ? 'color' : mode
+  $('ed-color').textContent = it.ways ? it.ways.find(([, c, s]) => c === look.color && s === look.shade)?.[0] ?? '' : colorName(potOf(look.color, look.shade))
   $('ways').hidden = $('ways-note').hidden = !it.ways
   $('shade-arc').hidden = !!it.ways
   if (it.ways) $('ways').innerHTML = it.ways.map(([name, c, s]) => `<button type="button" data-way="${c} ${s}" aria-label="${name}" aria-pressed="${c === look.color && s === look.shade}" style="--way:${css(c, s)}"></button>`).join('')
   $('ed-color').hidden = show !== 'color'
-  palette.set(look.color, look.shade)
-  $('palette').hidden = show !== 'color' || !!it.ways
+  palette.set(look.color, look.shade, show === 'mix')
+  $('palette').hidden = show === 'print' || !!it.ways
+  $('mixed').hidden = show !== 'mix'
   $('prints').hidden = show !== 'print'
-  $('modes').hidden = !it.printable
+  $('modes').hidden = !!it.ways
+  $('modes').lastElementChild.hidden = !it.printable
   for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.mode === show)
   // Print samples sit on the garment's own color.
   $('prints').style.setProperty('--cloth', css(look.color, look.shade))
@@ -612,12 +668,18 @@ function refreshEditor() {
   $('shade-name').textContent = word
   $('shades').innerHTML = [0, 20, 40, 60, 80, 100].map((s) => `<stop offset="${s}%" stop-color="${css(look.color, s)}"/>`).join('')
   const knob = room.querySelector('#shade-arc circle')
-  knob.setAttribute('cx', 14 + 1.92 * look.shade)
+  knob.setAttribute('cx', 20 + 2.6 * look.shade)
   knob.setAttribute('cy', arcY(look.shade / 100))
-  $('tuck').hidden = !it.tuck
+  $('tuck').hidden = !it.tuck && !it.opens
+  $('tuck').setAttribute('aria-label', it.opens ? 'How it is worn' : 'How the top sits')
+  const ways = it.opens ?? ['Tuck in', 'Wear over']
+  for (const [i, b] of [...$('tuck').children].entries()) {
+    b.textContent = ways[i]
+    b.dataset.over = +(it.opens ? !!i !== !!it.over : i)
+  }
   for (const b of $('tuck').children) {
     b.setAttribute('aria-pressed', look.over === (b.dataset.over === '1'))
-    b.disabled = !state.worn.bottom
+    b.disabled = !it.opens && !state.worn.bottom
   }
 }
 
@@ -625,6 +687,7 @@ function openEditor(id, from) {
   hideTip(true)
   if (!editing) opener = from
   editing = id
+  palette.clear()
   $('fabrics').innerHTML = ITEMS.get(id).fabrics.map((f) => `<span class="pill" data-name="${FABRICS[f].name}">${FABRICS[f].name}</span>`).join('')
   layoutArcs()
   refreshEditor()
@@ -690,6 +753,7 @@ function goShopping(slot, rack) {
   before = { ...state.worn }
   kept = null
   recolored = {}
+  forget()
   room.classList.remove('home', 'open')
   settleFocus()
   const named = TABS.findIndex((c) => c.name === rack)
@@ -714,6 +778,7 @@ function leaveStore(keep) {
   recolored = {}
   kept = null
   changed()
+  forget()
   goHome()
   $('store').focus({ preventScroll: true })
   if (keep && shut) deck.play(hero)
@@ -782,6 +847,7 @@ function startDressing({ challenge, weather, seconds, asks, change }, card, gues
   $('clock').textContent = seconds ? '' : 'Brief'
   chooseTab(1)
   changed()
+  forget()
   tick()
 }
 // The requests with a check mark for each one that is done, and the weather.
@@ -814,7 +880,7 @@ function tick() {
   if (!game?.clock) return
   const now = performance.now()
   // The clock waits while the brief is open or the page is out of sight.
-  if (!deck.open && !document.hidden) {
+  if (!deck.open && !$('late').open && !document.hidden) {
     const was = Math.ceil(game.left)
     game.left -= Math.min(1, (now - game.last) / 1000)
     const is = Math.ceil(game.left)
@@ -826,8 +892,32 @@ function tick() {
   const left = Math.max(0, Math.ceil(game.left))
   $('clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
   $('brief').classList.toggle('hurry', left <= 30)
-  if (!left) stopDressing(true)
+  if (!left && !$('late').open) timeUp()
 }
+// Nobody loses a look to the clock: a little more time costs a few points.
+const MORE = { seconds: 30, points: 5 }
+function timeUp() {
+  const dressed = Object.keys(state.worn).length > 0
+  sound.play('up')
+  $('news').hidden = true
+  $('late-words').textContent = isWhole(state.worn) ? 'Are you happy with your look?' : dressed ? 'Your look is not finished yet.' : 'There is nothing on yet.'
+  $('late-more').lastElementChild.textContent = `${MORE.seconds} more seconds, ${MORE.points} points off`
+  $('late-go').textContent = dressed ? 'Compete now' : 'Stop here'
+  $('late-save').replaceChildren(...(dressed ? [deck.saver(makeCard(person(), state.worn, lookOf, nameFor(game.challenge)), 'quiet', 'me')] : []))
+  $('late').showModal()
+  $('late-title').focus()
+}
+$('late').addEventListener('cancel', (e) => e.preventDefault())
+$('late-more').addEventListener('click', () => {
+  $('late').close()
+  if (!game) return
+  game.left = MORE.seconds
+  game.cost = (game.cost ?? 0) + MORE.points
+  game.last = performance.now()
+  tick()
+  say(`${MORE.seconds} more seconds`)
+})
+$('late-go').addEventListener('click', () => { $('late').close(); stopDressing(true) })
 /** Shows the result, or with quit just goes back to the closet. */
 function stopDressing(late, quit = false) {
   if (!game) return
@@ -835,7 +925,8 @@ function stopDressing(late, quit = false) {
   const card = makeCard(person(), state.worn, lookOf, nameFor(game.challenge))
   Object.assign(state, game.stash)
   const { back } = game
-  const spare = game.clock ? Math.max(0, Math.floor(game.left)) : 0
+  const { cost = 0 } = game
+  const spare = game.clock && !cost ? Math.max(0, Math.floor(game.left)) : 0
   game = null
   $('news').hidden = true
   room.classList.remove('challenge', 'guest')
@@ -847,7 +938,8 @@ function stopDressing(late, quit = false) {
   goHome()
   renderMe()
   if (back !== null) cross(back)
-  if (!quit) deck.result(card, late, spare)
+  forget()
+  if (!quit) deck.result(card, late, spare, cost)
 }
 
 /* ---------- designer looks ---------- */
@@ -1108,6 +1200,7 @@ chips.addEventListener('click', (e) => {
 $('modes').addEventListener('click', (e) => {
   if (!e.target.dataset.mode) return
   mode = e.target.dataset.mode
+  palette.clear()
   refreshEditor()
 })
 $('prints').addEventListener('click', (e) => {
@@ -1121,8 +1214,31 @@ $('ways').addEventListener('click', (e) => {
   restyle({ color, shade: +s })
   $('ways').querySelector('[aria-pressed="true"]').focus({ preventScroll: true })
 })
+$('mix-clear').addEventListener('click', () => { palette.clear(); $('ed-name').focus({ preventScroll: true }) })
+$('undo').addEventListener('click', undo)
 shade.addEventListener('change', () => sound.play('paint'))
 shade.addEventListener('input', () => restyle({ shade: +shade.value }))
+// Some phones move a slider only by its handle, so a finger anywhere on it is followed here.
+const slide = (e) => {
+  const box = shade.getBoundingClientRect()
+  const to = Math.round(Math.min(100, Math.max(0, ((((e.clientX - box.left) / box.width) * 300 - 20) / 260) * 100)))
+  if (to !== +shade.value) restyle({ shade: to })
+}
+shade.addEventListener('pointerdown', (e) => {
+  if (e.button > 0 || !e.isPrimary) return
+  e.preventDefault()
+  sliding = true
+  shade.setPointerCapture(e.pointerId)
+  slide(e)
+})
+shade.addEventListener('pointermove', (e) => sliding && slide(e))
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) shade.addEventListener(type, () => {
+  if (!sliding) return
+  sliding = false
+  sound.play('paint')
+  save()
+})
+shade.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false })
 $('tuck').addEventListener('click', (e) => e.target.dataset.over && restyle({ over: e.target.dataset.over === '1' }))
 $('done').addEventListener('click', closeEditor)
 $('off').addEventListener('click', () => {
@@ -1137,6 +1253,7 @@ $('off').addEventListener('click', () => {
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || deck.open || maker.isOpen) return
   e.preventDefault() // or the same key would close the brief again
+  if ($('late').open) return // that needs an answer
   editing ? closeEditor() : panel ? closeSheet() : game ? deck.brief() : home || leaveStore(false)
 })
 
@@ -1182,6 +1299,7 @@ const resized = new ResizeObserver(() => {
 restore()
 TABS = DEPARTMENTS[+him()]
 receive()
+forget()
 decorateCards(state.decor, state.decorHim)
 renderTabs()
 renderChips()

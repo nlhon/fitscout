@@ -21,6 +21,7 @@ export const DRAW_ORDER = [
   'bottom',
   'dress',
   'top.over',
+  'vest',
   'belt',
   'necklace',
   'outer',
@@ -196,7 +197,7 @@ export const PRINTS = {
 }
 
 // Head to toe, for the rail of worn items.
-export const RAIL_ORDER = ['hat', 'glasses', 'necklace', 'scarf', 'outer', 'top', 'dress', 'belt', 'bottom', 'legwear', 'shoes', 'gloves', 'bracelet', 'bag']
+export const RAIL_ORDER = ['hat', 'glasses', 'necklace', 'scarf', 'outer', 'vest', 'top', 'dress', 'belt', 'bottom', 'legwear', 'shoes', 'gloves', 'bracelet', 'bag']
 
 // Putting on the first takes off the others.
 export const CONFLICTS = { dress: ['top', 'bottom'], top: ['dress'], bottom: ['dress'] }
@@ -232,6 +233,10 @@ const item = (id, name, fabrics, color, shade, flags = {}) => ({ id, name, fabri
 const D = { detail: true }
 const B = { back: true }
 const T = { tuck: true }
+// Has a second set of drawings, .open and .open.back, for wearing it open.
+const O = { opens: ['Closed', 'Open'] }
+/** A look keeps this in `over`, which a piece that opens has no other use for. */
+export const wornOpen = (it, look) => !!it.opens && !!look.over !== !!it.over
 // Cut from a painted picture, which has its own light: the added light stays low.
 const P = { painted: true }
 // House of Nova: painted too, and sold in a few set colors, so that the design
@@ -275,9 +280,12 @@ export const CLOSET = [
     { name: 'Knits', slot: 'top', items: [
       nova('rib-hoodie', 'Oversized rib hoodie', 'knit', 'Cream Honey Black', { ...T, over: true }),
       nova('slash-sweater', 'Slashed sweater', 'knit', 'Honey Cream Camel', { ...T, over: true, bare: true }),
-      nova('zip-vest', 'Zip knit vest', 'knit', 'Cream Camel Black', { ...T, over: true, bare: true }),
       item('crew-sweater', 'Crew sweater', WARM, 'Tomato', 48, T),
       item('turtleneck', 'Turtleneck', WARM, 'Grey', 88, T),
+    ] },
+    // Over a shirt or a dress, or on its own as a top.
+    { name: 'Vests', slot: 'vest', items: [
+      nova('zip-vest', 'Zip knit vest', 'knit', 'Cream Camel Black', { over: true, bare: true, ...O }),
     ] },
     { name: 'Tanks', slot: 'top', items: [
       item('ribbed-tank', 'Ribbed tank', ['cotton', 'knit', 'silk'], 'Stone', 12, T),
@@ -334,14 +342,15 @@ export const CLOSET = [
   ] },
   { name: 'Outerwear', groups: [
     { name: 'Jackets', slot: 'outer', items: [
-      nova('bubble-boucle', 'Bubble-sleeve bouclé', 'wool', 'Ecru Camel Black'),
-      nova('quilt-puffer', 'Quilted knit puffer', 'cotton', 'Ecru White Camel'),
-      nova('bubble-navy', 'Bubble-sleeve jacket', 'wool', 'Navy Black Burgundy'),
-      nova('gloss-puffer', 'Gloss puffer', 'silk', 'Ruby Black Navy'),
-      nova('stripe-puffer', 'Ribbed-band puffer', 'cotton', 'Bark Black Burgundy'),
-      nova('braid-jacket', 'Braided jacket', 'wool', 'Ruby Cream Black'),
-      item('puffer-vest', 'Hooded puffer vest', ['cotton', 'silk', 'leather'], 'Camel', 8, { ...D, ...B, ...P }),
-      item('rib-capelet', 'Ribbed capelet', ['knit', 'wool', 'leather'], 'Cocoa', 70, { ...D, ...B, ...P }),
+      nova('bubble-boucle', 'Bubble-sleeve bouclé', 'wool', 'Ecru Camel Black', O),
+      nova('quilt-puffer', 'Quilted knit puffer', 'cotton', 'Ecru White Camel', O),
+      nova('bubble-navy', 'Bubble-sleeve jacket', 'wool', 'Navy Black Burgundy', O),
+      nova('gloss-puffer', 'Gloss puffer', 'silk', 'Ruby Black Navy', O),
+      nova('stripe-puffer', 'Ribbed-band puffer', 'cotton', 'Bark Black Burgundy', O),
+      nova('braid-jacket', 'Braided jacket', 'wool', 'Ruby Cream Black', O),
+      item('puffer-vest', 'Hooded puffer vest', ['cotton', 'silk', 'leather'], 'Camel', 8, { ...D, ...B, ...P, arms: true }),
+      item('rib-capelet', 'Ribbed capelet', ['knit', 'wool', 'leather'], 'Cocoa', 70, { ...D, ...B, ...P, arms: true }),
+      item('teddy-crop', 'Cropped teddy jacket', ['wool', 'cotton'], 'Grey', 6, { ...B, ...P }),
       item('crop-jacket', 'Crop jacket', ['denim', 'leather', 'cotton'], 'Slate', 46, { ...D, ...B }),
       item('bomber', 'Bomber', ['silk', 'cotton', 'leather'], 'Olive', 70, { ...D, ...B }),
       item('faux-fur', 'Faux fur jacket', ['wool', 'knit'], 'Pink', 34, B),
@@ -352,10 +361,10 @@ export const CLOSET = [
       item('power-blazer', 'Power blazer', COAT, 'Red', 56, { ...D, ...B }),
     ] },
     { name: 'Coats', slot: 'outer', items: [
-      nova('ombre-coat', 'Ombré train coat', 'wool', 'Red Camel Cream', B),
-      nova('hooded-cape', 'Hooded knit cape', 'wool', 'Cream Camel Black', B),
-      nova('vinyl-coat', 'Piped vinyl coat', 'leather', 'Black Burgundy Navy', { ...D, ...B }),
-      nova('lace-duster', 'Open-knit duster', 'knit', 'Cream Camel Black', B),
+      nova('ombre-coat', 'Ombré train coat', 'wool', 'Red Camel Cream', { ...B, ...O }),
+      nova('hooded-cape', 'Hooded knit cape', 'wool', 'Cream Camel Black', { ...B, ...O }),
+      nova('vinyl-coat', 'Piped vinyl coat', 'leather', 'Black Burgundy Navy', { ...D, ...B, ...O }),
+      nova('lace-duster', 'Open-knit duster', 'knit', 'Cream Camel Black', { ...B, ...O, opens: ['Off shoulders', 'On shoulders'], arms: true }),
       nova('braid-poncho', 'Braided poncho', 'wool', 'Camel Cream Burgundy', B),
       item('quilted-coat', 'Quilted gown coat', ['silk', 'leather', 'cotton'], 'Blush', 82, { ...D, ...B, ...P }),
       item('cape-trench', 'Cape trench', ['cotton', 'wool', 'leather'], 'Camel', 32, { ...D, ...B, ...P }),
@@ -429,8 +438,8 @@ export const CLOSET = [
       item('pendant', 'Pendant', METAL, 'Teal', 50),
     ] },
     { name: 'Bracelets', slot: 'bracelet', items: [
-      item('bangle-stack', 'Stacked bangles', METAL, 'Gold', 46),
-      item('sculpted-cuff', 'Sculpted cuffs', METAL, 'Grey', 28),
+      item('bangle-stack', 'Stacked bangles', METAL, 'Gold', 46, P),
+      item('sculpted-cuff', 'Sculpted cuff', METAL, 'Grey', 28, P),
     ] },
     { name: 'Hats', slot: 'hat', items: [
       nova('sun-hat', 'Sweeping sun hat', 'linen', 'Cream Camel Black'),
@@ -588,7 +597,7 @@ export const CLOSET_MEN = [
     // The same hats and glasses as in the women's department.
     { name: 'Hats', slot: 'hat', items: [
       man('stitch-cap', 'Stitched cap', ['cotton', 'leather', 'wool'], 'mix:17.5,0.006,0.297', LEFT),
-      man('rib-beanie', 'Ribbed beanie', ['knit', 'wool'], 'mix:74.7,0.027,0.888', LEFT),
+      man('rib-beanie', 'Ribbed beanie', ['knit', 'wool'], 'mix:74.7,0.027,0.888', { ...LEFT, sits: [-10, 0.9] }),
       man('newsboy-cap', 'Newsboy cap', ['wool', 'cotton', 'linen'], 'mix:12.3,0.068,0.294', LEFT),
       man('felt-fedora', 'Felt fedora', ['wool', 'cotton'], 'mix:345.4,0.003,0.296', { ...LEFT, ...D }),
       ...shared('ball-cap', 'bucket-hat', 'beret', 'wide-brim-hat'),
@@ -665,7 +674,7 @@ export const FIRST_CLOSET = [...STARTER, 'boxy-tee', 'button-shirt', 'wrap-blous
 // What can hang on the closet rail, one name at a time.
 // spare: also the bags that do not fit on their shelf.
 export const RACKS = [
-  { name: 'Tops', slots: ['top'] },
+  { name: 'Tops', slots: ['top', 'vest'] },
   { name: 'Bottoms', slots: ['bottom'] },
   { name: 'Dresses', slots: ['dress'] },
   { name: 'Coats', slots: ['outer'] },

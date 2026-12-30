@@ -143,9 +143,9 @@ export function createParty(ui, hooks) {
     view.classList.add('mid')
   }
   /** Someone is dressed. */
-  function done(card, late) {
+  function done(card, late, cost = 0) {
     const r = round()
-    r.looks[party.up] = { card, late }
+    r.looks[party.up] = { card, late, cost }
     if (late) hear('up')
     go(r.looks.filter(Boolean).length < party.people.length ? pass : vote)
     if (late) say('Time is up.', true)
@@ -182,7 +182,7 @@ export function createParty(ui, hooks) {
 
   // What everyone got in a round. Nobody gets the bonus for new pieces here.
   const points = (r) => (r.marks ??= r.looks.map(({ card }) => judge(card, r.game.challenge, r.game.weather, [], r.game.asks)))
-    .map((j, i) => j.total + (r.favorite === i ? FAVORITE : 0))
+    .map((j, i) => Math.max(0, j.total - r.looks[i].cost) + (r.favorite === i ? FAVORITE : 0))
   const totals = () => party.rounds.map(points).reduce((a, b) => a.map((n, i) => n + b[i]))
   const leaders = (all) => all.map((n, i) => [n, i]).filter(([n]) => n === Math.max(...all)).map(([, i]) => i)
   const outcome = (who, rest) => (who.length > 1 ? `${list(who.map(player))} tie` : `${player(who[0])} wins${rest}`)
@@ -233,10 +233,10 @@ export function createParty(ui, hooks) {
 
   // One look in the stylist's words: a short comment, and everything else on a tap.
   function talk(r, i, got, sum) {
-    const { card, late } = r.looks[i]
+    const { card, late, cost } = r.looks[i]
     const j = r.marks[i]
     const box = div('talk', div('talk-head', circle(party.people[i]), div('', strong(`${player(i)}, ${got} points`),
-      ...(r.favorite === i ? [text(`${FAVORITE} of them as the crowd favorite`, 'hint')] : []), ...(sum === null ? [] : [text(`${sum} in total`, 'hint')]))))
+      ...(r.favorite === i ? [text(`${FAVORITE} of them as the crowd favorite`, 'hint')] : []), ...(cost ? [text(`${cost} off for extra time`, 'hint')] : []), ...(sum === null ? [] : [text(`${sum} in total`, 'hint')]))))
     if (!Object.keys(card.worn).length) {
       box.append(text(`${late ? 'Time ran out before there was an outfit' : 'There is no outfit to talk about yet'}. Next round, start with one piece you love, and build everything else around it.`))
       return box
