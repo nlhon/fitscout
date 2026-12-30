@@ -542,6 +542,12 @@ canvas { display: block; }
 .floor > i { position: absolute; border-radius: 50%; background: radial-gradient(rgb(255 226 150 / 0.75), rgb(255 190 90 / 0.22) 40%, #0000 70%); animation: glimmer 3s ease-in-out infinite; }
 @keyframes glimmer { 0%, 100% { opacity: 0.25; } 45% { opacity: 0.95; } 60% { opacity: 0.6; } }
 .paper { z-index: 5; pointer-events: none; }
+/* While people walk, walk.js draws them all here, in front of their shadows. */
+.floor > .runway { z-index: 5000; pointer-events: none; opacity: 0; }
+.walking .actor .body { visibility: hidden; }
+.floor > .flash { z-index: 1; width: 150px; height: 150px; margin: -75px; opacity: 0; background: radial-gradient(#fff, rgb(235 242 255 / 0.55) 18%, #0000 68%); animation: none; }
+.place > .spot { z-index: 4; pointer-events: none; background: radial-gradient(400px 900px at var(--x) 960px, rgb(255 240 205 / 0.14), #0000 62%, rgb(6 2 8 / 0.36)); animation: fade-in 0.6s; }
+@keyframes fade-in { from { opacity: 0; } }
 .actor { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
 .actor .body { position: absolute; left: 0; top: 0; width: 1000px; height: 2240px; }
 .actor .shade { position: absolute; left: -290px; top: -38px; width: 580px; height: 76px; border-radius: 50%; background: radial-gradient(closest-side, rgb(50 20 30 / 0.5), rgb(50 20 30 / 0)); }

@@ -2,13 +2,15 @@
 // scores count up one mark at a time, and then the place reacts. A tap goes on to the
 // next part, and Skip to the result. It says nothing about the outcome before the end.
 import { createAlive } from './alive.js'
-import { drawActor, makeCanvas, scenePicture } from './art.js'
+import { drawActor, drawParts, makeCanvas, scenePicture } from './art.js'
 import { CANVAS } from './catalog.js'
 import { picture } from './cards.js'
 import { PLACE, SCENES } from './scenes.js'
 import { play as hear } from './sound.js'
+import { createRunway, poseAt } from './walk.js'
 
 const SIZE = 0.56 // how large the figure's canvas is up front
+const STRIDE = 78 // how far a foot goes ahead, in the units of the figure's canvas
 const BEAT = 780 // milliseconds for each mark
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const smooth = (t) => t * t * (3 - 2 * t)
@@ -23,6 +25,7 @@ export const readyScene = (id) => { if (hasScene(id)) scenePicture(SCENES[id].fi
 export function createScenes(dialog, { div, text, strong, button, face }) {
   let on = null // the scene that is running
   let lead = null // the one figure that breathes, blinks and tilts its head
+  let runway // draws people while they walk; null where that cannot be done
   dialog.addEventListener('cancel', (e) => { if (on) { e.preventDefault(); on.skip() } })
   dialog.addEventListener('close', () => on?.skip())
 
@@ -48,6 +51,8 @@ export function createScenes(dialog, { div, text, strong, button, face }) {
     const skip = button('Skip', () => scene.skip(), 'scene-skip')
     const root = div('scene', place, dim, cards, bar, skip)
     const actors = []
+    if (runway === undefined || runway?.lost) runway = createRunway(Object.assign(makeCanvas(8, 8), { className: 'runway' }))
+    let walking = false
     let over = false
     let rush = false
     let since = performance.now()
@@ -56,7 +61,37 @@ export function createScenes(dialog, { div, text, strong, button, face }) {
       const { clientWidth: w, clientHeight: h } = root
       const k = Math.max(w / PLACE.w, h / PLACE.h)
       // The floor always stays in view; what is too much goes at the top and the sides.
+      if (runway) {
+        const sharp = Math.min(1.7, k * (window.devicePixelRatio || 1))
+        Object.assign(runway.canvas, { width: Math.round(PLACE.w * sharp), height: Math.round(PLACE.h * sharp) })
+      }
       place.style.transform = `translate(${(w - PLACE.w * k) / 2}px, ${h - PLACE.h * k}px) scale(${k})`
+    }
+    const scale = (y) => ((y - spec.far) / (spec.near - spec.far)) * SIZE
+    /** From now on people are drawn on the runway, until rest(). */
+    function onRunway() {
+      if (!runway || walking) return
+      walking = true
+      const draw = () => {
+        if (!walking) return
+        runway.clear(PLACE)
+        for (const a of actors.filter((a) => a.model && !a.el.hidden).sort((a, b) => a.at.y - b.at.y)) {
+          const s = scale(a.at.y)
+          runway.draw(a.model, poseAt(a.model.g, a.phase, a.much, a.stride, a.pose), [a.at.x - 500 * s, a.at.y - a.foot * s, s], a)
+        }
+        if (!over) requestAnimationFrame(draw)
+      }
+      draw()
+      runway.canvas.style.opacity = 1
+      root.classList.add('walking')
+    }
+    /** Everyone stands, so the painted figures take over again. */
+    async function rest() {
+      if (!walking) return
+      root.classList.remove('walking')
+      await play(170, (t) => { runway.canvas.style.opacity = 1 - t })
+      walking = false
+      if (lead) lead.busy = true
     }
     /** Runs frame(0 to 1) for this long. A tap jumps to its end. */
     const play = (ms, frame = () => {}) => new Promise((done) => {
@@ -74,9 +109,8 @@ export function createScenes(dialog, { div, text, strong, button, face }) {
 
     function put(actor, to) {
       const { x, y, lift = 0, lean = 0, squash = 0 } = Object.assign(actor.at, { lift: 0, lean: 0, squash: 0 }, to)
-      const k = (y - spec.far) / (spec.near - spec.far)
       actor.el.style.zIndex = Math.round(y)
-      actor.el.style.transform = `translate(${x}px, ${y}px) scale(${k * SIZE})`
+      actor.el.style.transform = `translate(${x}px, ${y}px) scale(${scale(y)})`
       actor.body.style.transform = `translate(-500px, ${-actor.foot - lift}px) rotate(${lean}deg) scaleY(${1 - squash})`
       actor.shade.style.opacity = 1 - Math.min(0.6, lift / 260)
     }
@@ -89,16 +123,70 @@ export function createScenes(dialog, { div, text, strong, button, face }) {
       const foot = await drawActor(still, card, card.worn, (it) => card.looks[it], alive?.living)
       const body = alive?.el ?? div('body', still)
       const shade = div('shade')
-      const actor = { card, body, shade, foot, el: div('actor', shade, body), at: { x: 470, y: spec.back } }
+      const actor = { card, body, shade, foot, el: div('actor', shade, body), at: { x: 470, y: PLACE.h }, phase: 0.05, much: 0, stride: 0, pose: 0, closed: 0, seen: 1 }
+      if (runway) actor.model = runway.model(await drawParts(card, card.worn, (it) => card.looks[it]))
       body.style.transformOrigin = `500px ${foot}px`
       actor.el.hidden = true
       actors.push(actor)
       floor.append(actor.el)
-      if (alive) { alive.busy = true; alive.living.wake() }
+      if (alive) { alive.busy = !runway; alive.living.wake() }
       return actor
     }
-    /** Walks to a place on the floor. */
-    async function walk(actor, to, ms) {
+    /** How far back someone starts to be there in this many steps. */
+    const back = (y, steps) => spec.far + 1 / (1 / (y - spec.far) + (steps * 2 * STRIDE * SIZE) / ((spec.near - spec.far) * (y - spec.far)))
+    /** Walks to a place on the floor like a model. coming: is walking already. */
+    async function stride(actor, to, coming) {
+      const from = { ...actor.at }
+      const [a, b] = [1 / (from.y - spec.far), 1 / (to.y - spec.far)]
+      const room = (spec.near - spec.far) / (2 * SIZE)
+      const reach = Math.max(from.y, to.y) - spec.far
+      const steps = Math.max(1, Math.round((Math.abs(a - b) * room * reach) / STRIDE), Math.round(Math.abs(to.x - from.x) / 110))
+      const ms = steps * actor.model.g.pace * 1000
+      const way = a >= b ? 1 : -1 // or backwards
+      const began = actor.phase
+      actor.el.hidden = false
+      let heard = 0
+      await play(ms, (t) => {
+        const y = spec.far + 1 / mix(a, b, t)
+        actor.stride = Math.max(12, Math.min(84, ((y - spec.far) * Math.abs(a - b) * room) / steps))
+        actor.phase = began + (way * t * steps) / 2
+        actor.much = (coming ? 1 : smooth(Math.min(1, (t * ms) / 300))) * (1 - smooth(Math.max(0, Math.min(1, 1 - ((1 - t) * ms) / 420))))
+        if (coming) {
+          actor.seen = Math.min(1, (t * ms) / 150)
+          // One slow blink on the way.
+          const s = t * ms - 1000
+          actor.closed = s < 0 ? 0 : s < 260 ? s / 260 : s < 370 ? 1 : Math.max(0, 1 - (s - 370) / 380)
+        }
+        const n = Math.floor(t * steps)
+        if (n > heard) { heard = n; noise('step', { near: t }) }
+        put(actor, { x: mix(from.x, to.x, smooth(t)), y })
+      })
+      Object.assign(actor, { much: 0, closed: 0, seen: 1 })
+    }
+    /** Puts a hip out, to one side (1) or the other (-1), and holds it. 0 is standing. */
+    const strike = async (actor, side, hold = 0) => {
+      const [from, to] = [actor.pose, side * (actor.model.him ? 0.5 : 1)]
+      await play(420, (t) => { actor.pose = mix(from, to, smooth(t)) })
+      if (hold) await play(hold)
+    }
+    /** The photographers at the sides. */
+    async function flashes(ms) {
+      if (spec.extra !== 'flash') return
+      let next = 0
+      await play(ms, (t) => {
+        if (t * ms < next || rush || over) return
+        next = t * ms + 340 + Math.random() * 260
+        const f = document.createElement('i')
+        const left = Math.random() < 0.5
+        f.className = 'flash'
+        f.style.cssText = `left:${left ? 205 + Math.random() * 90 : 650 + Math.random() * 90}px;top:${840 + Math.random() * 130}px`
+        floor.append(f)
+        f.animate([{ opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, offset: 0.2 }, { opacity: 0, scale: 0.8 }], 300).finished.then(() => f.remove(), () => {})
+        noise('shutter')
+      })
+    }
+    /** The same, for a browser that cannot draw the walk. */
+    async function hop(actor, to, ms) {
       const from = { ...actor.at }
       actor.el.hidden = false
       const steps = Math.max(2, Math.round(ms / 330))
@@ -136,17 +224,22 @@ export function createScenes(dialog, { div, text, strong, button, face }) {
         const all = []
         for (const card of people) all.push(await actorOf(card, people.length === 1))
         if (over) return
-        noise('evening')
+        noise(spec.hear ?? 'evening')
         await Promise.all([
           play(2400, (t) => { floor.style.transform = `scale(${mix(1.07, 1, smooth(t))})` }),
+          flashes(3600),
           ...all.map(async (a, i) => {
-            put(a, { x: mix(470, spots[i].x, 0.5), y: spec.back })
+            put(a, { x: mix(470, spots[i].x, 0.6), y: back(spots[i].y, 5) })
             await play(1 + i * 380)
-            a.el.animate([{ opacity: 0 }, { opacity: 1 }], 350)
-            await walk(a, spots[i], 2000)
+            if (!a.model) return hop(a, spots[i], 2000)
+            onRunway()
+            await stride(a, spots[i], true)
+            await strike(a, i % 2 ? -1 : 1, 450)
+            await strike(a, 0)
           }),
         ])
-        await play(500)
+        await rest()
+        await play(200)
       },
       /**
        * The cards slide in and the marks are counted. rows: [{ name, card, hidden }],
@@ -174,10 +267,14 @@ export function createScenes(dialog, { div, text, strong, button, face }) {
           await play(900)
         }
         for (const [n, { name, points }] of beats.entries()) {
+          const last = n === beats.length - 1
+          if (last && spec.before) {
+            caption(spec.before)
+            await play(1100)
+          }
           caption(name)
           noise('tick')
           extras.forEach((el, i) => { el.textContent = points[i] < 0 ? `−${-points[i]}` : `+${points[i]}` })
-          const last = n === beats.length - 1
           await play(last ? BEAT * 1.25 : BEAT, (t) => {
             const e = Math.min(1, t * 1.6)
             totals.forEach((el, i) => { el.textContent = Math.round(sums[i] + points[i] * e) })
@@ -187,6 +284,7 @@ export function createScenes(dialog, { div, text, strong, button, face }) {
         const top = Math.max(...sums)
         totals.forEach((el, i) => el.classList.toggle('best', sums[i] === top))
         extras.forEach((el) => { el.textContent = ' ' })
+        if (lead && runway) lead.busy = false // holds still again before the next walk
         await play(550)
       },
       /**
@@ -195,19 +293,26 @@ export function createScenes(dialog, { div, text, strong, button, face }) {
        */
       async react(front, behind, title, line, joy, sound) {
         part()
-        const [ahead, rest] = [[], []]
+        const [ahead, others] = [[], []]
         for (const c of front) ahead.push(await actorOf(c, front.length === 1))
-        for (const c of behind) rest.push(await actorOf(c))
+        for (const c of behind) others.push(await actorOf(c))
         if (over) return
         caption(title, line)
         noise(sound)
         const spots = lineup(ahead.length)
-        if (ahead.length === 1 && rest.length === 1) spots[0].x = 395 // room for the other one
+        if (ahead.length === 1 && others.length === 1) spots[0].x = 395 // room for the other one
         const sides = [{ x: 742, y: 1160 }, { x: 180, y: 1160 }, { x: 600, y: 1090 }]
         const come = (a, to) => {
-          // Those who were not there yet come in from their side.
-          if (a.el.hidden) put(a, { x: to.x < 470 ? -260 : PLACE.w + 260, y: to.y })
-          return walk(a, to, 900)
+          const isNew = a.el.hidden
+          // Those who were not there yet come in from the back, or else from their side.
+          if (isNew) put(a, a.model ? { x: mix(470, to.x, 0.8), y: back(to.y, 3) } : { x: to.x < 470 ? -260 : PLACE.w + 260, y: to.y })
+          return a.model ? stride(a, to, isNew) : hop(a, to, 900)
+        }
+        onRunway()
+        if (spec.spot && ahead.length === 1) {
+          const light = div('spot')
+          light.style.setProperty('--x', `${spots[0].x}px`)
+          place.append(light)
         }
         const paper = joy ? confetti(joy) : null
         await Promise.all([
@@ -220,13 +325,22 @@ export function createScenes(dialog, { div, text, strong, button, face }) {
           play(3000, (t) => paper?.(t * 3)),
           ...ahead.map(async (a, i) => {
             await come(a, spots[i])
+            if (a.model) {
+              // One pose for the cameras, and the winner gives them the other side too.
+              if (joy || ahead.length === 1) await strike(a, i % 2 ? -1 : 1, 550)
+              if (joy === 1) await strike(a, -1, 450)
+              return strike(a, 0)
+            }
             if (joy < 1) return
             // Two small jumps for joy.
             for (const high of [58, 30]) await play(high * 7, (t) => put(a, { lift: Math.sin(t * Math.PI) * high, squash: t > 0.85 || t < 0.1 ? 0.012 : 0 }))
             put(a, {})
           }),
-          ...rest.map((a, i) => come(a, sides[i])),
+          ...others.map((a, i) => come(a, sides[i])),
+          flashes(2600),
         ])
+        await rest()
+        await play(300)
       },
     }
 
@@ -274,6 +388,7 @@ export function createScenes(dialog, { div, text, strong, button, face }) {
       if (!picture) return
       const wall = makeCanvas(PLACE.w, PLACE.h)
       wall.getContext('2d').drawImage(picture, 0, 0, PLACE.w, PLACE.h)
+      if (runway) floor.append(runway.canvas)
       floor.prepend(wall, ...spec.lights.map(([x, y, d], i) => {
         const glow = document.createElement('i')
         glow.style.cssText = `left:${x - d}px;top:${y - d}px;width:${d * 2}px;height:${d * 2}px;animation-delay:${-((i * 0.77) % 3)}s`
@@ -285,6 +400,9 @@ export function createScenes(dialog, { div, text, strong, button, face }) {
       console.warn(`The scene stopped: ${err.message}`)
     } finally {
       on = null
+      over = true
+      walking = false
+      for (const a of actors) if (a.model && runway) runway.free(a.model)
       if (lead) lead.busy = false
       watch.disconnect()
       dialog.classList.remove('on-scene')

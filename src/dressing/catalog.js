@@ -639,7 +639,7 @@ export const CLOSET_MEN = [
 export const ITEMS = new Map()
 for (const cat of [...CLOSET, ...CLOSET_MEN])
   for (const group of cat.groups)
-    for (const it of group.items) ITEMS.set(it.id, Object.assign(it, { slot: group.slot, suit: !!group.suit, printable: !it.fabrics.includes('enamel') && !it.ways }))
+    for (const it of group.items) ITEMS.set(it.id, Object.assign(it, { slot: group.slot, group: group.name, suit: !!group.suit, printable: !it.fabrics.includes('enamel') && !it.ways }))
 
 // The designer looks, put on with one tap. Each opens at a level (designer.js),
 // together with its painted pieces; the rest of its pieces are basic. The first

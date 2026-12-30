@@ -36,6 +36,11 @@ wins shows the place instead of the closet. To add one, put a picture of 941 x 1
 with an empty floor in `public/wardrobe/scenes` and describe it in `SCENES` under the
 id of its challenge.
 
+People walk in like models (`walk.js`). Nothing extra is drawn for it: `drawParts` in
+`art.js` takes the finished figure apart, and every part is bent along joints. Pants
+move with the legs, skirts and coats swing, and an arm stays still where a full skirt
+or a sleeve hangs over it. A browser without WebGL 2 shows a simpler walk.
+
 ## Replacing the placeholder art
 
 Every picture is a transparent PNG in `public/wardrobe`. Save yours over the

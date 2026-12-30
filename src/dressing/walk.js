@@ -158,12 +158,33 @@ function headPoint(g, m, x, y, long) {
 /* ---------- drawing ---------- */
 
 const VERTEX = 'attribute vec2 at;attribute vec2 uv;uniform vec4 to;uniform vec2 room;varying vec2 v;void main(){v=uv;vec2 p=(at*to.z+to.xy)/room;gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0,1);}'
-const FRAGMENT = 'precision mediump float;varying vec2 v;uniform sampler2D pic;uniform float dark;void main(){vec4 c=texture2D(pic,v);gl_FragColor=vec4(c.rgb*dark,c.a);}'
-const CELL = 20
+const FRAGMENT = 'precision mediump float;varying vec2 v;uniform sampler2D pic;uniform float dark;uniform float seen;void main(){vec4 c=texture2D(pic,v);gl_FragColor=vec4(c.rgb*dark,c.a)*seen;}'
+const CELL = 28
+
+const STEP = 5
+function thumb(c) {
+  const small = makeCanvas(CANVAS.w / STEP, CANVAS.h / STEP)
+  const t = small.getContext('2d', { willReadFrequently: true })
+  t.drawImage(c, 0, 0, small.width, small.height)
+  return t.getImageData(0, 0, small.width, small.height)
+}
+const outline = (points) => new Path2D(`M${points.map((p) => p.join(' ')).join('L')}Z`)
+/** Whether clothes go across from the body to the arm, so that it cannot swing on its own. */
+function joined(alone, { cut, side }) {
+  const { data, width } = thumb(alone)
+  const has = (x, y) => data[(Math.round(y / STEP) * width + Math.round(x / STEP)) * 4 + 3] > 120
+  const line = cut.filter((p) => p !== cut.at(-1) && p !== cut.at(-2))
+  let n = 0
+  for (let i = 0; i < line.length - 1; i++) for (let y = Math.max(720, line[i][1]); y < line[i + 1][1]; y += 10) {
+    const x = mix(line[i][0], line[i + 1][0], (y - line[i][1]) / (line[i + 1][1] - line[i][1]))
+    if ([-12, 0, 12].every((d) => has(x + d * side, y))) n++
+  }
+  return n > 5
+}
 
 /** A see-through canvas that figures walk on. */
 export function createRunway(canvas) {
-  const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true })
+  const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true })
   if (!gl) return null
   const program = gl.createProgram()
   for (const [type, code] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
@@ -174,22 +195,16 @@ export function createRunway(canvas) {
   }
   gl.linkProgram(program)
   gl.useProgram(program)
-  const where = Object.fromEntries(['to', 'room', 'pic', 'dark'].map((n) => [n, gl.getUniformLocation(program, n)]))
+  const where = Object.fromEntries(['to', 'room', 'pic', 'dark', 'seen'].map((n) => [n, gl.getUniformLocation(program, n)]))
   const [at, uv] = ['at', 'uv'].map((n) => gl.getAttribLocation(program, n))
   gl.enable(gl.BLEND)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
 
+  let veil = 1 // how much is seen of the one being drawn
   // One piece of the picture as a net of small squares.
-  function piece(source, { cut, keep, mirror } = {}) {
-    let c = source
-    if (cut) {
-      c = makeCanvas(CANVAS.w, CANVAS.h)
-      const t = c.getContext('2d')
-      t.drawImage(source, 0, 0)
-      const shape = new Path2D(`M${cut.map((p) => p.join(' ')).join('L')}Z`)
-      if (keep) { t.globalCompositeOperation = 'destination-in'; t.fill(shape) } else { t.globalCompositeOperation = 'destination-out'; t.fill(shape) }
-    }
+  function piece(source, { cut, mirror } = {}) {
+    let c = cut ? clipped(source, cut) : source
     if (mirror) {
       const f = makeCanvas(CANVAS.w, CANVAS.h)
       const t = f.getContext('2d')
@@ -197,9 +212,10 @@ export function createRunway(canvas) {
       t.drawImage(c, 0, 0)
       c = f
     }
-    const { data } = c.getContext('2d').getImageData(0, 0, CANVAS.w, CANVAS.h)
+    // Where there is paint, looked up in a small copy.
+    const { data, width, height } = thumb(c)
     let [x0, y0, x1, y1] = [CANVAS.w, CANVAS.h, 0, 0]
-    for (let y = 0; y < CANVAS.h; y += 2) for (let x = 0; x < CANVAS.w; x += 2) if (data[(y * CANVAS.w + x) * 4 + 3] > 8) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3] > 2) { x0 = Math.min(x0, x * STEP); x1 = Math.max(x1, (x + 1) * STEP); y0 = Math.min(y0, y * STEP); y1 = Math.max(y1, (y + 1) * STEP) }
     if (x1 <= x0) return null
     x0 = Math.max(0, x0 - 4); y0 = Math.max(0, y0 - 4); x1 = Math.min(CANVAS.w, x1 + 6); y1 = Math.min(CANVAS.h, y1 + 6)
     const small = makeCanvas(x1 - x0, y1 - y0)
@@ -221,7 +237,7 @@ export function createRunway(canvas) {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(order), gl.STATIC_DRAW)
     return { points, order, moving, fixed, index, texture, low: y1, wide: x1 - x0, spots: new Float32Array(points.length * 2) }
   }
-  function paint(p, bend, place, dark = 1) {
+  function paint(p, bend, place, dark = 1, seen = 1) {
     if (!p) return
     p.points.forEach(([x, y], i) => { const q = bend(x, y); p.spots[i * 2] = q[0]; p.spots[i * 2 + 1] = q[1] })
     gl.bindBuffer(gl.ARRAY_BUFFER, p.moving)
@@ -235,10 +251,13 @@ export function createRunway(canvas) {
     gl.bindTexture(gl.TEXTURE_2D, p.texture)
     gl.uniform4f(where.to, ...place, 0)
     gl.uniform1f(where.dark, dark)
+    gl.uniform1f(where.seen, seen * veil)
     gl.drawElements(gl.TRIANGLES, p.order.length, gl.UNSIGNED_SHORT, 0)
   }
 
   return {
+    canvas,
+    get lost() { return gl.isContextLost() },
     clear(room) {
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.uniform2f(where.room, room.w, room.h)
@@ -248,52 +267,86 @@ export function createRunway(canvas) {
     /** Gets someone ready to walk. parts: from drawParts. */
     model(parts) {
       const g = parts.him ? HIM : HER
-      const first = g.legs[0]
-      const arms = g.arms.map((arm) => piece(parts.body, { cut: arm.cut, keep: true }))
+      const near = g.legs[0].cut
+      const swings = g.arms.filter((arm) => parts.him || !joined(parts.alone, arm))
+      const arms = swings.map((arm) => piece(parts.body, { cut: arm.cut }))
       let rest = parts.body
-      for (const arm of g.arms) {
+      for (const arm of swings) {
         const c = makeCanvas(CANVAS.w, CANVAS.h)
         const t = c.getContext('2d')
         t.drawImage(rest, 0, 0)
         t.globalCompositeOperation = 'destination-out'
-        t.fill(new Path2D(`M${arm.cut.map((p) => p.join(' ')).join('L')}Z`))
+        t.fill(outline(arm.cut))
         // A narrow seam stays under the sleeve, so that nothing shows through when it swings.
         const seam = makeCanvas(CANVAS.w, CANVAS.h)
         const u = seam.getContext('2d')
-        u.lineWidth = parts.him ? 26 : 5
-        u.stroke(new Path2D(`M${arm.cut.filter((p) => p[1] < 860).slice(0, -1).map((p) => p.join(' ')).join('L')}`))
+        u.lineWidth = parts.him ? 20 : 5
+        u.stroke(new Path2D(`M${arm.cut.filter((p) => p[1] < 760).slice(0, -1).map((p) => p.join(' ')).join('L')}`))
         u.globalCompositeOperation = 'source-in'
-        u.drawImage(rest, 0, 0)
+        u.drawImage(parts.alone, 0, 0)
         t.globalCompositeOperation = 'destination-over'
         t.drawImage(seam, 0, 0)
         rest = c
       }
       const body = piece(rest)
-      // Under a long skirt the outside of the leg behind stays hidden.
-      const long = !parts.him && body.low > 1500
-      const inner = [[640, 980], [560, 980], [556, 1500], [590, 1760], [590, 2240], [400, 2240], [400, 980]]
-      const only = (cut) => { const c = makeCanvas(CANVAS.w, CANVAS.h); const t = c.getContext('2d'); t.drawImage(parts.legs, 0, 0); t.globalCompositeOperation = 'destination-in'; t.fill(new Path2D(`M${cut.map((p) => p.join(' ')).join('L')}Z`)); return c }
-      const legs = g.legs.map((leg) => piece(leg.mirror && long ? only(inner.slice(1)) : parts.legs, { cut: leg.cut ?? first.cut, keep: true, mirror: leg.mirror }))
-      return { g, legs, arms, body, head: piece(parts.head), hair: piece(parts.hair), behind: piece(parts.behind), bag: piece(parts.bag) }
+      const legs = g.legs.map((leg) => {
+        if (!leg.mirror) return { leg, art: piece(parts.legs, { cut: leg.cut }) }
+        if (parts.trousers) return { leg: { ...leg, from: leg.stand, mirror: 0 }, art: piece(behind(parts, near)) }
+        // Under a long skirt the outside of the leg behind stays hidden.
+        const inner = [[560, 980], [556, 1500], [590, 1760], [590, 2240], [400, 2240], [400, 980]]
+        return { leg, art: piece(body.low > 1500 ? clipped(parts.legs, inner) : parts.legs, { cut: near, mirror: leg.mirror }) }
+      })
+      return { g, him: parts.him, trousers: parts.trousers, legs, swings, arms, body, head: piece(parts.head), shut: parts.blinks ? piece(parts.shut) : null, hair: piece(parts.hair), behind: piece(parts.behind), bag: piece(parts.bag) }
+    },
+    /** Forgets someone's pictures. */
+    free(who) {
+      for (const p of [who.body, who.head, who.shut, who.hair, who.behind, who.bag, ...who.arms, ...who.legs.map((l) => l.art)]) {
+        if (!p) continue
+        gl.deleteTexture(p.texture)
+        for (const b of [p.moving, p.fixed, p.index]) gl.deleteBuffer(b)
+      }
     },
     /** place: [x, y, scale] of the canvas's corner in the room. */
-    draw(who, m, place) {
-      const { g } = who
+    draw(who, m, place, { closed = 0, seen = 1 } = {}) {
+      veil = seen
+      const { g, legs, swings } = who
       const hem = who.body.low
       paint(who.hair, (x, y) => headPoint(g, m, x, y, 1), place)
-      paint(who.behind, (x, y) => cloth(g, m, x, y, Math.max(hem, who.behind.low), 1.5), place)
-      // An arm that swings back goes behind.
-      const back = who.arms.map((a, i) => -m.legs[g.arms[i].side > 0 ? 0 : 1].ahead < 0)
-      const legs = g.legs.map((leg, i) => i).sort((a, b) => m.legs[a].ahead - m.legs[b].ahead || b - a)
-      if (m.much < 0.15) legs.sort((a, b) => b - a)
-      for (const i of legs) paint(who.legs[i], (x, y) => legPoint(g.legs[i], m.legs[i], x, y), place, (g.legs[i].mirror ? 0.9 : 1) * (1 - 0.1 * m.legs[i].bend - 0.05 * Math.max(0, -m.legs[i].ahead)))
-      const swing = (i) => paint(who.arms[i], (x, y) => armPoint(g, m, g.arms[i], x, y), place, back[i] ? 1 + 0.07 * m.legs[g.arms[i].side > 0 ? 0 : 1].ahead * -1 : 1)
-      who.arms.forEach((a, i) => back[i] && swing(i))
+      paint(who.behind, (x, y) => cloth(g, m, x, y, Math.max(hem, who.behind.low), 1), place)
+      // The arm goes with the opposite leg. One that swings back is behind the clothes.
+      const back = swings.map((a) => m.legs[a.side > 0 ? 0 : 1].ahead > 0)
+      const order = legs.map((l, i) => i).sort((a, b) => (m.much < 0.15 ? b - a : m.legs[a].ahead - m.legs[b].ahead || b - a))
+      for (const i of order) paint(legs[i].art, (x, y) => legPoint(legs[i].leg, m.legs[i], x, y), place, (legs[i].leg.mirror ? 0.9 : 1) * (1 - (0.1 * m.legs[i].bend + 0.05 * Math.max(0, -m.legs[i].ahead)) * (who.trousers ? 0.4 : 1)))
+      const swing = (i) => paint(who.arms[i], (x, y) => armPoint(g, m, swings[i], x, y), place)
+      back.forEach((b, i) => b && swing(i))
       paint(who.body, (x, y) => cloth(g, m, x, y, hem, 1), place)
-      who.arms.forEach((a, i) => back[i] || swing(i))
-      paint(who.head, (x, y) => headPoint(g, m, x, y, g === HIM ? 0.3 : 1), place)
-      if (who.bag) paint(who.bag, (x, y) => armPoint(g, m, g.arms[0], x, y), place)
+      back.forEach((b, i) => b || swing(i))
+      const head = (x, y) => headPoint(g, m, x, y, g === HIM ? 0.3 : 1)
+      paint(who.head, head, place)
+      if (closed) paint(who.shut, head, place, 1, closed)
+      if (who.bag) paint(who.bag, swings.length ? (x, y) => armPoint(g, m, swings[0], x, y) : (x, y) => cloth(g, m, x, y, hem, 1), place)
     },
   }
 }
-export const paceOf = (who) => who.g.pace
+
+const clipped = (source, points) => {
+  const c = makeCanvas(CANVAS.w, CANVAS.h)
+  const t = c.getContext('2d')
+  t.drawImage(source, 0, 0)
+  t.globalCompositeOperation = 'destination-in'
+  t.fill(outline(points))
+  return c
+}
+// Her other leg in trousers: its own cloth, on the mirrored foot of the nearer leg.
+function behind({ legs, bare, foot }, near) {
+  const c = makeCanvas(CANVAS.w, CANVAS.h)
+  const t = c.getContext('2d')
+  t.save()
+  t.setTransform(-1, 0, 0, 1, 944, -53)
+  t.drawImage(clipped(bare, near.map(([x, y]) => [x, Math.max(y, foot)])), 0, 0)
+  t.restore()
+  // A little more than what shows, for when the legs move apart.
+  const edge = near.filter(([x, y]) => x < 540 && y < 1930)
+  t.drawImage(clipped(legs, [...edge.map(([x, y]) => [x + 40, y]), [470, 1935], [462, 2240], [0, 2240], [0, 980]]), 0, 0)
+  return c
+}

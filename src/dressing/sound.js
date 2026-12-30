@@ -122,6 +122,17 @@ const SOUNDS = {
     breath(500, 0, 2.2, 0.06, { to: 900, attack: 0.7 })
     ;[0, 3, 5, 7].forEach((n, i) => bell(n, 0.2 + i * 0.24, 0.9, 0.035))
   },
+  // A bright day, with a bird or two.
+  morning() {
+    breath(900, 0, 2, 0.045, { to: 1500, attack: 0.7 })
+    ;[0.3, 0.42, 1.1, 1.2, 1.3].forEach((t, i) => tone(2500 + (i % 2) * 420, t, 0.09, 0.02, { to: 3100 - (i % 2) * 300, attack: 0.01 }))
+    ;[2, 5].forEach((n, i) => bell(n, 0.7 + i * 0.2, 0.7, 0.03))
+  },
+  // One press photographer.
+  shutter() {
+    click(1700, 0, 0.07)
+    click(1100, 0.05, 0.06)
+  },
   tick: () => click(880, 0, 0.14),
   up: () => [5, 3].forEach((n, i) => bell(n, i * 0.18, 0.6, 0.1)),
   flip: () => breath(700, 0, 0.32, 0.18, { to: 2600, attack: 0.08 }),
