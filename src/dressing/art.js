@@ -445,7 +445,7 @@ function parts({ who, hair = 'scarf', dye: tone = null, skin = null }, small = f
 }
 async function makeParts(who, hair, tone, skinId, size, figure) {
   const [made, lids] = await Promise.all([dressedHead(who, hair, tone, skinId, size, figure), size === 1 ? closedEyes(who, hair, skinId) : undefined])
-  if (lids) made['avatar/lids'] = lids
+  if (lids) made['avatar/lids'] = { ...lids, ...lashes(lids, await drawing(`avatar/${who}/face`)) }
   if (size === 1 && character(who).him) made['avatar/face'] = await drawing(`avatar/${who}/face`)
   return made
 }
@@ -471,6 +471,63 @@ async function closedEyes(who, hair, skinId) {
   c.globalCompositeOperation = 'destination-in'
   c.drawImage(lids.canvas, 0, 0)
   return { ...lids, canvas }
+}
+// For a blink in motion: each eye's upper lashes by themselves, and for every column
+// how far down they are when it is open (from) and closed (to).
+function lashes(lids, face) {
+  if (!face) return {}
+  const { width: w, height: h } = lids.data
+  const read = (draw) => {
+    const t = makeCanvas(w, h).getContext('2d', { willReadFrequently: true })
+    draw(t)
+    return t.getImageData(0, 0, w, h)
+  }
+  const shut = read((t) => t.drawImage(lids.canvas, 0, 0))
+  const open = read((t) => t.drawImage(face.canvas, face.x - lids.x, face.y - lids.y))
+  const drawn = lids.data.data
+  const at = (d, p) => d[p] * 0.3 + d[p + 1] * 0.59 + d[p + 2] * 0.11
+  const middle = (d) => {
+    const all = []
+    for (let p = 0; p < d.length; p += 16) if (drawn[p + 3] > 200) all.push(at(d, p))
+    return all.sort((a, b) => a - b)[all.length >> 1]
+  }
+  const [skin, plain] = [middle(shut.data), middle(drawn)]
+  // The columns of each eye.
+  const eyes = []
+  for (let x = 0; x < w; x++) {
+    let [top, end] = [-1, -1]
+    for (let y = 0; y < h; y++) if (drawn[(y * w + x) * 4 + 3] > 128) { if (top < 0) top = y; end = y }
+    if (end - top < 6) continue
+    if (!eyes.length || x - eyes.at(-1).at(-1).x > 6) eyes.push([])
+    let [to, least, from] = [-1, plain * 0.86, -1]
+    for (let y = top + 3; y <= end; y++) if (at(drawn, (y * w + x) * 4) < least) { least = at(drawn, (y * w + x) * 4); to = y }
+    for (let y = top + 2; y < to && from < 0; y++) if (at(open.data, (y * w + x) * 4) < plain * 0.5) from = y
+    eyes.at(-1).push({ x, top, end, to, from: from < 0 ? to : from })
+  }
+  const lines = eyes.filter((e) => e.length > 20).map((eye) => {
+    // Beyond the lashes the line goes on level; everywhere it is made smooth.
+    const known = eye.filter((c) => c.to >= 0)
+    if (known.length < 8) return []
+    const near = (c) => (c.to >= 0 ? c : known.reduce((a, b) => (Math.abs(b.x - c.x) < Math.abs(a.x - c.x) ? b : a)))
+    const full = eye.map((c) => ({ ...c, to: near(c).to, from: near(c).from }))
+    const mid = (i, key, r) => full.slice(Math.max(0, i - r), i + r + 1).map((c) => c[key]).sort((a, b) => a - b)
+    const calm = full.map((c, i) => ({ ...c, ...Object.fromEntries(['to', 'from'].map((k) => { const v = mid(i, k, 6); return [k, v[v.length >> 1]] })) }))
+    return calm.map((c, i) => {
+      const about = calm.slice(Math.max(0, i - 4), i + 5)
+      const mean = (k) => about.reduce((t, a) => t + a[k], 0) / about.length
+      return { ...c, to: mean('to'), from: Math.min(mean('to'), mean('from')) }
+    })
+  }).flat()
+  // The lashes, without the skin between them.
+  const low = new Map(lines.map((c) => [c.x, c.to]))
+  for (let p = 0; p < shut.data.length; p += 4) {
+    const [x, y] = [(p / 4) % w, Math.floor(p / 4 / w)]
+    const dark = low.has(x) && y > low.get(x) - 9 ? Math.min(1, Math.max(0, (skin * 0.8 - at(shut.data, p)) / (skin * 0.4))) : 0
+    shut.data[p + 3] *= dark
+  }
+  const lash = makeCanvas(w, h)
+  lash.getContext('2d').putImageData(shut, 0, 0)
+  return { lash, lines }
 }
 async function dressedHead(who, hair, tone, skinId, size, figure) {
   const c = character(who)
@@ -894,7 +951,8 @@ export async function drawAvatar(canvas, person, worn, lookOf, living = null) {
   const layers = await figure({ ...person }, now, look)
   if (mine !== ticket) return
   shown = paintFigure(canvas.getContext('2d'), layers, now, look, living?.ctx)
-  living?.show({ blinks: !!layers['avatar/lids'], isHim: isHim(person.who), fresh: Object.values(now).some((id) => !had.has(id)) && had.size > 0 })
+  const lids = layers['avatar/lids']
+  living?.show({ eyes: lids ? { ...lids, behind: !!now.glasses } : null, isHim: isHim(person.who), fresh: Object.values(now).some((id) => !had.has(id)) && had.size > 0 })
   had = new Set(Object.values(now))
 }
 

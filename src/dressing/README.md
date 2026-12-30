@@ -152,6 +152,7 @@ colors of her own clothes are put aside; they are what is saved, and they come b
   swing, blink (`avatar/<id>/lids.png`), and dip when something new goes on. It moves the layers that `paintFigure()`
   paints apart: hair behind, body and clothes, head with hat and glasses, bag. She holds
   still while a piece is edited, behind a window, and where the phone asks for less motion.
+  `BLINKS` in `alive.js` is the order of slow and quick blinks and the pauses between them.
 - A hairstyle turns with the head it is on, and from the jaw down it hangs straight
   (`hanging()` in `art.js`). Draw long hair hanging straight down.
 - Undo keeps the last 40 steps (`noteStep()` in `main.js`) and starts afresh in each room.

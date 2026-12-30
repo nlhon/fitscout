@@ -5,6 +5,11 @@ import { CANVAS, FIGURE } from './catalog.js'
 
 export const LOOSE = 450 // hair below this line swings, above it moves with the head
 const HAIR_END = 1300
+// Blinks in milliseconds: a slow one, a pause, a slow one, a pause, two quick ones, a pause.
+// Lids go down faster than they come up again, as real ones do.
+const SLOW = { down: 260, shut: 110, up: 380, pause: 3000 }
+const QUICK = { down: 90, shut: 40, up: 130, pause: 3000 }
+const BLINKS = [SLOW, SLOW, { ...QUICK, pause: 110 }, QUICK]
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 const layer = (from, h) => {
@@ -25,7 +30,7 @@ const group = (...inside) => {
 export function createAlive(figure, rest) {
   // Hair is in two parts, so that the lower one can swing from the line where they meet.
   const [back, head] = [0, 1].map(() => ({ whole: layer(0, HAIR_END), top: layer(0, LOOSE + 2), low: layer(LOOSE, HAIR_END - LOOSE) }))
-  const shut = layer(0, LOOSE) // the head with its eyes closed
+  const shut = layer(0, LOOSE) // the lids, on their way down
   const [body, bag] = [layer(0, CANVAS.h), layer(0, CANVAS.h)]
   const [backTurns, headTurns] = [back, head].map((l) => group(l.top, l.low))
   headTurns.append(shut)
@@ -35,10 +40,11 @@ export function createAlive(figure, rest) {
   for (const l of [back, head]) l.low.style.transformOrigin = `0 0`
   all.style.transformOrigin = `${FIGURE.x + FIGURE.w / 2}px ${FIGURE.floor}px`
 
-  const ctx = Object.fromEntries(Object.entries({ hair: back.whole, body, head: head.whole, bag, shut }).map(([k, c]) => [k, c.getContext('2d')]))
+  const ctx = Object.fromEntries(Object.entries({ hair: back.whole, body, head: head.whole, bag, shut: layer(0, LOOSE) }).map(([k, c]) => [k, c.getContext('2d')]))
+  const closed = ctx.shut // the head with its eyes closed
   let him = false
-  let blinks = false
-  let blink = 0 // when the eyes started to close
+  let lids = null // where they are
+  let blink = -1e6 // when the eyes started to close
   let on = false
 
   // Everything that moves, in degrees and canvas units, with how fast it is going.
@@ -47,6 +53,7 @@ export function createAlive(figure, rest) {
   const dip = { at: 0, speed: 0 }
   let much = 0 // 0 at rest, 1 when moving freely
   let lidsAt = 0 // when she blinks again
+  let which = -1 // of BLINKS
   let next = 0 // when the head turns again
   let last = 0
   let frame = 0
@@ -70,10 +77,12 @@ export function createAlive(figure, rest) {
       tilt.to = Math.random() < 0.3 ? 0 : side * far * (0.6 + Math.random() * 0.4)
       next = now + 2200 + Math.random() * 2200
     }
-    if (now > blink + 400 && now > lidsAt) {
+    if (now > lidsAt) {
+      if (now - lidsAt > 1000) which = -1 // she has only just begun to move
+      which = (which + 1) % BLINKS.length
+      const { down, shut: hold, up, pause } = BLINKS[which]
       blink = now
-      // Now and then twice in a row.
-      lidsAt = now + (Math.random() < 0.15 ? 420 : 2400 + Math.random() * 3200)
+      lidsAt = now + down + hold + up + pause
     }
     spring(tilt, tilt.to, 7, 5, dt)
     // Hair hangs straight down, so it lags behind the tilt and swings past it.
@@ -98,13 +107,32 @@ export function createAlive(figure, rest) {
       g.style.transformOrigin = `${x}px ${y}px`
       g.style.transform = by
     }
-    // Eyes close fast, stay closed for a moment and open a little slower.
     const since = now - blink
-    const closed = since < 60 ? since / 60 : since < 130 ? 1 : 1 - (since - 130) / 110
-    shut.style.opacity = blinks && much > 0.5 && !calm.matches ? Math.min(1, Math.max(0, closed)) : 0
+    const { down, shut: hold, up } = BLINKS[Math.max(0, which)]
+    lower(lids && much > 0.5 && !calm.matches ? (since < down ? since / down : 1 - (since - down - hold) / up) : 0)
     const drift = Math.sin(t * 1.3) * 0.5 * much
     head.low.style.transform = `skewX(${swing.at * much + drift}deg)`
     back.low.style.transform = `skewX(${swing.at * much * 0.8 + drift}deg)`
+  }
+  // The lids come down over the eyes, and the lashes with them. far: 0 open, 1 closed.
+  function lower(far) {
+    const f = Math.min(1, Math.max(0, far))
+    shut.style.opacity = f ? 1 : 0
+    if (!f || f === lids.at) return
+    lids.at = f
+    const c = shut.getContext('2d')
+    const { x, y, w, h, lines, lash, behind } = lids
+    c.clearRect(x - 2, y - 2, w + 4, h + 4)
+    const ease = f * f * (3 - 2 * f)
+    // Behind glasses they only fade.
+    c.globalAlpha = behind || !lines?.length ? ease : 1
+    if (f === 1 || c.globalAlpha < 1) c.drawImage(closed.canvas, x, y, w, h, x, y, w, h)
+    else for (const l of lines) {
+      const line = l.from + (l.to - l.from) * ease
+      if (line > l.top) c.drawImage(closed.canvas, x + l.x, y + l.top, 1, line - l.top, x + l.x, y + l.top, 1, line - l.top)
+      c.drawImage(lash, l.x, 0, 1, h, x + l.x, y + line - l.to, 1, h)
+    }
+    c.globalAlpha = 1
   }
   function wake() {
     if (frame || !on || calm.matches || document.hidden) return
@@ -116,9 +144,10 @@ export function createAlive(figure, rest) {
 
   return {
     ctx,
-    /** Shows what was just painted. fresh: something new is on. */
-    show({ blinks: can, isHim, fresh }) {
-      blinks = can
+    /** Shows what was just painted. eyes: the lids, with their lashes and lines (lashes() in art.js); fresh: something new is on. */
+    show({ eyes, isHim, fresh }) {
+      shut.getContext('2d').clearRect(0, 0, CANVAS.w, LOOSE)
+      lids = eyes
       him = isHim
       on = true
       figure.classList.add('alive')
