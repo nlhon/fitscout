@@ -943,7 +943,7 @@ function paintFigure(main, layers, worn, lookOf, split = null) {
   // A shadow falls on the body, and on the hair behind it.
   const shade = (...of) => { for (const c of split ? [split.hair, split.body] : [main]) castShadow(c, ...of) }
   for (const step of order) {
-    const ctx = onto(step.startsWith('avatar/') ? step : step.split('.')[0])
+    const ctx = split?.behind && step.endsWith('.back') ? split.behind : onto(step.startsWith('avatar/') ? step : step.split('.')[0])
     if (step.startsWith('avatar/')) {
       if (step === 'avatar/head' && pressed) ctx.drawImage(pressed, 0, 0)
       else if (step === 'avatar/body' && trimmed) ctx.drawImage(trimmed, 0, 0)
@@ -1318,6 +1318,29 @@ export async function drawActor(canvas, person, worn, lookOf, living = null) {
   const lids = layers['avatar/lids']
   living?.show({ eyes: lids ? { ...lids, behind: !!worn.glasses } : null, isHim: isHim(person.who), fresh: false })
   return feet(canvas)
+}
+/**
+ * The figure taken apart for walking (walk.js): what is behind, the legs with what is
+ * on them, the clothes and arms with no legs under them, the head and the bag.
+ */
+export async function drawParts(person, worn, lookOf) {
+  const layers = await figure(person, worn, lookOf)
+  const sheet = () => makeCanvas(CANVAS.w, CANVAS.h)
+  const him = isHim(person.who)
+  const trousers = worn.bottom && !/skirt|short/.test(worn.bottom) ? ['bottom'] : []
+  const onLegs = ['shoes', 'legwear', ...trousers]
+  const pick = (from, keep) => Object.fromEntries(Object.entries(from).filter(([k]) => keep(k)))
+  const legs = sheet()
+  paintFigure(legs.getContext('2d'), pick(layers, (k) => ['who', 'skin', 'avatar/body', ...onLegs].includes(k)), pick(worn, (k) => onLegs.includes(k)), lookOf)
+  const body = sheet()
+  const t = body.getContext('2d')
+  const b = layers['avatar/body']
+  put(t, b.canvas, b)
+  t.globalCompositeOperation = 'destination-out'
+  t.fill(new Path2D(him ? 'M318 1010H692V1290H1000V2240H0V1290H318Z' : 'M408 1040H640L652 1130H1000V2240H0V1130H408Z'))
+  const split = Object.fromEntries(['hair', 'behind', 'body', 'head', 'bag'].map((k) => [k, sheet().getContext('2d')]))
+  paintFigure(sheet().getContext('2d'), { ...pick(layers, (k) => !onLegs.includes(k)), 'avatar/body': { ...b, x: 0, y: 0, w: CANVAS.w, h: CANVAS.h, canvas: body } }, pick(worn, (k) => !onLegs.includes(k)), lookOf, split)
+  return { him, legs, ...Object.fromEntries(Object.entries(split).map(([k, c]) => [k, c.canvas])) }
 }
 // The lowest paint near the middle: the shoes, and not a train or a long coat behind them.
 function feet(canvas) {
