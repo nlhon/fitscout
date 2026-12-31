@@ -158,7 +158,7 @@ export function createScenes(dialog, { div, text, strong, button, face }) {
           actor.closed = s < 0 ? 0 : s < 260 ? s / 260 : s < 370 ? 1 : Math.max(0, 1 - (s - 370) / 380)
         }
         const n = Math.floor(t * steps)
-        if (n > heard) { heard = n; noise('step', { near: t }) }
+        if (n > heard) { heard = n; noise('step', { near: t, soft: spec.soft }) }
         put(actor, { x: mix(from.x, to.x, smooth(t)), y })
       })
       Object.assign(actor, { much: 0, closed: 0, seen: 1 })
@@ -196,7 +196,7 @@ export function createScenes(dialog, { div, text, strong, button, face }) {
         const e = 1 - (1 - t) ** 1.35
         const stride = t * steps * Math.PI
         const n = Math.floor(t * steps)
-        if (n > heard && n < steps) { heard = n; noise('step', { near: e }) }
+        if (n > heard && n < steps) { heard = n; noise('step', { near: e, soft: spec.soft }) }
         const soft = Math.min(1, (1 - t) * 4)
         put(actor, { x: mix(from.x, to.x, e), y: mix(from.y, to.y, e), lift: Math.abs(Math.sin(stride)) * 16 * soft, lean: Math.sin(stride) * 1.3 * soft })
       })
@@ -344,13 +344,13 @@ export function createScenes(dialog, { div, text, strong, button, face }) {
       },
     }
 
-    const snow = (many) => Array.from({ length: many }, (_, i) => {
+    const fall = (many, petals) => Array.from({ length: many }, (_, i) => {
       const flake = document.createElement('i')
       const near = i % 3 === 0 // these are bigger and faster, and in front of everyone
       const d = near ? 9 + Math.random() * 6 : 4 + Math.random() * 5
       const ms = (near ? 7000 : 11000) + Math.random() * 5000
-      flake.className = 'flake'
-      flake.style.cssText = `left:${Math.random() * PLACE.w}px;top:-24px;width:${d}px;height:${d}px;opacity:${near ? 0.85 : 0.7};z-index:${near ? 6000 : 1};--drift:${Math.random() * 120 - 60}px;animation-duration:${ms}ms;animation-delay:${-Math.random() * ms}ms`
+      flake.className = petals ? 'flake petal' : 'flake'
+      flake.style.cssText = `left:${Math.random() * PLACE.w}px;top:-24px;width:${d}px;height:${petals ? d * 0.6 : d}px;opacity:${near ? 0.85 : 0.7};z-index:${near ? 6000 : 1};--drift:${Math.random() * 120 - 60}px;animation-duration:${ms}ms;animation-delay:${-Math.random() * ms}ms`
       return flake
     })
     function confetti(joy) {
@@ -406,7 +406,7 @@ export function createScenes(dialog, { div, text, strong, button, face }) {
           glow.style.setProperty('--hue', hue)
         }
         return glow
-      }), ...(spec.extra === 'snow' ? snow(54) : []))
+      }), ...({ snow: fall(54), petals: fall(20, true) }[spec.extra] ?? []))
       root.classList.add('lit')
       await run(scene)
     } catch (err) {

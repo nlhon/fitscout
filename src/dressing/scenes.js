@@ -6,7 +6,7 @@
 // smaller this difference, the smaller they are. near: where feet are up front.
 // lights: [x, y, size] of everything that glimmers, and its color if it is not warm. party: colors of the confetti.
 // hear: what the place sounds like, evening unless it says otherwise. extra: 'flash' for
-// photographers, 'snow' for falling snow. spot: a light on the winner. before: said ahead of the last mark.
+// photographers, 'snow' and 'petals' for what falls. soft: the floor is grass. spot: a light on the winner. before: said ahead of the last mark.
 // lines: what is said at the end. on a card: [the lowest feet, the top of the picture].
 export const PLACE = { w: 941, h: 1672 }
 export const SCENES = {
@@ -207,6 +207,111 @@ export const SCENES = {
       lost: 'The rain has stopped, the job is still yours, and tomorrow is day two.',
       tie: 'The team is asking if it can have two leaders.',
       group: 'The team has found its leader.',
+    },
+  },
+  terrace: {
+    file: 'terrace.jpg', far: 556, near: 1495, card: [1300, 302],
+    lights: [
+      ...[[29, 288], [180, 366]].map(([x, y]) => [x, y, 110]),
+      ...[[255, 785], [646, 785], [348, 572]].map(([x, y]) => [x, y, 45]),
+      ...[[691, 581], [769, 609], [845, 612], [901, 625], [666, 648], [789, 659]].map(([x, y]) => [x, y, 24]),
+    ],
+    party: ['#e9c46a', '#1f3a8a', '#e07a4b', '#f3e3bd', '#ffffff'],
+    lines: {
+      win: 'They forgot to look at the sea.',
+      close: 'The whole terrace went quiet for both of you.',
+      lost: 'The stars were out, the food was good, and there is a second date to dress for.',
+      tie: 'Two people worth staying for dessert.',
+      group: 'Give this one the table with the view.',
+    },
+  },
+  salsa: {
+    file: 'salsa.jpg', far: 745, near: 1480, card: [1300, 344], hear: 'salsa',
+    lights: [
+      ...[[786, 132], [582, 325]].map(([x, y]) => [x, y, 100]),
+      ...[[136, 563], [476, 563]].map(([x, y]) => [x, y, 60]),
+    ],
+    party: ['#f2b01e', '#e0573e', '#1f9e97', '#f3e3bd', '#ffffff'],
+    lines: {
+      win: 'Nobody believes this is your first class.',
+      close: 'Everyone wanted to dance with both of you.',
+      lost: 'You found the rhythm, and the outfit will catch up next week.',
+      tie: 'You two should be dancing together.',
+      group: 'The floor is yours.',
+    },
+  },
+  wedding: {
+    file: 'garden.jpg', far: 540, near: 1497, card: [1300, 300], hear: 'morning', soft: true, extra: 'petals',
+    lights: [
+      ...[[39, 399], [117, 410], [153, 378], [198, 417], [296, 416], [339, 393], [460, 414], [576, 412], [617, 377], [645, 403], [698, 408], [768, 403], [801, 380]].map(([x, y]) => [x, y, 40]),
+    ],
+    party: ['#f2b6c6', '#fff1dc', '#9db88a', '#e9c46a', '#ffffff'],
+    lines: {
+      win: 'The couple asked for a photo with you.',
+      close: 'The guests kept smiling at both of you.',
+      lost: 'You still danced all evening, and the couple loved that you came.',
+      tie: 'Two guests to remember, and one happy couple.',
+      group: 'Best dressed guest, and the couple agrees.',
+    },
+  },
+  reunion: {
+    file: 'garden.jpg', far: 540, near: 1497, card: [1300, 300], hear: 'morning', soft: true,
+    lights: [
+      ...[[39, 399], [117, 410], [153, 378], [198, 417], [296, 416], [339, 393], [460, 414], [576, 412], [617, 377], [645, 403], [698, 408], [768, 403], [801, 380]].map(([x, y]) => [x, y, 40]),
+    ],
+    party: ['#e9c46a', '#1f3566', '#9db88a', '#f3e3bd', '#ffffff'],
+    lines: {
+      win: 'They all remember you now.',
+      close: 'The whole class wanted to catch up with both of you.',
+      lost: 'They were happy to see you, and there will be another reunion.',
+      tie: 'The class cannot decide who did better.',
+      group: 'Look who turned out so well.',
+    },
+  },
+  festival: {
+    file: 'festival.jpg', far: 690, near: 1484, card: [1300, 329], hear: 'stage', soft: true,
+    lights: [
+      ...[[287, 572], [490, 575]].map(([x, y]) => [x, y, 46, '#3fe0dc']),
+      ...[[345, 575], [445, 575]].map(([x, y]) => [x, y, 46, '#ff6fd0']),
+      ...[[281, 550], [313, 550], [346, 550], [380, 550], [413, 550], [447, 550], [481, 550]].map(([x, y]) => [x, y, 20]),
+      [33, 640, 50],
+    ],
+    party: ['#e8456b', '#f2b01e', '#1f9e97', '#7a55c0', '#ffffff'],
+    lines: {
+      win: 'Your friends found you from three stages away.',
+      close: 'The crowd was cheering for both of you.',
+      lost: 'You lost this round in a very big crowd, and the music plays until midnight.',
+      tie: 'Two people nobody could miss.',
+      group: 'You can spot this one from the last row.',
+    },
+  },
+  boat: {
+    file: 'boat.jpg', far: 595, near: 1492, card: [1300, 309], hear: 'morning',
+    lights: [
+      [162, 562, 120],
+      ...[[166, 612], [173, 628], [147, 644], [184, 660], [194, 676], [151, 692], [142, 708], [138, 724]].map(([x, y]) => [x, y, 20, '#ffffff']),
+    ],
+    party: ['#f2a27a', '#d98c9a', '#8f7bb8', '#fff1dc', '#ffffff'],
+    lines: {
+      win: 'The sunset had some competition.',
+      close: 'The captain wants both of you back on board.',
+      lost: 'The wind had other plans today, and you still saw the sunset.',
+      tie: 'Smooth sailing for both of you.',
+      group: 'The captain has a new favorite guest.',
+    },
+  },
+  gala: {
+    file: 'gala.jpg', far: 724, near: 1481, card: [1300, 338], extra: 'flash',
+    lights: [
+      ...[[480, 92], [430, 206], [27, 507], [915, 513]].map(([x, y]) => [x, y, 60]),
+    ],
+    party: ['#e9c46a', '#7a1f33', '#f3e3bd', '#1d2a5c', '#ffffff'],
+    lines: {
+      win: 'This is the photo everyone will remember.',
+      close: 'The photographers needed both of you on the stairs.',
+      lost: 'The speech was yours all the same, and there will be more staircases.',
+      tie: 'Two portraits, and both belong in the museum.',
+      group: 'This one belongs in the museum.',
     },
   },
 }

@@ -115,8 +115,8 @@ const SOUNDS = {
     ;[5, 7, 8, 10].forEach((n, i) => bell(n, 0.2 + i * 0.05, 0.5, 0.04))
   },
   begin: () => [0, 2, 5].forEach((n, i) => bell(n, i * 0.13, i === 2 ? 0.7 : 0.25, 0.09)),
-  // Heels on a stone floor, closer and closer.
-  step: ({ near = 1 } = {}) => click(760 + Math.random() * 60, 0, 0.05 + near * 0.08),
+  // Heels on a stone floor or shoes on grass, closer and closer.
+  step: ({ near = 1, soft } = {}) => (soft ? breath(900 + Math.random() * 200, 0, 0.12, 0.05 + near * 0.08) : click(760 + Math.random() * 60, 0, 0.05 + near * 0.08)),
   // A mild night, and lights that come on.
   evening() {
     breath(500, 0, 2.2, 0.06, { to: 900, attack: 0.7 })
@@ -134,6 +134,12 @@ const SOUNDS = {
     ;[0.2, 0.7, 1.2, 1.7].forEach((t) => tone(120, t, 0.22, 0.16, { to: 48, attack: 0.002 }))
     ;[0.45, 0.95, 1.45, 1.95].forEach((t) => breath(6500, t, 0.05, 0.04, { attack: 0.001 }))
     ;[0, 2, 3, 5].forEach((n, i) => tone(note(n - 5), 0.2 + i * 0.5, 0.45, 0.04, { type: 'triangle', attack: 0.01 }))
+  },
+  // Two wooden sticks in the salsa rhythm, and a few notes over them.
+  salsa() {
+    ;[0, 0.3, 0.6, 1, 1.2].forEach((t) => tone(2300, 0.15 + t * 1.2, 0.06, 0.1, { to: 2100, type: 'triangle', attack: 0.001 }))
+    ;[0.15, 0.51, 0.87, 1.23, 1.59, 1.95].forEach((t) => breath(5200, t, 0.06, 0.035, { attack: 0.004 }))
+    ;[0, 3, 5, 3, 7].forEach((n, i) => tone(note(n - 5), 0.15 + i * 0.36, 0.3, 0.05, { type: 'triangle', attack: 0.006 }))
   },
   // One press photographer.
   shutter() {
