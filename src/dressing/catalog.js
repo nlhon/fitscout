@@ -258,6 +258,9 @@ const B = { back: true }
 const T = { tuck: true }
 // Has a second set of drawings, .open and .open.back, for wearing it open.
 const O = { opens: ['Closed', 'Open'] }
+// The pieces that everyone can wear and that have drawings of their own for him:
+// <id>.him, with .open, .back and .cut beside it. 'one': he wears it one way only.
+const HIS = { 'bubble-boucle': true, 'quilt-puffer': true, 'bubble-navy': true, 'gloss-puffer': true, 'stripe-puffer': true, 'braid-jacket': true, 'teddy-crop': 'one', 'zip-vest': true, 'vinyl-coat': true, 'ombre-coat': true, 'hooded-cape': true, 'lace-duster': 'one', 'rib-hoodie': true, 'slash-sweater': true }
 /** A look keeps this in `over`, which a piece that opens has no other use for. */
 export const wornOpen = (it, look) => !!it.opens && !!look.over !== !!it.over
 // Cut from a painted picture, which has its own light: the added light stays low.
@@ -516,7 +519,7 @@ export const CLOSET = [
 // Pieces that everyone can wear stand in both departments.
 function shared(...ids) {
   const all = CLOSET.flatMap((c) => c.groups.flatMap((g) => g.items))
-  return ids.map((id) => Object.assign(all.find((it) => it.id === id), { for: 'all' }))
+  return ids.map((id) => Object.assign(all.find((it) => it.id === id), { for: 'all', ...(HIS[id] && { his: HIS[id] }) }))
 }
 
 // The men's department. Everything here is cut from painted outfits.
@@ -544,8 +547,10 @@ export const CLOSET_MEN = [
     { name: 'Knits', slot: 'top', items: [
       man('knit-polo', 'Knit polo', ['knit', 'cotton'], 'mix:76.6,0.037,0.920', { ...CUT, ...B, ...T, ...OVER, bare: true }),
       man('roll-neck', 'Ribbed roll neck', ['knit', 'wool', 'cotton'], 'mix:18.7,0.063,0.295', { ...CUT, ...B, ...T, ...OVER }),
+      ...shared('rib-hoodie', 'slash-sweater'),
       man('track-top', 'Ribbed track top', ['knit', 'cotton'], 'mix:18.5,0.061,0.293', { ...CUT, ...B, ...D, ...OVER }),
     ] },
+    { name: 'Vests', slot: 'vest', items: shared('zip-vest') },
   ] },
   { name: 'Trousers', groups: [
     { name: 'Jeans', slot: 'bottom', items: [
@@ -589,7 +594,9 @@ export const CLOSET_MEN = [
       man('racing-bomber', 'Ribbed leather bomber', ['leather', 'silk'], 'mix:146.7,0.031,0.361', { ...CUT, ...B, ...D, ...STAR }),
       man('biker-jacket', 'Biker jacket', ['leather'], 'mix:53.2,0.009,0.329', { ...CUT, ...B, ...D, ...STAR }),
       man('cloud-puffer', 'Cloud puffer', ['knit', 'cotton'], 'mix:72.2,0.031,0.911', { ...CUT, ...B, ...D, ...STAR }),
+      ...shared('bubble-boucle', 'quilt-puffer', 'bubble-navy', 'gloss-puffer', 'stripe-puffer', 'braid-jacket', 'teddy-crop'),
     ] },
+    { name: 'Coats', slot: 'outer', items: shared('ombre-coat', 'hooded-cape', 'vinyl-coat', 'lace-duster') },
     { name: 'Overshirts', slot: 'outer', items: [
       man('swirl-shirt', 'Swirl silk shirt', ['silk', 'cotton'], 'mix:272.6,0.072,0.402', { ...CUT, ...B, ...STAR }),
     ] },
@@ -706,6 +713,24 @@ OUTFITS.push(
   look(6, 'off-center', 'Off center', ['zip-jacket', 'zip-suit-trousers', 'chelsea-boots']),
 )
 
+// The same House of Nova designs on him. Each opens with hers (twin), under the same name.
+const his = (twin, pieces) => { const { level, name, drop } = OUTFITS.find((o) => o.id === twin); return { ...look(level, `him-${twin}`, name, pieces, drop), twin } }
+OUTFITS.push(
+  his('cloud-boucle', ['bubble-boucle', 'crew-tee', 'flannel-trousers', 'court-sneakers']),
+  his('cream-quilt', ['quilt-puffer', ['roll-neck', 'Camel', 9], 'wide-pleats', 'court-sneakers']),
+  his('midnight-bubble', ['bubble-navy', 'rib-hoodie', 'flannel-trousers', 'court-sneakers']),
+  his('striped-puffer', ['stripe-puffer', ['roll-neck', 'Grey', 92], 'washed-jeans', 'lug-boots']),
+  his('red-gloss', ['gloss-puffer', ['crew-tee', 'Grey', 94], 'washed-jeans', 'low-tops', 'shield-shades']),
+  his('soft-rib', ['rib-hoodie', 'wide-pleats', 'court-sneakers']),
+  his('winter-column', ['zip-vest', 'crew-tee', 'wide-pleats', 'court-sneakers']),
+  his('honey-slash', ['slash-sweater', 'flannel-trousers', 'chelsea-boots', 'box-chain']),
+  his('open-knit', ['lace-duster', 'crew-tee', 'wide-pleats', 'fisherman-sandals']),
+  his('snow-cape', ['hooded-cape', ['roll-neck', 'Camel', 9], 'washed-jeans', 'lug-boots']),
+  his('burgundy-braid', ['braid-jacket', ['roll-neck', 'Grey', 92], 'flannel-trousers', 'chelsea-boots']),
+  his('black-vinyl', ['vinyl-coat', ['crew-tee', 'Grey', 94], 'washed-jeans', 'lug-boots']),
+  his('red-train', ['ombre-coat', ['roll-neck', 'Grey', 92], 'flannel-trousers', 'chelsea-boots']),
+)
+
 export const STARTER = ['wool-coat', 'turtleneck', 'straight-jeans', 'ankle-boots']
 export const EARRINGS = ['gold-hoops', 'amber-drops', 'carved-drops', 'tortoise-hoops']
 export const FIRST_HATS = ['beret', 'wide-brim-hat', 'bucket-hat', 'ball-cap']
@@ -727,7 +752,7 @@ export const STARTER_MEN = ['crew-tee', 'indigo-jeans', 'court-sneakers', 'steel
 export const NEW_MEN = ['stitch-cap', 'rib-beanie', 'newsboy-cap', 'felt-fedora', 'curb-chain', 'leather-briefcase', 'square-belt']
 export const FIRST_CLOSET_MEN = [...STARTER_MEN, ...NEW_MEN, 'boxy-crew', 'rolled-shirt', 'knit-polo', 'roll-neck', 'crease-chinos', 'field-cargos', 'chino-shorts', 'peak-blazer', 'slim-trousers', 'suede-trucker', 'chore-jacket', 'penny-loafers', 'chelsea-boots', 'slide-sandals', 'sling-bag', 'box-chain', 'dress-belt']
 export const RACKS_MEN = [
-  { name: 'Tops', slots: ['top'] },
+  { name: 'Tops', slots: ['top', 'vest'] },
   { name: 'Trousers', slots: ['bottom'] },
   { name: 'Suits', slots: ['outer', 'bottom'], suit: true },
   { name: 'Outerwear', slots: ['outer'] },

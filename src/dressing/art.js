@@ -104,13 +104,15 @@ function next() {
 const drawing = (path) => load(path, crop)
 
 /** All drawings for an item, or null if its main PNG is missing. */
-export async function itemArt(item, open = false) {
-  const file = `items/${item.id}${open ? '.open' : ''}`
+export async function itemArt(item, open = false, him = false) {
+  // A piece for everyone has drawings of its own for him.
+  const his = him && item.his
+  const file = `items/${item.id}${his ? '.him' : ''}${open && his !== 'one' ? '.open' : ''}`
   const [main, detail, back, cut, skin] = await Promise.all([
     drawing(file),
     item.detail ? drawing(`${file}.detail`) : null,
-    item.back || open ? drawing(`${file}.back`) : null,
-    item.cut ? drawing(`items/${item.id}.cut`) : null,
+    (his ? item.slot !== 'top' : item.back || open) ? drawing(`${file}.back`) : null,
+    (his ? item.slot !== 'vest' : item.cut) ? drawing(`${file}.cut`) : null,
     item.skin ? drawing(`items/${item.id}.skin`) : null,
     ...item.fabrics.filter((f) => FABRICS[f].texture).map((f) => load(`fabrics/${FABRICS[f].texture}`, (t) => t)),
   ])
@@ -247,9 +249,9 @@ function tint(art, look, texture, print, painted) {
 }
 
 // The latest tinted canvases stay with the drawing, reused until the item's look changes.
-async function dressed(item, look, onShelf = false) {
+async function dressed(item, look, onShelf = false, him = false) {
   const pair = onShelf && (item.slot === 'shoes' || item.whole) ? await pairArt(item) : null
-  const art = pair ?? await itemArt(item, wornOpen(item, look))
+  const art = pair ?? await itemArt(item, wornOpen(item, look), him)
   if (!art) return null
   const key = `${look.color}|${look.shade}|${look.fabric}|${look.print}`
   let hit = art.main.tinted
@@ -744,7 +746,7 @@ async function dressedHead(who, hair, tone, skinId, size, figure) {
 
 /** The part of the 1000 x 2240 canvas an item covers on this character. */
 export async function itemBox(item, who) {
-  const art = await itemArt(item)
+  const art = await itemArt(item, false, isHim(who))
   if (!art) return null
   const worn = item.slot === 'earrings' && who && onEars({ main: art.main.canvas, art }, item, who, null)
   const { x, y, w, h } = (worn || { art }).art.main
@@ -764,7 +766,7 @@ async function figure(person, worn, lookOf) {
   const layers = { who: person.who, skin: person.skin }
   await Promise.all([
     ...Object.entries(worn).map(async ([slot, id]) => {
-      layers[slot] = await dressed(ITEMS.get(id), lookOf(id))
+      layers[slot] = await dressed(ITEMS.get(id), lookOf(id), false, isHim(person.who))
     }),
     parts(person, false, figureFor(worn)).then((made) => Object.assign(layers, made)),
     drawing(isHim(person.who) ? 'avatar/him-tuck-mask' : 'avatar/tuck-mask').then((m) => { layers['avatar/tuck-mask'] = m }),
@@ -972,7 +974,7 @@ function paintFigure(main, layers, worn, lookOf, split = null) {
   const onto = (slot) => (!split ? main : slot === 'avatar/hair-back' ? split.hair : slot === 'bag' ? split.bag : HEADWEAR.has(slot) ? split.head : split.body)
   const hits = []
   const tuck = worn.top && worn.bottom && !lookOf(worn.top).over
-  const him = forHim(worn)
+  const him = layers.who ? isHim(layers.who) : forHim(worn)
   // The body, without what would show beside these clothes.
   const cuts = Object.entries(layers).map(([, l]) => l?.art?.cut).filter(Boolean)
   const body = layers['avatar/body']
@@ -1061,7 +1063,7 @@ function paintFigure(main, layers, worn, lookOf, split = null) {
     if (him && slot === 'belt' && worn.top && !tuck) continue
     const slide = part !== 'under' ? 0 : him ? peek(layer.art.main, [layers.outer, layers.top]) : low
     const aslant = him ? 0 : slide * WRIST[0]
-    const inside = him && slot === 'top' && layers.outer
+    const inside = him && (slot === 'top' || slot === 'vest') && layers.outer
     ctx.save()
     if (inside) ctx.clip(UNDER)
     if (slide) ctx.translate(aslant, slide)
@@ -1103,7 +1105,7 @@ function paintFigure(main, layers, worn, lookOf, split = null) {
         t.globalCompositeOperation = 'destination-out'
         put(t, aside.canvas, aside)
       }
-      if (slot === 'top' && layers.vest && !wornOpen(ITEMS.get(worn.vest), lookOf(worn.vest))) {
+      if (slot === 'top' && !him && layers.vest && !wornOpen(ITEMS.get(worn.vest), lookOf(worn.vest))) {
         // A vest holds the shirt in at the waist.
         t.globalCompositeOperation = 'destination-out'
         t.fill(WAIST)
@@ -1173,8 +1175,8 @@ export function itemAt(x, y) {
 
 const thumbs = new Map() // the latest ones, so that going back to a tab is quick
 /** Draws one item, centred, into a thumbnail canvas. */
-export async function drawThumb(canvas, item, look) {
-  const key = (canvas.dataset.key = `${item.id}|${look.color}|${look.shade}|${look.fabric}|${look.print}|${wornOpen(item, look)}`)
+export async function drawThumb(canvas, item, look, him = false) {
+  const key = (canvas.dataset.key = `${item.id}|${look.color}|${look.shade}|${look.fabric}|${look.print}|${wornOpen(item, look)}|${him}`)
   const name = `${key}|${canvas.width}`
   const old = thumbs.get(name)
   if (old) {
@@ -1186,7 +1188,7 @@ export async function drawThumb(canvas, item, look) {
     return
   }
   const current = () => canvas.isConnected && canvas.dataset.key === key
-  const layer = await inTurn(async () => { await null; return current() ? dressed(item, look, true) : null })
+  const layer = await inTurn(async () => { await null; return current() ? dressed(item, look, true, him) : null })
   if (!current()) return
   canvas.parentElement?.classList.toggle('empty', !layer)
   if (!layer) return
@@ -1219,7 +1221,7 @@ async function paintOutfit(canvas, { worn, looks }) {
   const lookOf = (id) => looks[id]
   const layers = {}
   await Promise.all([
-    ...Object.entries(worn).map(async ([slot, id]) => { layers[slot] = await dressed(ITEMS.get(id), looks[id]) }),
+    ...Object.entries(worn).map(async ([slot, id]) => { layers[slot] = await dressed(ITEMS.get(id), looks[id], false, forHim(worn)) }),
     drawing(forHim(worn) ? 'avatar/him-tuck-mask' : 'avatar/tuck-mask').then((m) => { layers['avatar/tuck-mask'] = m }),
   ])
   if (!canvas.isConnected) return
@@ -1270,8 +1272,8 @@ function putPiece(ctx, layer, x, y, sx, sy = sx) {
 }
 
 /** A canvas holding one item at a scale, or null. Used in the closet and while dragging. */
-export async function pieceCanvas(item, look, sx, sy = sx, onShelf = true) {
-  const layer = await dressed(item, look, onShelf)
+export async function pieceCanvas(item, look, sx, sy = sx, onShelf = true, him = false) {
+  const layer = await dressed(item, look, onShelf, him)
   if (!layer) return null
   const { main } = layer.art
   const pad = 12 // room for details that stick out
@@ -1297,15 +1299,15 @@ async function railSize(item) {
 // The pieces in the closet, small and ready, because the closet opens after every game.
 const pieces = new Map() // the latest ones
 /** A piece as it is in the closet: on the rail, or in a box of [x, y, width, height]. Null if it is missing. */
-export async function closetPiece(item, look, box) {
-  const key = [item.id, look.color, look.shade, look.fabric, look.print, wornOpen(item, look), box?.[2], box?.[3]].join('|')
+export async function closetPiece(item, look, box, him = false) {
+  const key = [item.id, look.color, look.shade, look.fabric, look.print, wornOpen(item, look), him && !!item.his, box?.[2], box?.[3]].join('|')
   let made = pieces.get(key)
   if (!made) {
     if (box) {
       const layer = await dressed(item, look, true)
       const { w, h } = layer?.art.main ?? {}
       made = layer && (await pieceCanvas(item, look, Math.min(box[2] / w, box[3] / h)))
-    } else made = await pieceCanvas(item, look, ...(await railSize(item)))
+    } else made = await pieceCanvas(item, look, ...(await railSize(item)), true, him)
     if (!made) return null
     letGo([item.id])
   }

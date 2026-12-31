@@ -61,6 +61,7 @@ placeholder with the same name; no code changes are needed.
 | `items/<id>.detail.png` | Optional. Buttons, soles, buckles: drawn on top in their own colors. |
 | `items/<id>.back.png` | Optional, greys, for outerwear, dresses and men's collars. The part behind the figure, such as a coat lining or a train. |
 | `items/<id>.open.png`, `.open.back.png` | For pieces with `opens`: the same piece worn open, and its lining behind her neck. Its sleeves must cover her arms, which are left out from the shoulders to the wrists. `over` in a look says which way it is worn (`wornOpen()`). |
+| `items/<id>.him.png`, `.him.open.png`, each with `.back.png` and `.cut.png` | For pieces in `HIS`: a shared piece as it sits on the men's body. `.cut` is where his body would show beside it. A House of Nova look for him has `twin`, the id of hers, and opens with it. |
 | `items/<id>.cut.png` | Menswear, for pieces with `cut: true`. Any solid shape: the body is erased here, so that no skin shows beside a sleeve, a leg or a shoe. Hats have none: how a man wears each one, and where his hair ends under it, is in `HIS_HATS` in the catalog. |
 | `items/<id>.skin.png` | Sandals with `skin: true`: the bare foot between the straps, in greys. Grey 190 becomes the skin color. |
 | `items/<id>.pair.png`, `.pair.detail.png` | Shoes: a pair seen from the side, for the closet shelf and the store. Also the whole belt, watch or bag, for pieces with `whole: true`. Any size. |

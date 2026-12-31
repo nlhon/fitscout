@@ -70,7 +70,7 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
       b.setAttribute('aria-label', `Put on ${it.name}`)
       let [x, y, w, h] = [0, 0, 0, 0]
       if (rail) {
-        canvas = await closetPiece(it, hooks.lookOf(id))
+        canvas = await closetPiece(it, hooks.lookOf(id), null, hooks.him())
         if (!canvas) return null
         // A finger-wide strip each, even where clothes overlap.
         const { step } = hanging()
@@ -171,7 +171,7 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
     d.source?.classList.add('lifted')
     stage.classList.add('dragging')
     const k = avatar.getBoundingClientRect().width / CANVAS.w
-    const canvas = await pieceCanvas(it, hooks.lookOf(d.id), k * Math.min(2, devicePixelRatio), undefined, false)
+    const canvas = await pieceCanvas(it, hooks.lookOf(d.id), k * Math.min(2, devicePixelRatio), undefined, false, hooks.him())
     if (d !== drag || !canvas) return
     const by = Math.min(2, devicePixelRatio)
     canvas.className = 'ghost'

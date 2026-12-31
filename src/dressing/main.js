@@ -1,6 +1,6 @@
 import '@fontsource-variable/instrument-sans'
 import './style.css'
-import { CANVAS, CHARACTERS, CLOSET, CLOSET_MEN, CONFLICTS, DECOR, decorParts, EARRINGS, FABRICS, FIGURE, FIRST_CLOSET, FIRST_CLOSET_MEN, FIRST_HATS, fits, HAIR, HAIR_COLORS, HOUSE, isDressed, isHim, ITEMS, NEW_MEN, OUTFITS, ownPair, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, SKINS, STARTER, STARTER_MEN } from './catalog.js'
+import { CANVAS, CHARACTERS, CLOSET, CLOSET_MEN, CONFLICTS, DECOR, decorParts, EARRINGS, FABRICS, FIGURE, FIRST_CLOSET, FIRST_CLOSET_MEN, FIRST_HATS, fits, HAIR, HAIR_COLORS, HOUSE, isDressed, isHim, ITEMS, NEW_MEN, OUTFITS, ownPair, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, SKINS, STARTER, STARTER_MEN, wornOpen } from './catalog.js'
 import * as sound from './sound.js'
 import { drawAvatar, drawFace, drawOutfit, drawThumb, itemAt, itemBox, plainDecor, warm } from './art.js'
 import { createAlive } from './alive.js'
@@ -195,7 +195,7 @@ function undo() {
   // The pictures in the store wear the colors too.
   for (const c of grid.querySelectorAll('[data-id] canvas')) {
     const { id } = c.closest('[data-id]').dataset
-    if (JSON.stringify(was[id]) !== JSON.stringify(state.looks[id])) drawThumb(c, ITEMS.get(id), lookOf(id))
+    if (JSON.stringify(was[id]) !== JSON.stringify(state.looks[id])) drawThumb(c, ITEMS.get(id), lookOf(id), him())
   }
   if (home) closetRoom.render()
   say('Undone')
@@ -289,9 +289,24 @@ function renderRail() {
     const li = old ?? document.createElement('li')
     if (!old) li.innerHTML = `<button type="button" data-id="${id}" aria-label="Edit ${it.name}"><span class="pic"><canvas width="156" height="156"></canvas></span><span class="name">${it.name}</span></button>`
     li.firstChild.classList.toggle('on', id === editing)
-    drawThumb(li.querySelector('canvas'), it, lookOf(id))
+    drawThumb(li.querySelector('canvas'), it, lookOf(id), him())
     return li
   }))
+  renderOpeners()
+}
+
+// A coat, a jacket or a vest that opens has a button beside the figure for it.
+const kindOf = ({ slot, group }) => (slot === 'vest' ? 'vest' : group === 'Coats' ? 'coat' : 'jacket')
+const canOpen = (it) => !!it.opens && !(him() && it.his === 'one')
+function renderOpeners() {
+  const items = RAIL_ORDER.map((s) => state.worn[s]).filter(Boolean).map((id) => ITEMS.get(id)).filter(canOpen)
+  // Under a closed coat there is no vest to be seen.
+  if (items.length > 1 && !wornOpen(items[0], lookOf(items[0].id))) items.length = 1
+  $('openers').innerHTML = items.map((it) => {
+    const open = wornOpen(it, lookOf(it.id))
+    const words = it.opens[1] === 'Open' ? `${open ? 'Close' : 'Open'} ${kindOf(it)}` : it.opens[+!open]
+    return `<button type="button" data-id="${it.id}" aria-label="${words}: ${it.name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${open ? 'M3 12h6M6 9l3 3-3 3M21 12h-6M18 9l-3 3 3 3M12 4v16' : 'M9 12H3M6 9l-3 3 3 3M15 12h6M18 9l3 3-3 3M12 4v16'}"/></svg>${words}</button>`
+  }).join('')
 }
 
 function renderTabs() {
@@ -321,23 +336,22 @@ const drawer = new IntersectionObserver((seen) => {
   for (const { target, isIntersecting } of seen) if (isIntersecting) {
     drawer.unobserve(target)
     const it = ITEMS.get(target.dataset.id)
-    it ? drawThumb(target.querySelector('canvas'), it, lookOf(it.id)) : drawOutfit(target.querySelector('canvas'), outfitOf(target))
+    it ? drawThumb(target.querySelector('canvas'), it, lookOf(it.id), him()) : drawOutfit(target.querySelector('canvas'), outfitOf(target))
   }
 }, { root: grid, rootMargin: '200px' })
 function renderOutfits() {
-  const nova = OUTFITS.filter((o) => o.house)
+  const nova = OUTFITS.filter((o) => o.house && o.him === him())
   const have = nova.filter(hasLook).length
-  // House of Nova designs for women. The men's looks stand right in the tab.
   const mine = OUTFITS.filter((o) => !o.house && o.him === him())
   if (boutique) grid.innerHTML = `<div class="house-head"><button type="button" class="house-back">Designer</button><h2 tabindex="-1">${HOUSE.name}</h2><p>${HOUSE.line}</p><p class="how">${have} of ${nova.length} looks are yours</p></div>${HOUSE.drops.map((d) => {
     const c = CHALLENGES.find((x) => x.drop === d.id)
-    const hero = nova.find((o) => o.id === c.hero)
+    const hero = nova.find((o) => (o.twin ?? o.id) === c.hero)
     return `<div class="drop"><h3>${d.name}</h3><p>${d.line}</p></div>${nova.filter((o) => o.drop === d.id).map(outfitTile).join('')}<button type="button" class="house-play" data-play="${c.id}"><span><b>${c.name}</b><small>${hasLook(hero) ? `You earned ${hero.name}. Play again for points.` : `Score ${HERO} to earn ${hero.name}`}</small></span><i>Play</i></button>`
   }).join('')}`
-  else grid.innerHTML = `${him() ? '' : `<button type="button" class="house-door"><canvas width="330" height="540" aria-hidden="true"></canvas><span><b>${HOUSE.name}</b><small>${HOUSE.line}</small><small>${have} of ${nova.length} looks are yours</small><i>Enter</i></span></button>`}${progress()}${mine.map(outfitTile).join('')}`
+  else grid.innerHTML = `<button type="button" class="house-door"><canvas width="330" height="540" aria-hidden="true"></canvas><span><b>${HOUSE.name}</b><small>${HOUSE.line}</small><small>${have} of ${nova.length} looks are yours</small><i>Enter</i></span></button>${progress()}${mine.map(outfitTile).join('')}`
   grid.scrollTop = 0
   markTiles()
-  if (!boutique && !him()) drawOutfit(grid.querySelector('.house-door canvas'), nova.find((o) => o.id === 'red-train'))
+  if (!boutique) drawOutfit(grid.querySelector('.house-door canvas'), nova.find((o) => (o.twin ?? o.id) === 'red-train'))
   drawer.disconnect()
   for (const tile of grid.querySelectorAll('.tile')) drawer.observe(tile)
 }
@@ -693,7 +707,7 @@ function queuePaint() {
     queued = false
     // Catch anything that changed while the figure was being drawn.
     const id = editing
-    if (id) for (const c of room.querySelectorAll(`:is(#rail, #grid) [data-id="${id}"] canvas`)) drawThumb(c, ITEMS.get(id), lookOf(id))
+    if (id) for (const c of room.querySelectorAll(`:is(#rail, #grid) [data-id="${id}"] canvas`)) drawThumb(c, ITEMS.get(id), lookOf(id), him())
     if (id && shownLook !== JSON.stringify(state.looks[id])) {
       shownLook = JSON.stringify(state.looks[id])
       queuePaint()
@@ -731,7 +745,7 @@ function refreshEditor() {
   const knob = room.querySelector('#shade-arc circle')
   knob.setAttribute('cx', 20 + 2.6 * look.shade)
   knob.setAttribute('cy', arcY(look.shade / 100))
-  $('tuck').hidden = !it.tuck && !it.opens
+  $('tuck').hidden = !it.tuck && !canOpen(it)
   $('tuck').setAttribute('aria-label', it.opens ? 'How it is worn' : 'How the top sits')
   const ways = it.opens ?? ['Tuck in', 'Wear over']
   for (const [i, b] of [...$('tuck').children].entries()) {
@@ -742,6 +756,7 @@ function refreshEditor() {
     b.setAttribute('aria-pressed', look.over === (b.dataset.over === '1'))
     b.disabled = !it.opens && !state.worn.bottom
   }
+  renderOpeners()
 }
 
 function openEditor(id, from) {
@@ -1019,7 +1034,8 @@ function receive() {
     own([id])
   }
   if (looks.length) save()
-  return looks
+  // Of a design for both, only the one for this side is shown.
+  return looks.filter((o) => (o.twin ? him() : !him() || !looks.some((t) => t.twin === o.id)))
 }
 
 /* ---------- cards ---------- */
@@ -1286,6 +1302,18 @@ $('ways').addEventListener('click', (e) => {
 })
 $('mix-clear').addEventListener('click', () => { palette.clear(); $('ed-name').focus({ preventScroll: true }) })
 $('undo').addEventListener('click', undo)
+$('openers').addEventListener('click', (e) => {
+  const { id } = e.target.closest('button')?.dataset ?? {}
+  if (!id) return
+  sound.play('fabric')
+  state.looks[id] = { ...lookOf(id), over: !lookOf(id).over }
+  say(wornOpen(ITEMS.get(id), lookOf(id)) ? 'Open' : 'Closed')
+  renderRail()
+  for (const c of grid.querySelectorAll(`[data-id="${id}"] canvas`)) drawThumb(c, ITEMS.get(id), lookOf(id), him())
+  paintAvatar()
+  save()
+  $('openers').querySelector(`[data-id="${id}"]`)?.focus({ preventScroll: true })
+})
 shade.addEventListener('change', () => sound.play('paint'))
 shade.addEventListener('input', () => restyle({ shade: +shade.value }))
 // Some phones move a slider only by its handle, so a finger anywhere on it is followed here.

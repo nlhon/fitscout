@@ -45,7 +45,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(record)) } c
 export const level = (points = record.points) => LEVELS.findLastIndex((l) => points >= l.from) + 1
 
 /** The one place that decides whether the player has a designer look. */
-export const hasLook = (look) => (look.level && level() >= look.level) || record.granted.includes(look.id)
+export const hasLook = (look) => (look.level && level() >= look.level) || record.granted.includes(look.twin ?? look.id)
 
 const homes = new Map() // piece -> the looks it opens with
 for (const look of OUTFITS) for (const id of look.pieces) homes.set(id, [...(homes.get(id) ?? []), look])
@@ -61,7 +61,7 @@ export const isHouse = (id) => !!ITEMS.get(id).house
 export const lookWorn = (worn) => OUTFITS.find((o) => Object.values(worn).includes(o.lead))
 
 /** The names of looks, in a sentence. */
-export const named = (looks) => new Intl.ListFormat('en').format(looks.map((l) => l.name))
+export const named = (looks) => new Intl.ListFormat('en').format([...new Set(looks.map((l) => l.name))])
 /** What comes next: { looks, need, part of the way there }, or null at the top. */
 export function next() {
   const now = level()
