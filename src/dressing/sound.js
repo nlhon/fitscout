@@ -128,6 +128,13 @@ const SOUNDS = {
     ;[0.3, 0.42, 1.1, 1.2, 1.3].forEach((t, i) => tone(2500 + (i % 2) * 420, t, 0.09, 0.02, { to: 3100 - (i % 2) * 300, attack: 0.01 }))
     ;[2, 5].forEach((n, i) => bell(n, 0.7 + i * 0.2, 0.7, 0.03))
   },
+  // A band warming up behind the crowd.
+  stage() {
+    breath(700, 0, 2.4, 0.05, { to: 1200, attack: 0.6 })
+    ;[0.2, 0.7, 1.2, 1.7].forEach((t) => tone(120, t, 0.22, 0.16, { to: 48, attack: 0.002 }))
+    ;[0.45, 0.95, 1.45, 1.95].forEach((t) => breath(6500, t, 0.05, 0.04, { attack: 0.001 }))
+    ;[0, 2, 3, 5].forEach((n, i) => tone(note(n - 5), 0.2 + i * 0.5, 0.45, 0.04, { type: 'triangle', attack: 0.01 }))
+  },
   // One press photographer.
   shutter() {
     click(1700, 0, 0.07)

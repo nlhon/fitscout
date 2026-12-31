@@ -4,9 +4,9 @@
 //
 // far: how high up people's feet would be if they were endlessly far away: the
 // smaller this difference, the smaller they are. near: where feet are up front.
-// lights: [x, y, size] of everything that glimmers. party: colors of the confetti.
-// hear: what the place sounds like, evening unless it says morning. extra: 'flash' for
-// photographers. spot: a light on the winner. before: said ahead of the last mark.
+// lights: [x, y, size] of everything that glimmers, and its color if it is not warm. party: colors of the confetti.
+// hear: what the place sounds like, evening unless it says otherwise. extra: 'flash' for
+// photographers, 'snow' for falling snow. spot: a light on the winner. before: said ahead of the last mark.
 // lines: what is said at the end. on a card: [the lowest feet, the top of the picture].
 export const PLACE = { w: 941, h: 1672 }
 export const SCENES = {
@@ -131,6 +131,82 @@ export const SCENES = {
       lost: 'The food was wonderful, and the next look will match it.',
       tie: 'Two bosses, and one very lucky restaurant.',
       group: 'Everyone, please meet the boss.',
+    },
+  },
+  street: {
+    file: 'street.jpg', far: 755, near: 1479, card: [1300, 346], hear: 'morning', extra: 'flash',
+    lights: [[125, 340, 80], [319, 283, 50], [528, 283, 50], [329, 373, 40], [512, 373, 40]],
+    party: ['#111111', '#f3e3bd', '#a3202f', '#d9a441', '#ffffff'],
+    lines: {
+      win: 'You had not even reached the door, and every camera had turned to you.',
+      close: 'The photographers ran back and forth between you.',
+      lost: 'They missed you this time. There are nine more blocks, and nine more chances.',
+      tie: 'Two looks, and both are in tomorrow’s pictures.',
+      group: 'This is the picture everyone will share.',
+    },
+  },
+  snow: {
+    file: 'snow.jpg', far: 640, near: 1488, card: [1300, 319], extra: 'snow',
+    lights: [
+      ...[[72, 50], [144, 84], [218, 118], [293, 147], [376, 167], [464, 177], [554, 173], [638, 158], [714, 134], [788, 103], [862, 64], [927, 23], [21, 211], [89, 244], [155, 270], [222, 290], [289, 308], [360, 320], [432, 328], [503, 328], [572, 323], [636, 313]].map(([x, y]) => [x, y, 52]),
+      [137, 730, 80],
+    ],
+    party: ['#ffffff', '#cfd8ff', '#f6d58a', '#b0344a', '#7fa58c'],
+    lines: {
+      win: 'The hot chocolate can wait. Nobody wants this evening to end.',
+      close: 'The whole rink slowed down to look at both of you.',
+      lost: 'You still laughed all evening, and there is a third date to dress for.',
+      tie: 'Two lovely looks, and one very lucky rink.',
+      group: 'This one could melt the ice.',
+    },
+  },
+  beach: {
+    file: 'beach.jpg', far: 546, near: 1496, card: [1300, 300], hear: 'morning',
+    lights: [[179, 627], [260, 683], [353, 614], [426, 728], [498, 655], [560, 773], [616, 605], [674, 703], [314, 784], [213, 745], [470, 801], [706, 797]].map(([x, y], i) => [x, y, 18 + (i % 3) * 7, '#ffffff']),
+    party: ['#f58a7a', '#2bb8b4', '#ffd166', '#fff1dc', '#ffffff'],
+    lines: {
+      win: 'You have only just arrived, and you are already invited back.',
+      close: 'They saved the two best seats for both of you.',
+      lost: 'The sea was lovely and so was lunch, and summer is long.',
+      tie: 'Two rays of sunshine at one table.',
+      group: 'The best view today is not the sea.',
+    },
+  },
+  concert: {
+    file: 'concert.jpg', far: 600, near: 1492, card: [1300, 310], hear: 'stage', spot: true,
+    lights: [
+      ...[[34, 333], [258, 369], [714, 369], [914, 333]].map(([x, y]) => [x, y, 130, '#3fe0dc']),
+      ...[[159, 369], [806, 369]].map(([x, y]) => [x, y, 130, '#ff5fae']),
+    ],
+    party: ['#2bb8b4', '#e8358c', '#f2a24a', '#ffffff', '#6a3fa0'],
+    lines: {
+      win: 'The band asked who you were.',
+      close: 'The lights could not decide which of you to follow.',
+      lost: 'You had the best spot in the room, and the band plays again tomorrow.',
+      tie: 'Two stars, and neither of them on the stage.',
+      group: 'Turn the lights this way.',
+    },
+  },
+  pitch: {
+    file: 'pitch.jpg', far: 465, near: 1503, card: [1300, 284], hear: 'morning', lights: [],
+    party: ['#1f3566', '#8a9a5b', '#d9a441', '#f3e3bd', '#ffffff'],
+    lines: {
+      win: 'The client said yes before you reached the last page.',
+      close: 'The client would like to work with both of you.',
+      lost: 'They liked your ideas. Next time your look will help you sell them.',
+      tie: 'The client asked if you two would work together.',
+      group: 'The client has made up their mind.',
+    },
+  },
+  lead: {
+    file: 'pitch.jpg', far: 465, near: 1503, card: [1300, 284], hear: 'morning', lights: [],
+    party: ['#1f3566', '#8a9a5b', '#d9a441', '#f3e3bd', '#ffffff'],
+    lines: {
+      win: 'The rain has stopped, and everyone knows who is in charge.',
+      close: 'The team would happily follow either of you.',
+      lost: 'The rain has stopped, the job is still yours, and tomorrow is day two.',
+      tie: 'The team is asking if it can have two leaders.',
+      group: 'The team has found its leader.',
     },
   },
 }

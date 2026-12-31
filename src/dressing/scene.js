@@ -344,6 +344,15 @@ export function createScenes(dialog, { div, text, strong, button, face }) {
       },
     }
 
+    const snow = (many) => Array.from({ length: many }, (_, i) => {
+      const flake = document.createElement('i')
+      const near = i % 3 === 0 // these are bigger and faster, and in front of everyone
+      const d = near ? 9 + Math.random() * 6 : 4 + Math.random() * 5
+      const ms = (near ? 7000 : 11000) + Math.random() * 5000
+      flake.className = 'flake'
+      flake.style.cssText = `left:${Math.random() * PLACE.w}px;top:-24px;width:${d}px;height:${d}px;opacity:${near ? 0.85 : 0.7};z-index:${near ? 6000 : 1};--drift:${Math.random() * 120 - 60}px;animation-duration:${ms}ms;animation-delay:${-Math.random() * ms}ms`
+      return flake
+    })
     function confetti(joy) {
       const c = Object.assign(makeCanvas(PLACE.w, PLACE.h), { className: 'paper' })
       const ctx = c.getContext('2d')
@@ -389,11 +398,15 @@ export function createScenes(dialog, { div, text, strong, button, face }) {
       const wall = makeCanvas(PLACE.w, PLACE.h)
       wall.getContext('2d').drawImage(picture, 0, 0, PLACE.w, PLACE.h)
       if (runway) floor.append(runway.canvas)
-      floor.prepend(wall, ...spec.lights.map(([x, y, d], i) => {
+      floor.prepend(wall, ...spec.lights.map(([x, y, d, hue], i) => {
         const glow = document.createElement('i')
         glow.style.cssText = `left:${x - d}px;top:${y - d}px;width:${d * 2}px;height:${d * 2}px;animation-delay:${-((i * 0.77) % 3)}s`
+        if (hue) {
+          glow.className = 'hue'
+          glow.style.setProperty('--hue', hue)
+        }
         return glow
-      }))
+      }), ...(spec.extra === 'snow' ? snow(54) : []))
       root.classList.add('lit')
       await run(scene)
     } catch (err) {

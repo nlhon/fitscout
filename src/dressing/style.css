@@ -540,13 +540,17 @@ canvas { display: block; }
 .place > *, .floor > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .floor { transform-origin: 50% 70%; }
 .floor > i { position: absolute; border-radius: 50%; background: radial-gradient(rgb(255 226 150 / 0.75), rgb(255 190 90 / 0.22) 40%, #0000 70%); animation: glimmer 3s ease-in-out infinite; }
+/* Colored lights only glow, and the snow falls in front of some people and behind others. */
+.floor > i.hue { background: radial-gradient(color-mix(in srgb, var(--hue) 80%, #0000), color-mix(in srgb, var(--hue) 24%, #0000) 40%, #0000 70%); }
+.floor > i.flake { background: rgb(255 255 255 / 0.9); animation: fall linear infinite; }
+@keyframes fall { from { transform: translate(0, 0); } 50% { transform: translate(var(--drift), 860px); } to { transform: translate(0, 1720px); } }
 @keyframes glimmer { 0%, 100% { opacity: 0.25; } 45% { opacity: 0.95; } 60% { opacity: 0.6; } }
 .paper { z-index: 5; pointer-events: none; }
 /* While people walk, walk.js draws them all here, in front of their shadows. */
 .floor > .runway { z-index: 5000; pointer-events: none; opacity: 0; }
 .walking .actor .body { visibility: hidden; }
 .floor > .flash { z-index: 1; width: 150px; height: 150px; margin: -75px; opacity: 0; background: radial-gradient(#fff, rgb(235 242 255 / 0.55) 18%, #0000 68%); animation: none; }
-.place > .spot { z-index: 4; pointer-events: none; background: radial-gradient(400px 900px at var(--x) 960px, rgb(255 240 205 / 0.14), #0000 62%, rgb(6 2 8 / 0.36)); animation: fade-in 0.6s; }
+.place > .spot { z-index: 4; pointer-events: none; background: radial-gradient(400px 900px at var(--x) 960px, rgb(255 240 205 / 0.04), #0000 62%, rgb(6 2 8 / 0.36)); animation: fade-in 0.6s; }
 @keyframes fade-in { from { opacity: 0; } }
 .actor { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
 .actor .body { position: absolute; left: 0; top: 0; width: 1000px; height: 2240px; }
