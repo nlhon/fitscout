@@ -32,7 +32,7 @@ export function createParty(ui, hooks) {
     if (person) drawFace(c, person)
     return c
   }
-  const go = (stage) => { party.stage = stage; stage() }
+  const go = (stage) => { party.stage = stage; hooks.note(); stage() }
   const round = () => party.rounds.at(-1)
   const number = () => `Round ${party.rounds.length} of ${ROUNDS.length}`
   // Each round starts with the next player, because later ones have more time to think.
@@ -52,6 +52,7 @@ export function createParty(ui, hooks) {
     party = null
     ui.over()
     hooks.quit()
+    hooks.note()
     close()
   }
 
@@ -321,7 +322,16 @@ export function createParty(ui, hooks) {
     say(`${outcome(who, '')}.`)
   }
 
+  // The steps of a game, by name, so that it can be saved.
+  const STAGES = { brief, pass, vote, scores, final }
+
   return {
+    /** The game as it is saved, and back. */
+    note: () => ({ people: party.people, up: party.up, stage: Object.keys(STAGES).find((k) => STAGES[k] === party.stage) ?? 'vote', rounds: party.rounds.map(({ game, looks, favorite, crowned }) => ({ game: ui.noteOf(game), looks, favorite, crowned })) }),
+    from({ people, up, stage, rounds }) {
+      party = { people, up, stage: STAGES[stage], rounds: rounds.map((r) => ({ ...r, game: ui.gameOf(r.game) })) }
+      ui.use(round().game)
+    },
     setup, done, end, ender,
     get on() { return !!party },
     get who() { return player(party.up) },

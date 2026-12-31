@@ -61,7 +61,7 @@ placeholder with the same name; no code changes are needed.
 | `items/<id>.detail.png` | Optional. Buttons, soles, buckles: drawn on top in their own colors. |
 | `items/<id>.back.png` | Optional, greys, for outerwear, dresses and men's collars. The part behind the figure, such as a coat lining or a train. |
 | `items/<id>.open.png`, `.open.back.png` | For pieces with `opens`: the same piece worn open, and its lining behind her neck. Its sleeves must cover her arms, which are left out from the shoulders to the wrists. `over` in a look says which way it is worn (`wornOpen()`). |
-| `items/<id>.cut.png` | Menswear, for pieces with `cut: true`. Any solid shape: the body is erased here, so that no skin shows beside a sleeve, a leg or a shoe. For a hat, a man's hair is erased here instead, so that none sticks out above it. |
+| `items/<id>.cut.png` | Menswear, for pieces with `cut: true`. Any solid shape: the body is erased here, so that no skin shows beside a sleeve, a leg or a shoe. Hats have none: how a man wears each one, and where his hair ends under it, is in `HIS_HATS` in the catalog. |
 | `items/<id>.skin.png` | Sandals with `skin: true`: the bare foot between the straps, in greys. Grey 190 becomes the skin color. |
 | `items/<id>.pair.png`, `.pair.detail.png` | Shoes: a pair seen from the side, for the closet shelf and the store. Also the whole belt, watch or bag, for pieces with `whole: true`. Any size. |
 | `prints/<name>.png` | A repeating transparent tile in its own colors, laid over the tinted cloth. |
@@ -248,3 +248,8 @@ A look dressed for a challenge, yours or the rival's, is called after that chall
 Each piece that goes on is one note higher, and a whole outfit rings. The big
 sounds are kept for a win and a new level, and losing ends on an open note. The
 speaker button turns all of it off, and this browser remembers it.
+
+A challenge in progress is saved every two seconds, alone or with friends, and goes on
+after a reload (`keepGame()` and `resumeGame()` in main.js). Phones reload a page that
+takes too much memory, so `load()` in art.js keeps only the latest 160 MB of pictures,
+and the store draws a tile when it comes into view.

@@ -54,6 +54,10 @@ const around = (it) => {
     good: `You built the outfit around the ${name}, and it looks as though it was your idea from the start.`, why: `You were asked to build the look around the ${name}, and it is no longer here. Working with a piece you did not choose is one of the best exercises in styling.`, hint: 'Read the request again, and think about what that piece needs around it.',
   }
 }
+/** A request as it is saved, and back. */
+export const askNote = (ask) => ask && { id: ask.id, only: ask.only }
+export const askFrom = (note) => note && (note.only ? around(ITEMS.get(note.only)) : ASKS.find((a) => a.id === note.id))
+
 const any = (from) => from[Math.floor(Math.random() * from.length)]
 const fair = (ask, c, w, him) => !(ask.her && him) && !(ask.not ?? []).some((x) => x === c.id || x === w.feel || w[x])
 

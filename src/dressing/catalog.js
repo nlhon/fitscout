@@ -57,21 +57,21 @@ export const CHARACTERS = [
   { id: 'raven', earrings: 'gold-hoops', ears: [[400, 316], [556, 350, [[566, 332], [555, 350], [541, 368], [528, 384], [515, 394]]]], earsOwn: [[400, 316], [561, 353, [[571, 335], [567, 347], [561, 358], [552, 367], [541, 378], [530, 386], [518, 395]]]], look: 'long black hair and gold hoops', hairBack: true, glasses: [516, 293, 1.0, 1.04, 0.14], hat: [496, 190, 1.2, 1.12, 0.1], hair: [519, 300, 1.12, 0.78, 1.05, 0.12], fit: [517, 291, 1.12, 1.2, 1.05, 0.2], color: [54, 44, 42], skin: [241, 168, 117] },
   // The men share one body and clothes of their own. They have only the hair they were painted
   // with, but it is a picture apart, so that hair and skin can take other colors.
-  { id: 'him-curls', him: true, look: 'brown curls and a mustache', glasses: [456, 215, 0.78, 0.88, -0.08], hat: [486, 128, 1.09, 0.94, -0.06], color: [72, 46, 36], skin: [218, 136, 85] },
-  { id: 'him-crop', him: true, look: 'short black curls', glasses: [459, 210, 0.78, 0.88, -0.03], hat: [490, 130, 0.94, 0.9, -0.05], color: [46, 38, 38], skin: [152, 83, 50] },
-  { id: 'him-parted', him: true, look: 'black hair parted in the middle', glasses: [547, 216, 0.78, 0.88, 0.06], hat: [516, 130, 1.07, 0.94, 0.05], color: [52, 44, 42], skin: [238, 166, 114] },
-  { id: 'him-copper', him: true, look: 'copper curls and freckles', glasses: [454, 210, 0.78, 0.88, -0.08], hat: [488, 124, 1.09, 0.94, -0.06], color: [176, 78, 36], skin: [232, 154, 110] },
-  { id: 'him-locs', him: true, look: 'black locs and a beard', glasses: [563, 208, 0.78, 0.88, 0.06], hat: [520, 120, 1.02, 0.92, 0.06], color: [52, 41, 38], skin: [165, 92, 51] },
-  { id: 'him-waves', him: true, look: 'brown waves and a beard', glasses: [560, 209, 0.78, 0.88, 0.06], hat: [518, 124, 1.09, 0.94, 0.06], color: [98, 64, 46], skin: [221, 142, 91] },
-  { id: 'him-fade', him: true, look: '360 waves and a clean fade', glasses: [565, 209, 0.78, 0.88, 0.04], hat: [524, 128, 0.92, 0.88, 0.05], color: [52, 42, 40], skin: [160, 91, 54] },
-  { id: 'him-long', him: true, look: 'long black hair', glasses: [562, 212, 0.78, 0.88, 0.07], hat: [522, 128, 1.05, 0.94, 0.07], color: [56, 46, 44], skin: [237, 170, 123] },
-  { id: 'him-fringe', him: true, look: 'a textured black crop and a mustache', glasses: [561, 209, 0.78, 0.88, 0.06], hat: [522, 124, 1.02, 0.92, 0.06], color: [52, 42, 38], skin: [221, 145, 95] },
-  { id: 'him-buzz', him: true, look: 'a bleached buzz cut', glasses: [561, 206, 0.78, 0.88, 0.08], hat: [522, 128, 0.94, 0.88, 0.06], color: [226, 192, 150], skin: [237, 172, 134] },
-  { id: 'him-afro', him: true, look: 'a round black afro', glasses: [562, 211, 0.78, 0.88, 0.08], hat: [520, 124, 1.13, 0.94, 0.05], color: [44, 36, 35], skin: [181, 107, 62] },
-  { id: 'him-mullet', him: true, look: 'a wavy auburn mullet', glasses: [562, 212, 0.78, 0.88, 0.08], hat: [520, 126, 1.07, 0.94, 0.06], color: [120, 68, 42], skin: [235, 160, 118] },
-  { id: 'him-bun', him: true, look: 'black hair in a bun and a goatee', glasses: [572, 209, 0.78, 0.88, 0.07], hat: [536, 126, 1.02, 0.92, 0.07], color: [58, 46, 41], skin: [204, 129, 77] },
-  { id: 'him-rows', him: true, look: 'cornrows and a short beard', glasses: [562, 205, 0.78, 0.88, 0.06], hat: [520, 122, 0.94, 0.88, 0.05], color: [62, 50, 44], skin: [193, 117, 72] },
-  { id: 'him-bald', him: true, look: 'a shaved head and a beard', glasses: [556, 201, 0.78, 0.88, 0.06], hat: [526, 126, 0.88, 0.86, 0.05], color: [52, 40, 32], skin: [190, 114, 66] },
+  { id: 'him-curls', him: true, look: 'brown curls and a mustache', glasses: [456, 215, 0.78, 0.88, -0.08], head: [395, 597, 64], color: [72, 46, 36], skin: [218, 136, 85] },
+  { id: 'him-crop', him: true, look: 'short black curls', glasses: [459, 210, 0.78, 0.88, -0.03], head: [396, 601, 74], color: [46, 38, 38], skin: [152, 83, 50] },
+  { id: 'him-parted', him: true, look: 'black hair parted in the middle', glasses: [547, 216, 0.78, 0.88, 0.06], head: [612, 408, 70], color: [52, 44, 42], skin: [238, 166, 114] },
+  { id: 'him-copper', him: true, look: 'copper curls and freckles', glasses: [454, 210, 0.78, 0.88, -0.08], head: [392, 597, 62], color: [176, 78, 36], skin: [232, 154, 110] },
+  { id: 'him-locs', him: true, look: 'black locs and a beard', glasses: [563, 208, 0.78, 0.88, 0.06], head: [620, 422, 64], color: [52, 41, 38], skin: [165, 92, 51] },
+  { id: 'him-waves', him: true, look: 'brown waves and a beard', glasses: [560, 209, 0.78, 0.88, 0.06], head: [619, 411, 68], color: [98, 64, 46], skin: [221, 142, 91] },
+  { id: 'him-fade', him: true, look: '360 waves and a clean fade', glasses: [565, 209, 0.78, 0.88, 0.04], head: [620, 424, 80], color: [52, 42, 40], skin: [160, 91, 54] },
+  { id: 'him-long', him: true, look: 'long black hair', glasses: [562, 212, 0.78, 0.88, 0.07], head: [624, 410, 70], color: [56, 46, 44], skin: [237, 170, 123] },
+  { id: 'him-fringe', him: true, look: 'a textured black crop and a mustache', glasses: [561, 209, 0.78, 0.88, 0.06], head: [622, 407, 64], color: [52, 42, 38], skin: [221, 145, 95] },
+  { id: 'him-buzz', him: true, look: 'a bleached buzz cut', glasses: [561, 206, 0.78, 0.88, 0.08], head: [620, 421, 78], color: [226, 192, 150], skin: [237, 172, 134] },
+  { id: 'him-afro', him: true, look: 'a round black afro', glasses: [562, 211, 0.78, 0.88, 0.08], head: [622, 416, 58], color: [44, 36, 35], skin: [181, 107, 62] },
+  { id: 'him-mullet', him: true, look: 'a wavy auburn mullet', glasses: [562, 212, 0.78, 0.88, 0.08], head: [621, 408, 68], color: [120, 68, 42], skin: [235, 160, 118] },
+  { id: 'him-bun', him: true, look: 'black hair in a bun and a goatee', glasses: [572, 209, 0.78, 0.88, 0.07], head: [631, 418, 68], color: [58, 46, 41], skin: [204, 129, 77] },
+  { id: 'him-rows', him: true, look: 'cornrows and a short beard', glasses: [562, 205, 0.78, 0.88, 0.06], head: [622, 414, 66], color: [62, 50, 44], skin: [193, 117, 72] },
+  { id: 'him-bald', him: true, look: 'a shaved head and a beard', glasses: [556, 201, 0.78, 0.88, 0.06], head: [617, 436, 83], color: [52, 40, 32], skin: [190, 114, 66] },
 ]
 /** What she wears before anyone chooses anything: the earrings she was painted with. */
 export const ownPair = (who) => { const { earrings } = CHARACTERS.find((c) => c.id === who) ?? {}; return earrings ? { earrings } : {} }
@@ -138,6 +138,21 @@ export const HAIR_COLORS = [
 ]
 // Where glasses and hats are drawn in their own pictures.
 export const HEAD_SPOTS = { glasses: [500, 296], hat: [500, 200] }
+
+// How each hat is worn by a man, whose head is [its front, its back, its top] at the
+// height of a hat. room: the left and right end of the part of the hat that the head
+// is in. from: the top of that part, and its lowest point above the face. low: how far
+// above his eyes that point comes. sides: how low it is at its left and right end. back: how much it leans back over the ear, in degrees.
+export const HIS_HATS = {
+  'wide-brim-hat': { room: [398, 603], from: [90, 243], sides: [236, 250], low: 36, back: 4 },
+  beret: { room: [385, 622], from: [102, 193], sides: [214, 222], low: 74, back: 8 },
+  'bucket-hat': { room: [398, 603], from: [106, 240], sides: [262, 262], low: 40, back: 4 },
+  'ball-cap': { room: [388, 612], from: [112, 248], sides: [252, 252], low: 32, back: 5 },
+  'stitch-cap': { room: [393, 627], from: [70, 262], sides: [196, 243], low: 20, back: 4 },
+  'rib-beanie': { room: [362, 626], from: [76, 250], sides: [284, 274], low: 48, back: 6 },
+  'newsboy-cap': { room: [368, 622], from: [76, 267], sides: [238, 254], low: 20, back: 4 },
+  'felt-fedora': { room: [396, 604], from: [80, 265], sides: [246, 246], low: 24, back: 3 },
+}
 
 // The closet. Positions are in its own pixels, 1800 x 2400.
 export const ROOM = {
@@ -501,7 +516,7 @@ export const CLOSET = [
 // Pieces that everyone can wear stand in both departments.
 function shared(...ids) {
   const all = CLOSET.flatMap((c) => c.groups.flatMap((g) => g.items))
-  return ids.map((id) => Object.assign(all.find((it) => it.id === id), { for: 'all', cut: /hat|cap|beret/.test(id) }))
+  return ids.map((id) => Object.assign(all.find((it) => it.id === id), { for: 'all' }))
 }
 
 // The men's department. Everything here is cut from painted outfits.
@@ -513,7 +528,7 @@ const man = (id, name, fabrics, color, flags = {}) => item(id, name, fabrics, co
 const CUT = { cut: true }
 const STAR = { star: true }
 // A hat drawn for a head that looks to the left. It turns round for the others.
-const LEFT = { left: true, cut: true }
+const LEFT = { left: true }
 const OVER = { over: true }
 export const CLOSET_MEN = [
   { name: 'Tops', groups: [
@@ -622,7 +637,7 @@ export const CLOSET_MEN = [
     // The same hats and glasses as in the women's department.
     { name: 'Hats', slot: 'hat', items: [
       man('stitch-cap', 'Stitched cap', ['cotton', 'leather', 'wool'], 'mix:17.5,0.006,0.297', LEFT),
-      man('rib-beanie', 'Ribbed beanie', ['knit', 'wool'], 'mix:74.7,0.027,0.888', { ...LEFT, sits: [-10, 0.9] }),
+      man('rib-beanie', 'Ribbed beanie', ['knit', 'wool'], 'mix:74.7,0.027,0.888', LEFT),
       man('newsboy-cap', 'Newsboy cap', ['wool', 'cotton', 'linen'], 'mix:12.3,0.068,0.294', LEFT),
       man('felt-fedora', 'Felt fedora', ['wool', 'cotton'], 'mix:345.4,0.003,0.296', { ...LEFT, ...D }),
       ...shared('ball-cap', 'bucket-hat', 'beret', 'wide-brim-hat'),

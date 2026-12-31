@@ -22,6 +22,7 @@ const [room, stage, figure, avatar, rail, cast, closet, grip, tabs, chips, grid,
 /* ---------- state: character, clothes and closet only, kept in this browser ---------- */
 
 const KEY = 'dressing-room-v1'
+const GAME = `${KEY}.game`
 // other: who is dressed on the other side, women or men, and what they wear.
 const state = { ...cleanPerson({}), other: null, worn: {}, looks: {}, owned: [], me: null, meHim: null,  decor: plainDecor(), decorHim: plainDecor(true), tipSeen: false, swiped: false, dragged: false }
 // Designer looks first, then one tab for each kind of clothes.
@@ -116,8 +117,41 @@ function save() {
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
     try { localStorage.setItem(KEY, JSON.stringify({ ...state, ...(game ? game.stash : { worn: home ? state.worn : keptOutfit() }) })) } catch { /* playing without saving is fine */ }
+    keepGame()
   }, 150)
 }
+
+// A challenge that is being played is saved too, with its clock. A phone may close the
+// page at any time, and then the player goes on from the same moment.
+const FRESH = 3 * 3600e3 // for this long
+function keepGame() {
+  try {
+    if (!game && !deck.partying) return localStorage.removeItem(GAME)
+    const { left, cost, change: turn, back } = game ?? {}
+    localStorage.setItem(GAME, JSON.stringify({ at: Date.now(), deck: deck.note(), dressing: game && { left, cost, turn, back, guest: room.classList.contains('guest'), person: person(), worn: state.worn, looks: state.looks } }))
+  } catch { /* playing without saving is fine */ }
+}
+function resumeGame() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(GAME))
+    if (!saved || Date.now() - saved.at > FRESH) return localStorage.removeItem(GAME)
+    const plan = deck.from(saved.deck)
+    if (!saved.dressing) return deck.resume()
+    const { left, cost, turn, back, guest, person: who, worn, looks } = saved.dressing
+    startDressing(plan, { ...who, worn, looks }, guest ? who : undefined)
+    Object.assign(game, { left, cost, change: turn, back })
+    if (plan.seconds && left <= 0) tick() // the question at the end is still open
+    else {
+      tick()
+      deck.brief(true)
+    }
+  } catch (err) {
+    console.warn(`The challenge could not go on: ${err.message}`)
+    try { localStorage.removeItem(GAME) } catch { /* private mode */ }
+  }
+}
+addEventListener('pagehide', () => game && keepGame())
+document.addEventListener('visibilitychange', () => document.hidden && game && keepGame())
 
 /* ---------- undo ---------- */
 
@@ -282,11 +316,12 @@ function progress() {
 }
 let boutique = false // inside House of Nova, in the Designer tab
 const outfitTile = (o) => `<div class="tile whole" data-outfit="${o.id}"><button type="button" class="try"><span class="pic"><canvas width="330" height="540"></canvas><i class="edit">${PENCIL}</i>${badge(o.house, hasLook(o), tagOf(o))}</span><span class="name">${o.name}</span></button><button type="button" class="add">${hasLook(o) ? PLUS : LOCK}</button></div>`
-// Whole looks take several pictures each, so they are drawn when they come into view.
+// Pictures take time and memory, so they are drawn when they come into view.
 const drawer = new IntersectionObserver((seen) => {
   for (const { target, isIntersecting } of seen) if (isIntersecting) {
     drawer.unobserve(target)
-    drawOutfit(target.querySelector('canvas'), outfitOf(target))
+    const it = ITEMS.get(target.dataset.id)
+    it ? drawThumb(target.querySelector('canvas'), it, lookOf(it.id)) : drawOutfit(target.querySelector('canvas'), outfitOf(target))
   }
 }, { root: grid, rootMargin: '200px' })
 function renderOutfits() {
@@ -324,7 +359,8 @@ function renderGrid() {
   grid.innerHTML = items.map((it) => `<div class="tile${game && !isOpen(it.id) ? ' closed' : ''}" data-id="${it.id}"><button type="button" class="try"><span class="pic"><canvas width="300" height="300"></canvas><i class="edit">${PENCIL}</i>${isDesigner(it.id) ? badge(it.house, isOpen(it.id), tagOf(it.id)) : ''}</span><span class="name">${it.name}</span></button><button type="button" class="add">${isOpen(it.id) ? PLUS : LOCK}</button></div>`).join('')
   grid.scrollTop = 0
   markTiles()
-  for (const tile of grid.children) drawThumb(tile.querySelector('canvas'), ITEMS.get(tile.dataset.id), lookOf(tile.dataset.id))
+  drawer.disconnect()
+  for (const tile of grid.children) drawer.observe(tile)
 }
 function markTiles() {
   for (const tile of grid.querySelectorAll('.tile')) {
@@ -913,6 +949,10 @@ function tick() {
     if (is !== was && is && (is <= 10 || is === 30)) sound.play('tick')
   }
   game.last = now
+  if (now - (game.noted ?? 0) > 2000) {
+    game.noted = now
+    keepGame()
+  }
   if (game.change && game.left <= game.change) change()
   const left = Math.max(0, Math.ceil(game.left))
   $('clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
@@ -1028,6 +1068,7 @@ const deck = createDeck($('deck'), {
     closetRoom.render()
   },
   dress: startDressing,
+  note: keepGame,
   quit: () => stopDressing(false, true),
   closed() {
     // Reading time does not count.
@@ -1338,4 +1379,5 @@ renderMe()
 resized.observe(room)
 paintAvatar().then(() => room.classList.add('ready'))
 // Once the closet is open, whoever is in the other department gets dressed too.
-goHome().then(() => setTimeout(() => warm(state.other, state.other.worn, lookOf), 300))
+goHome().then(() => setTimeout(() => game || warm(state.other, state.other.worn, lookOf), 300))
+resumeGame()

@@ -1,10 +1,14 @@
 // Loads the PNG slots and tints them. One grey drawing gives every color.
-import { CANVAS, CHARACTERS, DECOR, decorParts, DRAW_ORDER, FABRICS, FIGURE, HAIR, HAIR_COLORS, HEAD_SPOTS, isHim, wornOpen, ITEMS, ownPair, PRINTS, ROOM, SKINS } from './catalog.js'
+import { CANVAS, CHARACTERS, DECOR, decorParts, DRAW_ORDER, FABRICS, FIGURE, HAIR, HAIR_COLORS, HEAD_SPOTS, HIS_HATS, isHim, wornOpen, ITEMS, ownPair, PRINTS, ROOM, SKINS } from './catalog.js'
 import { rgb } from './color.js'
 
 const ROOT = `${import.meta.env.BASE_URL}wardrobe/`
 const NEUTRAL = 220 // this grey in a drawing becomes exactly the chosen color
-const files = new Map()
+// Pictures take a lot of memory, and a phone closes a page that takes too much. So
+// only the latest ones are kept, and the others are read again when they are needed.
+const files = new Map() // path -> { job, size }, the one used last at the end
+const ROOM_FOR = 160e6 // bytes
+let taken = 0
 
 export function makeCanvas(w, h) {
   const c = document.createElement('canvas')
@@ -45,14 +49,57 @@ function crop(img, k = CANVAS.w / img.width) {
 }
 
 function load(path, read) {
-  if (!files.has(path)) {
-    files.set(path, pixels(path).then(read, (err) => {
+  let file = files.get(path)
+  if (file) files.delete(path)
+  else {
+    file = { size: 0 }
+    file.job = pixels(path).then(read).then((art) => {
+      // The parts of a room are the largest of all. The painted room is kept instead.
+      if (path.startsWith('rooms/')) {
+        files.delete(path)
+        return art
+      }
+      // The pixels, the same on a canvas, and for clothes often once more in another color.
+      const { data } = art ?? {}
+      taken += file.size = data ? (data.data ? data.data.length * 3 : data.length) : 0
+      for (const [old, { size }] of files) {
+        if (taken <= ROOM_FOR) break
+        if (!size || old === path) continue
+        files.delete(old)
+        taken -= size
+      }
+      return art
+    }, (err) => {
       console.warn(`Art slot is empty or unreadable: public/wardrobe/${path}.png (${err.message})`)
       files.delete(path) // allow another try
       return null
-    }))
+    })
   }
-  return files.get(path)
+  files.set(path, file)
+  return file.job
+}
+// Browsing must not push out what is being worn: once a small picture is made, the
+// large one goes, unless she has the piece on.
+function letGo(ids) {
+  for (const [path, { size }] of files) {
+    if (!size || !path.startsWith('items/')) continue
+    const id = path.slice(6).split('.')[0]
+    if (!ids.includes(id) || had.has(id)) continue
+    files.delete(path)
+    taken -= size
+  }
+}
+// The small pictures are made a few at a time, because each one first needs the large one.
+const waiting = []
+let busy = 0
+function inTurn(work) {
+  return new Promise((done, failed) => {
+    waiting.push(() => work().then(done, failed).finally(() => { busy--; next() }))
+    next()
+  })
+}
+function next() {
+  while (busy < 3 && waiting.length) { busy++; waiting.shift()() }
 }
 const drawing = (path) => load(path, crop)
 
@@ -199,15 +246,13 @@ function tint(art, look, texture, print, painted) {
   return c
 }
 
-// The latest tinted canvases per item, reused until its look changes.
-const tinted = new Map()
+// The latest tinted canvases stay with the drawing, reused until the item's look changes.
 async function dressed(item, look, onShelf = false) {
   const pair = onShelf && (item.slot === 'shoes' || item.whole) ? await pairArt(item) : null
   const art = pair ?? await itemArt(item, wornOpen(item, look))
   if (!art) return null
-  const id = pair ? `${item.id}.pair` : wornOpen(item, look) ? `${item.id}.open` : item.id
   const key = `${look.color}|${look.shade}|${look.fabric}|${look.print}`
-  let hit = tinted.get(id)
+  let hit = art.main.tinted
   if (hit?.key !== key) {
     const { texture } = FABRICS[look.fabric]
     const tex = texture ? await load(`fabrics/${texture}`, (t) => t) : null
@@ -216,23 +261,54 @@ async function dressed(item, look, onShelf = false) {
     const plain = item.asPainted && look.color === item.color && look.shade === item.shade
     const main = plain ? art.main.canvas : tint(item.asPainted ? (art.main.greys ??= inGreys(art.main)) : art.main, look, tex, print, item.painted)
     hit = { key, art, main, back: art.back && tint(art.back, look, null, null, item.painted) }
-    tinted.set(id, hit)
+    art.main.tinted = hit
   }
   return hit
 }
 
 const put = (ctx, canvas, a) => ctx.drawImage(canvas, a.x, a.y, a.w, a.h)
 
+const EASE = 1.05 // a hat is a little wider than the head in it
+const ROOF = 7 // and a little higher
+// A man's hat closes around his head: it is as wide as he is there, comes down to his
+// forehead in front and leans back over his ear.
+function hatFit({ head: [front, back, top], glasses: [, eyes] }, { id, left }) {
+  const { room, from, low, back: lean } = HIS_HATS[id]
+  const way = front < back ? 1 : -1 // 1 looks to the left
+  const wide = (Math.abs(back - front) * EASE) / (room[1] - room[0])
+  const high = (eyes - low - top + ROOF) / (from[1] - from[0])
+  return new DOMMatrix().translate((front + back) / 2, eyes - low).rotate(way * lean).scale(wide * (left ? way : 1), high).translate(-(room[0] + room[1]) / 2, -from[1])
+}
+
+// Where no hair can be: in the hat, and beside it above a curve that rounds off downward,
+// so that big hair comes out from under the hat.
+function aboveHat({ room: [l, r], from: [top, low], sides: [a, b] }) {
+  const inside = Math.min(top + 100, low - 35)
+  const path = new Path2D()
+  path.moveTo(l - 160, 0)
+  path.lineTo(l - 160, a + 170)
+  path.lineTo(l - 110, a + 170)
+  path.bezierCurveTo(l - 55, a + 15, l - 20, a - 12, l + 14, a - 14)
+  path.lineTo(l + 14, inside)
+  path.lineTo(r - 14, inside)
+  path.lineTo(r - 14, b - 14)
+  path.bezierCurveTo(r + 20, b - 12, r + 55, b + 15, r + 110, b + 170)
+  path.lineTo(r + 160, b + 170)
+  path.lineTo(r + 160, 0)
+  path.closePath()
+  return path
+}
+
 // Glasses and hats sit differently on each head. Null for everything else.
 function headFit(who, item) {
   const { slot } = item
   const c = CHARACTERS.find((p) => p.id === who)
+  if (c?.head && HIS_HATS[item.id]) return hatFit(c, item)
   const to = c?.[slot]
   const from = HEAD_SPOTS[slot]
   if (!to || !from) return null
   const [x, y, sx, sy, turn] = to
-  const round = item.left && c.glasses[0] > 500 ? -1 : 1
-  return new DOMMatrix().translate(x, y).rotate((turn * 180) / Math.PI).translate(0, item.sits?.[0] ?? 0).scale(sx * round * (item.sits?.[1] ?? 1), sy * (item.sits?.[1] ?? 1)).translate(-from[0], -from[1])
+  return new DOMMatrix().translate(x, y).rotate((turn * 180) / Math.PI).scale(sx, sy).translate(-from[0], -from[1])
 }
 
 // A pair of earrings on one head: each hangs from its ear, and goes behind the
@@ -898,7 +974,7 @@ function paintFigure(main, layers, worn, lookOf, split = null) {
   const tuck = worn.top && worn.bottom && !lookOf(worn.top).over
   const him = forHim(worn)
   // The body, without what would show beside these clothes.
-  const cuts = Object.entries(layers).filter(([slot]) => slot !== 'hat').map(([, l]) => l?.art?.cut).filter(Boolean)
+  const cuts = Object.entries(layers).map(([, l]) => l?.art?.cut).filter(Boolean)
   const body = layers['avatar/body']
   const turn = worn.shoes && ITEMS.get(worn.shoes).turn
   const outer = !him && layers.outer && ITEMS.get(worn.outer)
@@ -915,7 +991,7 @@ function paintFigure(main, layers, worn, lookOf, split = null) {
   }
   // His hair, pressed down under a hat.
   let pressed = null
-  const cap = him && layers.hat?.art.cut
+  const cap = him && layers.hat && HIS_HATS[worn.hat]
   if (cap && layers['avatar/head']) {
     pressed = makeCanvas(CANVAS.w, CANVAS.h)
     const t = pressed.getContext('2d')
@@ -923,7 +999,22 @@ function paintFigure(main, layers, worn, lookOf, split = null) {
     t.globalCompositeOperation = 'destination-out'
     const f = headFit(layers.who, ITEMS.get(worn.hat))
     if (f) t.setTransform(f)
-    put(t, cap.canvas, cap)
+    t.fill(aboveHat(cap))
+    // And the soft shade of the hat on what is left of it.
+    t.globalCompositeOperation = 'source-atop'
+    const under = makeCanvas(CANVAS.w, CANVAS.h)
+    const u = under.getContext('2d')
+    if (f) u.setTransform(f)
+    put(u, layers.hat.main, layers.hat.art.main)
+    u.setTransform(1, 0, 0, 1, 0, 0)
+    u.globalCompositeOperation = 'source-in'
+    u.fillStyle = 'rgb(45 18 12)'
+    u.fillRect(0, 0, CANVAS.w, CANVAS.h)
+    t.setTransform(1, 0, 0, 1, 0, 0)
+    for (const [down, alpha] of [[5, 0.16], [10, 0.12], [16, 0.09], [23, 0.06]]) {
+      t.globalAlpha = alpha
+      t.drawImage(under, 0, down)
+    }
   }
   const whole = layers
   if (outer && (!outer.arms || sleeved)) {
@@ -1080,11 +1171,23 @@ export function itemAt(x, y) {
   })?.id
 }
 
+const thumbs = new Map() // the latest ones, so that going back to a tab is quick
 /** Draws one item, centred, into a thumbnail canvas. */
 export async function drawThumb(canvas, item, look) {
   const key = (canvas.dataset.key = `${item.id}|${look.color}|${look.shade}|${look.fabric}|${look.print}|${wornOpen(item, look)}`)
-  const layer = await dressed(item, look, true)
-  if (canvas.dataset.key !== key) return
+  const name = `${key}|${canvas.width}`
+  const old = thumbs.get(name)
+  if (old) {
+    canvas.parentElement?.classList.remove('empty')
+    const ctx = canvas.getContext('2d')
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(old, 0, 0)
+    return
+  }
+  const current = () => canvas.isConnected && canvas.dataset.key === key
+  const layer = await inTurn(async () => { await null; return current() ? dressed(item, look, true) : null })
+  if (!current()) return
   canvas.parentElement?.classList.toggle('empty', !layer)
   if (!layer) return
   const { main, back, detail } = layer.art
@@ -1102,10 +1205,17 @@ export async function drawThumb(canvas, item, look) {
   if (back) put(ctx, layer.back, back)
   put(ctx, layer.main, main)
   if (detail) put(ctx, detail.canvas, detail)
+  letGo([item.id])
+  const copy = makeCanvas(canvas.width, canvas.height)
+  copy.getContext('2d').drawImage(canvas, 0, 0)
+  thumbs.set(name, copy)
+  if (thumbs.size > 100) thumbs.delete(thumbs.keys().next().value)
 }
 
 /** Draws a whole outfit without anyone in it, into a tile. */
-export async function drawOutfit(canvas, { worn, looks }) {
+export const drawOutfit = (canvas, outfit) => inTurn(() => paintOutfit(canvas, outfit).finally(() => letGo(Object.values(outfit.worn))))
+async function paintOutfit(canvas, { worn, looks }) {
+  if (!canvas.isConnected) return
   const lookOf = (id) => looks[id]
   const layers = {}
   await Promise.all([
@@ -1175,7 +1285,7 @@ export async function pieceCanvas(item, look, sx, sy = sx, onShelf = true) {
 
 const HANGS = new Set(['top', 'vest', 'bottom', 'dress', 'outer', 'legwear'])
 /** How big an item is on the closet rail. */
-export async function railSize(item) {
+async function railSize(item) {
   const { scale, squash, step, hats } = ROOM.rail
   if (HANGS.has(item.slot)) return [scale * squash, scale]
   const box = item.whole ? (await pairArt(item))?.main : await itemBox(item)
@@ -1184,16 +1294,43 @@ export async function railSize(item) {
   return [k, k]
 }
 
+// The pieces in the closet, small and ready, because the closet opens after every game.
+const pieces = new Map() // the latest ones
+/** A piece as it is in the closet: on the rail, or in a box of [x, y, width, height]. Null if it is missing. */
+export async function closetPiece(item, look, box) {
+  const key = [item.id, look.color, look.shade, look.fabric, look.print, wornOpen(item, look), box?.[2], box?.[3]].join('|')
+  let made = pieces.get(key)
+  if (!made) {
+    if (box) {
+      const layer = await dressed(item, look, true)
+      const { w, h } = layer?.art.main ?? {}
+      made = layer && (await pieceCanvas(item, look, Math.min(box[2] / w, box[3] / h)))
+    } else made = await pieceCanvas(item, look, ...(await railSize(item)))
+    if (!made) return null
+    letGo([item.id])
+  }
+  pieces.delete(key)
+  pieces.set(key, made)
+  if (pieces.size > 90) pieces.delete(pieces.keys().next().value)
+  const copy = makeCanvas(made.width, made.height)
+  copy.getContext('2d').drawImage(made, 0, 0)
+  copy.pad = made.pad
+  return copy
+}
+
 /* ---------- the room ---------- */
 
 export const plainDecor = (him = false) => ({ ...Object.fromEntries(DECOR.map((d) => [d.id, d.color ?? d.pick]).filter(([, v]) => v)), ...(him && { style: 'loft' }) })
 
 // The room as decorated, in one picture. Kept until something changes.
-let decorated = { key: '' }
+const decorated = new Map() // the latest two, because she and he have one each
 function roomPicture(decor) {
   const key = JSON.stringify(decor)
-  if (decorated.key !== key) decorated = { key, picture: paintRoom(decor) }
-  return decorated.picture
+  const picture = decorated.get(key) ?? paintRoom(decor)
+  decorated.delete(key)
+  decorated.set(key, picture)
+  if (decorated.size > 2) decorated.delete(decorated.keys().next().value)
+  return picture
 }
 // A picture in full color, ready for another one: its middle grey becomes the paint.
 function inGreys(art) {
@@ -1295,20 +1432,22 @@ function cardRoom(decor, lookOf, him) {
   return picture
 }
 
+const places = new Map() // the latest two
 /** The picture of a place (scenes.js), or null. */
 export function scenePicture(file) {
   const path = `scenes/${file}`
-  if (!files.has(path)) {
-    files.set(path, fetch(`${ROOT}${path}`).then((res) => {
+  if (!places.has(path)) {
+    if (places.size > 1) places.delete(places.keys().next().value)
+    places.set(path, fetch(`${ROOT}${path}`).then((res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       return res.blob()
     }).then(createImageBitmap).catch((err) => {
       console.warn(`Scene is missing or unreadable: public/wardrobe/${path} (${err.message})`)
-      files.delete(path)
+      places.delete(path)
       return null
     }))
   }
-  return files.get(path)
+  return places.get(path)
 }
 
 /** Paints someone for a scene, in moving layers too if there are any. Returns how low their feet are. */

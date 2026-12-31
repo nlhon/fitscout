@@ -177,7 +177,7 @@ export function picture(card) {
     const job = (picture.last ?? Promise.resolve()).then(() => paint(card))
     picture.last = job.catch(() => {})
     pictures.set(code, job)
-    if (pictures.size > LIMIT + 20) pictures.delete(pictures.keys().next().value)
+    if (pictures.size > 24) pictures.delete(pictures.keys().next().value)
   }
   return pictures.get(code)
 }

@@ -11,7 +11,7 @@ import { does, dressyOf, MARKS, SCHEMES, judge } from './judge.js'
 import { explain } from './stylist.js'
 import { createParty } from './party.js'
 import { createScenes, hasScene, readyScene } from './scene.js'
-import { askFor, changeFor, clockOf, minutes } from './twists.js'
+import { askFor, askFrom, askNote, changeFor, clockOf, minutes } from './twists.js'
 
 
 /**
@@ -408,10 +408,15 @@ export function createDeck(dialog, hooks) {
     return text(record.granted.includes(hero) ? `You earned ${name} here. It is in your closet.` : `Score ${HERO} or more to earn ${name}, a ${HOUSE.name} look.`, 'prize')
   }
 
-  /** The same facts again while getting dressed. The clock waits. */
-  function brief() {
-    if (game.party) return show(game.challenge.name, null, facts(), text('The clock is stopped while you read.', 'hint'), div('row', party.ender(''), button('Back to dressing', () => dialog.close(), 'main')))
-    show(game.challenge.name, null, facts(), text(game.seconds ? 'The clock is stopped while you read.' : 'Take your time.', 'hint'),
+  // A challenge as it is saved, and back.
+  const noteOf = ({ challenge, asks, change, ...rest }) => ({ ...rest, id: challenge.id, asks: asks.map(askNote), change: change && { ...change, ask: askNote(change.ask) } })
+  const gameOf = ({ id, asks, change, ...rest }) => ({ ...rest, challenge: CHALLENGES.find((c) => c.id === id), asks: asks.map(askFrom), change: change && { ...change, ask: askFrom(change.ask) } })
+
+  /** The same facts again while getting dressed. The clock waits. back: the page was closed in the middle of it. */
+  function brief(back) {
+    const safe = back === true ? [text('Welcome back. Your look and your time are just as you left them.', 'hint')] : []
+    if (game.party) return show(game.challenge.name, null, ...safe, facts(), text('The clock is stopped while you read.', 'hint'), div('row', party.ender(''), button('Back to dressing', () => dialog.close(), 'main')))
+    show(game.challenge.name, null, ...safe, facts(), text(game.seconds ? 'The clock is stopped while you read.' : 'Take your time.', 'hint'),
       div('row', button('Stop playing', () => { hooks.quit(); dialog.close() }), button('Back to dressing', () => dialog.close(), 'main')))
   }
 
@@ -587,7 +592,7 @@ export function createDeck(dialog, hooks) {
   let mineBefore = null // the player's own challenge, while a game with friends is on
   const scenes = createScenes(dialog, { div, text, strong, button, face })
   const party = createParty({
-    scenes, hasScene, readyScene, beatsOf, show, say, div, text, strong, button, face, lens, zoom, saver, view, facts,
+    noteOf, gameOf, scenes, hasScene, readyScene, beatsOf, show, say, div, text, strong, button, face, lens, zoom, saver, view, facts,
     close: () => dialog.close(),
     name: (words) => { heading.textContent = words },
     use(theirs) { if (!game?.party) mineBefore = game; game = theirs },
@@ -599,5 +604,14 @@ export function createDeck(dialog, hooks) {
   back.addEventListener('click', () => goBack?.())
   dialog.querySelector('#deck-close').addEventListener('click', () => dialog.close())
   hooks.count(cards.length)
-  return { list, keep, saver, play: (id) => play(undefined, id), brief, turn, does, result, wear: hooks.wear, get open() { return dialog.open }, get current() { return current } }
+  /** What is being played, to be saved, and back. from() resolves to what to dress for. */
+  const note = () => (party.on ? { party: party.note() } : { game: noteOf(game) })
+  function from(saved) {
+    if (saved.party) party.from(saved.party)
+    else game = gameOf(saved.game)
+    readyScene(game.challenge.id)
+    const { challenge, weather, seconds, asks, change } = game
+    return { challenge, weather, seconds, asks, change: !!change }
+  }
+  return { note, from, get partying() { return party.on }, resume: party.resume, list, keep, saver, play: (id) => play(undefined, id), brief, turn, does, result, wear: hooks.wear, get open() { return dialog.open }, get current() { return current } }
 }

@@ -1,7 +1,7 @@
 // The open closet: drag clothes onto her, or off her, or tap to put them on.
 import { play } from './sound.js'
 import { CANVAS, fits, ITEMS, RACKS as WOMEN, RACKS_MEN, ROOM } from './catalog.js'
-import { drawRoom, itemAt, pieceCanvas, railSize } from './art.js'
+import { closetPiece, drawRoom, itemAt, pieceCanvas } from './art.js'
 
 const SLIP = 22 // how far a finger may slide in a tap, in pixels
 const PLUS = '<path d="M12 5v14M5 12h14"/>'
@@ -70,17 +70,15 @@ export function createClosetRoom({ stage, scene, avatar, layer, racks }, hooks) 
       b.setAttribute('aria-label', `Put on ${it.name}`)
       let [x, y, w, h] = [0, 0, 0, 0]
       if (rail) {
-        canvas = await pieceCanvas(it, hooks.lookOf(id), ...(await railSize(it)))
+        canvas = await closetPiece(it, hooks.lookOf(id))
         if (!canvas) return null
         // A finger-wide strip each, even where clothes overlap.
         const { step } = hanging()
         ;[x, y, w, h] = [rail - step / 2, ROOM.rail.y - 10, step, Math.max(180, canvas.height + ROOM.rail.drop)]
         canvas.style.top = `${ROOM.rail.drop + 10 - canvas.pad}px`
       } else {
-        const size = await pieceCanvas(it, hooks.lookOf(id), 1)
-        if (!size) return null
-        const k = Math.min(box[2] / (size.width - 24), box[3] / (size.height - 24))
-        canvas = await pieceCanvas(it, hooks.lookOf(id), k)
+        canvas = await closetPiece(it, hooks.lookOf(id), box)
+        if (!canvas) return null
         ;[x, y, w, h] = [box[0] - box[2] / 2, box[1] - box[3], box[2], box[3]]
         canvas.style.top = `${h - canvas.height + canvas.pad}px`
       }
