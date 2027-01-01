@@ -1,7 +1,7 @@
 // Loads the PNG slots and tints them. One grey drawing gives every color.
 import { bodyOf, CANVAS, CHARACTERS, DECOR, decorParts, DRAW_ORDER, FABRICS, FIGURE, HAIR, HAIR_COLORS, HEAD_SPOTS, HIS_HATS, isHim, wornOpen, ITEMS, ownPair, PRINTS, ROOM, SKINS } from './catalog.js'
 import { rgb } from './color.js'
-import { inTrousers, offShape, reshape } from './shape.js'
+import { inClothes, offShape, reshape } from './shape.js'
 
 const ROOT = `${import.meta.env.BASE_URL}wardrobe/`
 const NEUTRAL = 220 // this grey in a drawing becomes exactly the chosen color
@@ -618,10 +618,11 @@ function shadowed(back, color) {
 // small: a quarter of the size, for thumbnails. Few full-size ones are kept,
 // because phones have little memory for pictures.
 const heads = { full: new Map(), small: new Map() }
-function parts({ who, hair = 'scarf', dye: tone = null, skin = null }, small = false, figure = 'body') {
+function parts({ who, hair = 'scarf', dye: tone = null, skin = null, shape }, small = false, figure = 'body') {
+  const build = small ? null : bodyOf({ who, shape })
   const kept = heads[small ? 'small' : 'full']
-  const key = `${who}|${hair}|${tone}|${skin}|${figure}`
-  const hit = kept.get(key) ?? makeParts(who, hair, tone, skin, small ? 0.25 : 1, figure).then((made) => {
+  const key = `${who}|${hair}|${tone}|${skin}|${figure}|${build}`
+  const hit = kept.get(key) ?? makeParts(who, hair, tone, skin, small ? 0.25 : 1, figure, build).then((made) => {
     if (Object.values(made).includes(null)) kept.delete(key) // a file is missing: try again
     return made
   })
@@ -631,8 +632,8 @@ function parts({ who, hair = 'scarf', dye: tone = null, skin = null }, small = f
   if (kept.size > (small ? 24 : 3)) kept.delete(kept.keys().next().value)
   return hit
 }
-async function makeParts(who, hair, tone, skinId, size, figure) {
-  const [made, lids] = await Promise.all([dressedHead(who, hair, tone, skinId, size, figure), size === 1 ? closedEyes(who, hair, skinId) : undefined])
+async function makeParts(who, hair, tone, skinId, size, figure, build) {
+  const [made, lids] = await Promise.all([dressedHead(who, hair, tone, skinId, size, figure, build), size === 1 ? closedEyes(who, hair, skinId) : undefined])
   if (lids) made['avatar/lids'] = { ...lids, ...lashes(lids, await drawing(`avatar/${who}/face`)) }
   if (size === 1 && character(who).him) made['avatar/face'] = await drawing(`avatar/${who}/face`)
   return made
@@ -716,16 +717,44 @@ function lashes(lids, face) {
   lash.getContext('2d').putImageData(shut, 0, 0)
   return { lash, lines }
 }
-async function dressedHead(who, hair, tone, skinId, size, figure) {
+// His body: the painted figure of his shape (him-<shape>.png) in his own skin color, on
+// his own neck, hands and outline. Kept for the latest two.
+const builds = new Map()
+async function built(own, build, figure, key) {
+  const paint = own && (await drawing(`avatar/him-${build}`))
+  if (!paint) return own
+  if (builds.has(key)) return builds.get(key)
+  const canvas = makeCanvas(CANVAS.w, CANVAS.h)
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  put(ctx, own.canvas, own)
+  // The color of his legs is the color of the rest.
+  const { data } = ctx.getImageData(330, 1300, 120, 600)
+  const found = [[], [], []]
+  for (let p = 0; p < data.length; p += 4 * 41) if (data[p + 3] > 200) for (let i = 0; i < 3; i++) found[i].push(data[p + i])
+  const skin = found.map((list) => list.sort((a, b) => a - b)[list.length >> 1])
+  const c = makeCanvas(CANVAS.w, CANVAS.h)
+  const t = c.getContext('2d')
+  const colored = toned(paint, null, skin, `him-${build}|${skin}`, 'body', 1)
+  put(t, colored.canvas, paint)
+  if (figure === 'bare') t.clearRect(400, 0, 203, 596) // his open collar
+  ctx.globalCompositeOperation = 'source-atop'
+  ctx.drawImage(c, 0, 0)
+  const made = { ...own, x: 0, y: 0, w: CANVAS.w, h: CANVAS.h, canvas }
+  builds.set(key, made)
+  if (builds.size > 2) builds.delete(builds.keys().next().value)
+  return made
+}
+async function dressedHead(who, hair, tone, skinId, size, figure, build) {
   const c = character(who)
   const color = HAIR_COLORS.find((h) => h.id === tone)?.rgb
   const of = (f) => drawing(`avatar/${who}/${f}`)
   const flesh = SKINS.find((s) => s.id === skinId)?.rgb
   const inSkin = (art, name) => toned(art, c.skin, flesh, `${who}|${name}|${skinId}`, name, size)
-  const body = inSkin(await of(figure), figure)
+  const own = inSkin(await of(figure), figure)
+  const body = build ? await built(own, build, figure, `${who}|${skinId}|${figure}|${build}`) : own
   if (c.him && (flesh || color)) {
-    const [face, own] = await Promise.all([of('face'), of('hair')])
-    return { 'avatar/body': body, 'avatar/head': face && own && remade(inSkin(face, 'face'), own, color) }
+    const [face, hairs] = await Promise.all([of('face'), of('hair')])
+    return { 'avatar/body': body, 'avatar/head': face && hairs && remade(inSkin(face, 'face'), hairs, color) }
   }
   if (hair === 'scarf' || hair === 'own') {
     let [head, back] = await Promise.all([of(hair === 'own' && c.scarf ? 'loose' : 'head'), c.hairBack ? of('hair-back') : undefined])
@@ -969,6 +998,8 @@ const HEADWEAR = new Set(['avatar/parting', 'avatar/head', 'earrings', 'avatar/h
 
 const longLegs = (worn) => !!worn.bottom && !['Skirts', 'Shorts'].includes(ITEMS.get(worn.bottom).group)
 
+const overOf = (worn) => worn.outer && (['Blazers', 'Suit jackets', 'Overshirts'].includes(ITEMS.get(worn.outer).group) ? 'jacket' : 'coat')
+
 // Paints the figure and lists its clothes front to back.
 // split: contexts for the hair behind her, the body, the head and the bag, to paint
 // each on its own, so that they can move.
@@ -1144,7 +1175,7 @@ function paintFigure(main, layers, worn, lookOf, split = null) {
     hits.unshift({ id: worn[slot], art: slide ? { ...layer.art.main, x: layer.art.main.x + aslant, y: layer.art.main.y + slide } : whole[slot].art.main, fit: headFit(layers.who, ITEMS.get(worn[slot])) })
   }
   // The still picture is the parts on top of each other.
-  const shape = (hits.shape = inTrousers(layers.shape, longLegs(worn)))
+  const shape = (hits.shape = inClothes(layers.shape, longLegs(worn), overOf(worn)))
   if (!split) reshape(main, shape)
   else for (const [part, c] of Object.entries(split)) if (part !== 'shut' && (part !== 'bag' || worn.bag)) reshape(c, shape, part === 'head' || part === 'hair' ? 760 : undefined)
   if (split) for (const part of ['hair', 'body', 'head', 'bag']) main.drawImage(split[part].canvas, 0, 0)
@@ -1539,7 +1570,7 @@ export async function drawParts(person, worn, lookOf) {
   const foot = trousers && layers.bottom ? layers.bottom.art.main.y + layers.bottom.art.main.h - 40 : 0
   // A cape has no sleeves that could swing.
   const cape = /\bcape\b/i.test(ITEMS.get(worn.outer)?.name ?? '')
-  return { him, shape: inTrousers(layers.shape, trousers), cape, trousers, foot, legs, bare, alone, blinks: !!layers['avatar/lids'], ...Object.fromEntries(Object.entries(split).map(([k, c]) => [k, c.canvas])) }
+  return { him, shape: inClothes(layers.shape, trousers, overOf(worn)), cape, trousers, foot, legs, bare, alone, blinks: !!layers['avatar/lids'], ...Object.fromEntries(Object.entries(split).map(([k, c]) => [k, c.canvas])) }
 }
 // The lowest paint near the middle: the shoes, and not a train or a long coat behind them.
 function feet(canvas) {

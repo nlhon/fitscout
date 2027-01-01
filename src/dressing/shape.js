@@ -14,8 +14,13 @@ const HIM = {
   far: [[TOP, 95], [420, 136], [440, 181], [470, 226], [500, 242], [620, 250], [700, 259], [780, 269], [820, 280], [900, 285], [1180, 281], [LOW, 290]],
 }
 // How much wider each shape is at those places, measured on the pictures of the four
-// bodies. The drawn body is the lean one.
+// bodies. The drawn body is the slim one (lean), but for its shoulders.
 const SHAPES = {
+  lean: {
+    body: [[TOP, 0], [LOW, 0]],
+    arm: [[TOP, 0], [LOW, 0]],
+    far: [[TOP, 0], [420, 14], [440, 20], [470, 10], [520, 3], [560, 0], [LOW, 0]],
+  },
   athletic: {
     body: [[TOP, 0], [440, 4], [520, 10], [600, 16], [780, 17], [940, 18], [1060, 22], [1220, 21], [1340, 18], [1430, 15], [1520, 16], [1610, 20], [1700, 18], [1820, 14], [1900, 11], [2000, 7], [LOW, 6]],
     arm: [[TOP, 0], [440, 5], [600, 16], [700, 15], [780, 18], [900, 20], [980, 24], [1060, 26], [1230, 26], [1330, 18], [1430, 15], [1610, 20], [1820, 14], [LOW, 6]],
@@ -23,15 +28,19 @@ const SHAPES = {
   },
   broad: {
     body: [[TOP, 0], [440, 7], [520, 25], [600, 38], [660, 42], [780, 42], [860, 40], [980, 43], [1180, 42], [1300, 39], [1400, 31], [1460, 29], [1520, 30], [1610, 39], [1700, 36], [1820, 26], [1900, 18], [2000, 12], [LOW, 10]],
-    arm: [[TOP, 0], [440, 9], [600, 38], [700, 39], [780, 42], [980, 44], [1060, 47], [1230, 47], [1330, 37], [1430, 29], [1610, 39], [1820, 26], [LOW, 10]],
-    far: [[TOP, 0], [420, 25], [470, 48], [540, 63], [660, 75], [780, 75], [860, 68], [940, 60], [1060, 51], [1230, 48], [1330, 37], [1430, 29], [1610, 39], [1820, 26], [LOW, 10]],
+    arm: [[TOP, 0], [440, 9], [600, 36], [700, 39], [780, 42], [980, 44], [1060, 45], [1230, 45], [1330, 37], [1430, 29], [1610, 39], [1820, 26], [LOW, 10]],
+    far: [[TOP, 0], [420, 16], [470, 33], [540, 44], [660, 51], [780, 54], [900, 54], [1060, 50], [1230, 46], [1330, 37], [1430, 29], [1610, 39], [1820, 26], [LOW, 10]],
   },
   full: {
-    body: [[TOP, 0], [440, 10], [520, 36], [600, 57], [660, 67], [740, 78], [820, 85], [900, 80], [980, 74], [1100, 70], [1220, 63], [1340, 54], [1430, 43], [1520, 42], [1620, 49], [1700, 45], [1820, 34], [1900, 22], [2000, 14], [LOW, 11]],
-    arm: [[TOP, 0], [440, 12], [600, 57], [700, 64], [820, 70], [940, 70], [1060, 65], [1230, 64], [1330, 54], [1430, 43], [1620, 49], [1820, 34], [LOW, 11]],
-    far: [[TOP, 0], [420, 26], [470, 61], [540, 78], [660, 97], [740, 100], [820, 93], [900, 78], [1020, 71], [1100, 67], [1230, 64], [1330, 54], [1430, 43], [1620, 49], [1820, 34], [LOW, 11]],
+    body: [[TOP, 0], [440, 8], [520, 28], [600, 46], [660, 58], [740, 72], [820, 82], [900, 80], [980, 74], [1100, 69], [1220, 61], [1340, 52], [1430, 43], [1520, 42], [1620, 47], [1700, 43], [1820, 32], [1900, 22], [2000, 14], [LOW, 11]],
+    arm: [[TOP, 0], [440, 10], [600, 46], [700, 60], [820, 70], [940, 70], [1060, 65], [1230, 62], [1330, 52], [1430, 43], [1620, 47], [1820, 32], [LOW, 11]],
+    far: [[TOP, 0], [420, 16], [470, 36], [540, 51], [660, 67], [740, 76], [820, 80], [940, 78], [1060, 70], [1230, 63], [1330, 52], [1430, 43], [1620, 47], [1820, 32], [LOW, 11]],
   },
 }
+
+// A full stomach also pushes waists and hems down: [height, how far], in front of him
+// and not on his arms.
+const FALLS = { full: [[590, 0], [710, 10], [884, 44], [948, 48], [1038, 38], [1156, 15], [1270, 0]] }
 
 // A list of [height, width] as one width for every line, without corners.
 function curve(points) {
@@ -49,15 +58,22 @@ function curve(points) {
 }
 // Trousers fall straight from the hips, and do not follow the knees and calves.
 const straight = (points) => points.filter(([y]) => y <= 1230 || y >= 1900)
-/** The shape as clothes show it. legs: whether long trousers cover them. */
-export const inTrousers = (id, legs) => (id && legs ? `${id} straight` : id)
+// A coat or a jacket has room in it, so it grows less than he does: [body, arms].
+const ROOMY = { jacket: [0.85, 0.7], coat: [0.62, 0.45] }
+/** The shape as clothes show it. legs: whether long trousers cover them. over: 'jacket', 'coat' or nothing. */
+export const inClothes = (id, legs, over) => (id ? [id, legs ? 'straight' : '', over ?? ''].join(' ') : id)
 const made = new Map()
 function shapeOf(id) {
-  const [name, fall] = (id ?? '').split(' ')
+  const [name, fall, over] = (id ?? '').split(' ')
   if (!SHAPES[name]) return null
   if (!made.has(id)) {
     const was = ['body', 'arm', 'far'].map((k) => curve(HIM[k]))
-    made.set(id, { inner: curve(HIM.inner), was, now: ['body', 'arm', 'far'].map((k, n) => curve(fall ? straight(SHAPES[name][k]) : SHAPES[name][k]).map((v, i) => v + was[n][i])) })
+    made.set(id, { fall: FALLS[name] && over !== 'coat' && curve([[TOP, 0], ...FALLS[name], [LOW, 0]]), inner: curve(HIM.inner), was, now: ['body', 'arm', 'far'].map((k, n) => {
+      const more = curve(fall ? straight(SHAPES[name][k]) : SHAPES[name][k])
+      const room = ROOMY[over]?.[n === 2 ? 1 : 0] ?? 1
+      // Down the legs he is himself again.
+      return more.map((v, i) => was[n][i] + v * (room + (1 - room) * Math.min(1, Math.max(0, (i + TOP - 1150) / 500))))
+    }) })
   }
   return made.get(id)
 }
@@ -85,6 +101,33 @@ export const onShape = (id, x, y) => moved(id, x, y, false)
 /** And the other way around. */
 export const offShape = (id, x, y) => moved(id, x, y, true)
 
+// Lets the clothes over the stomach hang lower, in place.
+function hang(ctx, s) {
+  const [top, end, half] = [580, 1280, 260]
+  const [w, h] = [half * 2, end - top]
+  const from = ctx.getImageData(MIDDLE - half, top, w, h)
+  const to = ctx.createImageData(w, h)
+  const [src, out] = [from.data, to.data]
+  for (let y = 0; y < h; y++) {
+    const i = top + y - TOP
+    const [edge, arm] = [s.was[0][i], s.was[1][i]]
+    for (let x = 0; x < w; x++) {
+      const t = Math.min(1, Math.max(0, (Math.abs(x - half) - edge) / (arm - edge)))
+      const at = Math.max(0, y - s.fall[i] * (1 - t * t * (3 - 2 * t)))
+      const row = Math.floor(at)
+      const f = at - row
+      const p = (row * w + x) * 4
+      const q = f && row < h - 1 ? p + w * 4 : p
+      const [a, b] = [src[p + 3] * (1 - f), src[q + 3] * f]
+      if (!(a + b)) continue
+      const o = (y * w + x) * 4
+      for (let k = 0; k < 3; k++) out[o + k] = (src[p + k] * a + src[q + k] * b) / (a + b)
+      out[o + 3] = a + b
+    }
+  }
+  ctx.putImageData(to, MIDDLE - half, top)
+}
+
 const BAND = 200
 let copy // the picture where it can be read quickly, over and over
 /** Gives the picture on a canvas another shape, down to a line. */
@@ -95,6 +138,7 @@ export function reshape(ctx, id, end = CANVAS.h) {
   copy ??= Object.assign(document.createElement('canvas'), { width: w, height: CANVAS.h }).getContext('2d', { willReadFrequently: true })
   copy.clearRect(0, 0, w, end)
   copy.drawImage(ctx.canvas, 0, TOP, w, end - TOP, 0, TOP, w, end - TOP)
+  if (s.fall && end > 1280) hang(copy, s)
   for (let top = TOP; top < end; top += BAND) {
     const h = Math.min(BAND, end - top)
     const from = copy.getImageData(0, top, w, h)

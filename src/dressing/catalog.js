@@ -75,7 +75,7 @@ export const CHARACTERS = [
 ]
 // The bodies he can have; shape.js knows how wide they are. usual: the one he has until
 // someone chooses. Cards and saves name only the others.
-export const BODIES = [{ id: 'lean', name: 'Lean' }, { id: 'athletic', name: 'Athletic', usual: true }, { id: 'broad', name: 'Broad' }, { id: 'full', name: 'Full' }]
+export const BODIES = [{ id: 'lean', name: 'Slim' }, { id: 'athletic', name: 'Athletic', usual: true }, { id: 'broad', name: 'Broad' }, { id: 'full', name: 'Full' }]
 export const bodyOf = ({ who, shape }) => (isHim(who) ? shape ?? BODIES.find((b) => b.usual).id : null)
 /** What she wears before anyone chooses anything: the earrings she was painted with. */
 export const ownPair = (who) => { const { earrings } = CHARACTERS.find((c) => c.id === who) ?? {}; return earrings ? { earrings } : {} }
