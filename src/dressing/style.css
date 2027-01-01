@@ -241,6 +241,11 @@ canvas { display: block; }
 #cast { justify-content: space-between; gap: 10px; }
 #cast button { flex: 0 1 60px; }
 #cast canvas { width: min(56px, 100%); height: auto; margin-bottom: 0; }
+#bodies { display: flex; justify-content: center; gap: 10px; padding: 6px 16px 2px; }
+#bodies button { flex: 0 1 76px; font-size: 13px; }
+#bodies canvas { display: block; width: 100%; margin-bottom: 7px; border-radius: 10px; background: var(--tile); }
+#bodies [aria-pressed='true'] canvas { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+#bodies[hidden] { display: none; }
 #cast.many { justify-content: flex-start; } /* more than fit side by side: they scroll */
 #cast.many button { flex: none; width: 56px; }
 .faces [aria-pressed='true'] canvas { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }

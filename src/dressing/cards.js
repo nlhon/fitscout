@@ -1,5 +1,5 @@
 // A finished look as a card: its name, trade code and picture.
-import { CHARACTERS, CONFLICTS, fits, HAIR, HAIR_COLORS, HOUSE, isDressed, isHim, ITEMS, ownPair, PRINTS, RETIRED, SKINS } from './catalog.js'
+import { BODIES, CHARACTERS, CONFLICTS, fits, HAIR, HAIR_COLORS, HOUSE, isDressed, isHim, ITEMS, ownPair, PRINTS, RETIRED, SKINS } from './catalog.js'
 import { CHALLENGES } from './challenges.js'
 import { isColor } from './color.js'
 import { lookWorn } from './designer.js'
@@ -61,13 +61,13 @@ export function cleanLook(id, look) {
 }
 
 /** Someone's hair, tidied: only what the lists know, and no scarf on those who never had one. */
-export function cleanPerson({ who, hair, dye, skin }) {
+export function cleanPerson({ who, hair, dye, skin, shape }) {
   const gone = Object.hasOwn(RETIRED, who ?? '') && RETIRED[who]
   if (gone) [who, skin, hair] = [gone.who, skin ?? gone.skin, HAIR.some((h) => h.id === hair && h.id !== 'own' && h.id !== 'scarf') ? hair : gone.hair]
   const c = CHARACTERS.find((p) => p.id === who) ?? CHARACTERS[0]
   const tone = SKINS.some((s) => s.id === skin) ? skin : null
   // Men have only their own hair so far, in any color.
-  if (c.him) return { who: c.id, skin: tone, hair: 'own', dye: HAIR_COLORS.some((h) => h.id === dye) ? dye : null }
+  if (c.him) return { who: c.id, skin: tone, hair: 'own', dye: HAIR_COLORS.some((h) => h.id === dye) ? dye : null, shape: BODIES.some((b) => b.id === shape && !b.usual) ? shape : null }
   const style = HAIR.some((h) => h.id === hair) && (hair !== 'scarf' || c.scarf) ? hair : 'own'
   return { who: c.id, skin: tone, hair: style, dye: style !== 'scarf' && HAIR_COLORS.some((h) => h.id === dye) ? dye : null }
 }
@@ -88,8 +88,8 @@ const sum = (text) => {
 // Codes from before hairstyles have no hair in them: she is as she was painted.
 const asPainted = (who) => (CHARACTERS.find((c) => c.id === who)?.scarf ? 'scarf' : 'own')
 // The 1 at the end says that the earrings are among the items. In codes without it she
-// has on the ones she was painted with.
-const hairCode = ({ who, hair, dye, skin }) => (isHim(who) ? (skin ? [hair, dye, skin] : dye ? [hair, dye] : []) : [hair, dye, skin, 1])
+// has on the ones she was painted with. A man's body comes last, if it is not the usual one.
+const hairCode = ({ who, hair, dye, skin, shape }) => (isHim(who) ? (shape ? [hair, dye, skin, 0, shape] : skin ? [hair, dye, skin] : dye ? [hair, dye] : []) : [hair, dye, skin, 1])
 export function encode(card) {
   const items = Object.values(card.worn).sort().map((id) => {
     const l = card.looks[id]
@@ -103,7 +103,7 @@ export function decode(text) {
   const m = /LOOK\.([\w-]{20,4000})\.([a-z0-9]{4})/.exec(String(text).replace(/\s+/g, ''))
   if (!m || sum(m[1]) !== m[2]) return null
   try {
-    const [who, name, items, hair, dye, skin, listed] = JSON.parse(atob(m[1].replaceAll('-', '+').replaceAll('_', '/')))
+    const [who, name, items, hair, dye, skin, listed, shape] = JSON.parse(atob(m[1].replaceAll('-', '+').replaceAll('_', '/')))
     if (!(CHARACTERS.some((c) => c.id === who) || Object.hasOwn(RETIRED, who)) || ![0, 1].every((i) => Number.isInteger(+name[i]) && name[i] >= 0 && name[i] < SIDE)) return null
     const [worn, looks] = [{}, {}]
     for (const [id, color, shade, fabric, print, over] of items) {
@@ -114,7 +114,7 @@ export function decode(text) {
       looks[id] = look
     }
     if (!isDressed(worn)) return null
-    const person = cleanPerson({ who, hair: hair ?? asPainted(who), dye, skin })
+    const person = cleanPerson({ who, hair: hair ?? asPainted(who), dye, skin, shape })
     if (!listed) for (const [slot, id] of Object.entries(ownPair(person.who))) { worn[slot] = id; looks[id] = defaultLook(id) }
     return { ...person, worn, looks, name: [+name[0], +name[1], ...(played(name) ? [name[2], ...(name[3] === 1 && Object.hasOwn(SCENES, name[2]) ? [1] : [])] : [])] }
   } catch {

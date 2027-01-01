@@ -3,6 +3,7 @@
 // hips and shoulders, which turn against each other, and hair and hems, which follow.
 import { CANVAS } from './catalog.js'
 import { makeCanvas } from './art.js'
+import { onShape } from './shape.js'
 
 const TAU = Math.PI * 2
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
@@ -32,6 +33,20 @@ const HIM = {
   ],
   hip: 1000, waist: 830, chest: 600, neck: 400, middle: 505, floor: 2115,
   sway: 11, tilt: 1.8, shoulders: 2.6, bob: 9, lift: 58, swing: 9, pace: 0.55,
+}
+
+// His joints and cutting lines on a body of another shape.
+const shaped = new Map()
+function himOf(shape) {
+  if (!shaped.has(shape)) {
+    const to = (p) => [onShape(shape, ...p), p[1]]
+    shaped.set(shape, {
+      ...HIM,
+      legs: HIM.legs.map((l) => ({ ...l, cut: l.cut.map(to), from: l.from.map(to), stand: l.stand.map(to) })),
+      arms: HIM.arms.map((a) => ({ ...a, cut: a.cut.map(to), at: to(a.at), elbow: to(a.elbow), hand: to(a.hand) })),
+    })
+  }
+  return shaped.get(shape)
 }
 
 /* ---------- the walk ---------- */
@@ -297,7 +312,7 @@ export function createRunway(canvas) {
     },
     /** Gets someone ready to walk. parts: from drawParts. */
     model(parts) {
-      const g = parts.him ? HIM : HER
+      const g = parts.him ? himOf(parts.shape) : HER
       const near = g.legs[0].cut
       const swings = parts.him ? (parts.cape || long(parts.alone) ? [] : g.arms.map((arm) => between(parts.body, arm))) : g.arms.filter((arm) => !joined(parts.alone, arm))
       const arms = swings.map((arm) => piece(parts.body, { cut: arm.cut }))
@@ -352,7 +367,7 @@ export function createRunway(canvas) {
       back.forEach((b, i) => b && swing(i))
       paint(who.body, (x, y) => cloth(g, m, x, y, hem, 1), place)
       back.forEach((b, i) => b || swing(i))
-      const head = (x, y) => headPoint(g, m, x, y, g === HIM ? 0.3 : 1)
+      const head = (x, y) => headPoint(g, m, x, y, g.arms.length > 1 ? 0.3 : 1)
       paint(who.head, head, place)
       if (closed) paint(who.shut, head, place, 1, closed)
       if (who.bag) paint(who.bag, swings.length ? (x, y) => armPoint(g, m, swings[0], x, y) : (x, y) => cloth(g, m, x, y, hem, 1), place)

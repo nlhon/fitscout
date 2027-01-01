@@ -1,8 +1,8 @@
 import '@fontsource-variable/instrument-sans'
 import './style.css'
-import { CANVAS, CHARACTERS, CLOSET, CLOSET_MEN, CONFLICTS, DECOR, decorParts, EARRINGS, FABRICS, FIGURE, FIRST_CLOSET, FIRST_CLOSET_MEN, FIRST_HATS, fits, HAIR, HAIR_COLORS, HOUSE, isDressed, isHim, ITEMS, NEW_MEN, OUTFITS, ownPair, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, SKINS, STARTER, STARTER_MEN, wornOpen } from './catalog.js'
+import { BODIES, bodyOf, CANVAS, CHARACTERS, CLOSET, CLOSET_MEN, CONFLICTS, DECOR, decorParts, EARRINGS, FABRICS, FIGURE, FIRST_CLOSET, FIRST_CLOSET_MEN, FIRST_HATS, fits, HAIR, HAIR_COLORS, HOUSE, isDressed, isHim, ITEMS, NEW_MEN, OUTFITS, ownPair, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, SKINS, STARTER, STARTER_MEN, wornOpen } from './catalog.js'
 import * as sound from './sound.js'
-import { drawAvatar, drawFace, drawOutfit, drawThumb, itemAt, itemBox, plainDecor, warm } from './art.js'
+import { drawAvatar, drawBody, drawFace, drawOutfit, drawThumb, itemAt, itemBox, plainDecor, warm } from './art.js'
 import { createAlive } from './alive.js'
 import { colorName, css, potOf } from './color.js'
 import { CHALLENGES } from './challenges.js'
@@ -420,6 +420,11 @@ function renderMe() {
     $('skins').innerHTML = [{ id: '', name: 'As painted' }, ...SKINS].map((k) => `<button type="button" class="paint" data-skin="${k.id}" aria-label="${k.name}"></button>`).join('')
   }
   const c = CHARACTERS.find((p) => p.id === state.who)
+  $('bodies').hidden = !him()
+  if (him()) for (const b of $('bodies').children) {
+    b.setAttribute('aria-pressed', b.dataset.body === bodyOf(state))
+    drawBody(b.firstChild, { ...person(), shape: b.dataset.body })
+  }
   $('hair').hidden = him() // men have only their own hair so far
   for (const b of cast.children) b.hidden = b.dataset.who !== 'me' && isHim(b.dataset.who) !== him()
   const me = cast.children[0]
@@ -491,7 +496,7 @@ function restylePerson(patch, text) {
   if (patch.who) cross(isHim(patch.who))
   const mine = isMe() && !patch.who
   const was = ownPair(state.who).earrings
-  Object.assign(state, cleanPerson({ ...person(), ...patch }))
+  Object.assign(state, cleanPerson({ ...person(), ...patch, shape: patch.shape === undefined || patch.skin !== undefined ? state.shape : patch.shape }))
   // Someone else comes with earrings of their own, unless the player picked a pair or took them off.
   if (patch.who && !him() && state.worn.earrings === was) {
     const { earrings, ...rest } = state.worn
@@ -1052,7 +1057,8 @@ const deck = createDeck($('deck'), {
     const side = isHim(card.who)
     if (on === 'me' && !meOf(side)) return maker.open(null, { then: () => deck.wear(card, 'me'), him: side, only: true })
     cross(side)
-    if (on !== 'avatar') Object.assign(state, on === 'me' ? meOf(side) : cleanPerson(card))
+    // The body the player picked stays, unless they take the whole look.
+    if (on !== 'avatar') Object.assign(state, on === 'me' ? { ...meOf(side), shape: state.shape } : cleanPerson(card))
     const worn = openPart(card.worn)
     const shut = Object.values(card.worn).filter((id) => !isOpen(id))
     // Where a locked piece leaves a gap, her own clothes stay on.
@@ -1143,6 +1149,11 @@ $('dyes').addEventListener('click', (e) => {
 $('skins').addEventListener('click', (e) => {
   const b = e.target.closest('button')
   if (b) restylePerson({ skin: b.dataset.skin || null }, `Skin tone: ${b.getAttribute('aria-label')}`)
+})
+$('bodies').innerHTML = BODIES.map((b) => `<button type="button" data-body="${b.id}"><canvas width="186" height="228"></canvas><span>${b.name}</span></button>`).join('')
+$('bodies').addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (b) restylePerson({ shape: b.dataset.body }, `Body: ${b.textContent}`)
 })
 $('bare').addEventListener('click', () => {
   delete state.worn.hat

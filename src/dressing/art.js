@@ -1,6 +1,7 @@
 // Loads the PNG slots and tints them. One grey drawing gives every color.
-import { CANVAS, CHARACTERS, DECOR, decorParts, DRAW_ORDER, FABRICS, FIGURE, HAIR, HAIR_COLORS, HEAD_SPOTS, HIS_HATS, isHim, wornOpen, ITEMS, ownPair, PRINTS, ROOM, SKINS } from './catalog.js'
+import { bodyOf, CANVAS, CHARACTERS, DECOR, decorParts, DRAW_ORDER, FABRICS, FIGURE, HAIR, HAIR_COLORS, HEAD_SPOTS, HIS_HATS, isHim, wornOpen, ITEMS, ownPair, PRINTS, ROOM, SKINS } from './catalog.js'
 import { rgb } from './color.js'
+import { inTrousers, offShape, reshape } from './shape.js'
 
 const ROOT = `${import.meta.env.BASE_URL}wardrobe/`
 const NEUTRAL = 220 // this grey in a drawing becomes exactly the chosen color
@@ -763,7 +764,7 @@ const figureFor = (worn) => { const has = (flag) => Object.values(worn).some((id
 
 // Everything the figure needs, ready to paint in one go.
 async function figure(person, worn, lookOf) {
-  const layers = { who: person.who, skin: person.skin }
+  const layers = { who: person.who, skin: person.skin, shape: bodyOf(person) }
   await Promise.all([
     ...Object.entries(worn).map(async ([slot, id]) => {
       layers[slot] = await dressed(ITEMS.get(id), lookOf(id), false, isHim(person.who))
@@ -966,6 +967,8 @@ function loosen(body, head, face) {
 // What moves with the head.
 const HEADWEAR = new Set(['avatar/parting', 'avatar/head', 'earrings', 'avatar/hair', 'glasses', 'hat'])
 
+const longLegs = (worn) => !!worn.bottom && !['Skirts', 'Shorts'].includes(ITEMS.get(worn.bottom).group)
+
 // Paints the figure and lists its clothes front to back.
 // split: contexts for the hair behind her, the body, the head and the bag, to paint
 // each on its own, so that they can move.
@@ -1141,6 +1144,9 @@ function paintFigure(main, layers, worn, lookOf, split = null) {
     hits.unshift({ id: worn[slot], art: slide ? { ...layer.art.main, x: layer.art.main.x + aslant, y: layer.art.main.y + slide } : whole[slot].art.main, fit: headFit(layers.who, ITEMS.get(worn[slot])) })
   }
   // The still picture is the parts on top of each other.
+  const shape = (hits.shape = inTrousers(layers.shape, longLegs(worn)))
+  if (!split) reshape(main, shape)
+  else for (const [part, c] of Object.entries(split)) if (part !== 'shut' && (part !== 'bag' || worn.bag)) reshape(c, shape, part === 'head' || part === 'hair' ? 760 : undefined)
   if (split) for (const part of ['hair', 'body', 'head', 'bag']) main.drawImage(split[part].canvas, 0, 0)
   return hits
 }
@@ -1165,6 +1171,7 @@ export const warm = (person, worn, lookOf) => figure(person, worn, lookOf).catch
 
 /** Which worn item is painted at this point of the canvas, if any. */
 export function itemAt(x, y) {
+  x = offShape(shown.shape, x, y)
   return shown.find(({ art, fit }) => {
     const at = fit ? fit.inverse().transformPoint({ x, y }) : { x, y }
     const px = Math.floor(((at.x - art.x) / art.w) * art.data.width)
@@ -1256,6 +1263,23 @@ export async function drawFace(canvas, person, zoom = 1) {
     if (step === 'earrings' && made.earrings) put(ctx, made.earrings.main, made.earrings.art.main)
     else if (step.startsWith('avatar/') && made[step]) put(ctx, made[step].canvas, made[step])
   }
+}
+
+/** Draws someone down to the hips in plain underclothes, into a button for their body shape. */
+export const drawBody = (canvas, person) => {
+  const key = (canvas.dataset.key = JSON.stringify(person))
+  return inTurn(async () => {
+    if (canvas.dataset.key !== key || canvas.dataset.done === key) return
+    const whole = makeCanvas(CANVAS.w, CANVAS.h)
+    await drawActor(whole, person, {}, () => null)
+    if (canvas.dataset.key !== key) return
+    const ctx = canvas.getContext('2d')
+    const h = (canvas.height / canvas.width) * 780
+    ctx.imageSmoothingQuality = 'high'
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(whole, 115, 60, 780, h, 0, 0, canvas.width, canvas.height)
+    canvas.dataset.done = key
+  })
 }
 
 // Draws an item so that its top centre is at x, y.
@@ -1454,7 +1478,7 @@ export function scenePicture(file) {
 
 /** Paints someone for a scene, in moving layers too if there are any. Returns how low their feet are. */
 export async function drawActor(canvas, person, worn, lookOf, living = null) {
-  const layers = await figure({ who: person.who, hair: person.hair, dye: person.dye, skin: person.skin }, worn, lookOf)
+  const layers = await figure({ who: person.who, hair: person.hair, dye: person.dye, skin: person.skin, shape: person.shape }, worn, lookOf)
   paintFigure(canvas.getContext('2d'), layers, worn, lookOf, living?.ctx)
   const lids = layers['avatar/lids']
   living?.show({ eyes: lids ? { ...lids, behind: !!worn.glasses } : null, isHim: isHim(person.who), fresh: false })
@@ -1469,12 +1493,12 @@ export async function drawParts(person, worn, lookOf) {
   const layers = await figure(person, worn, lookOf)
   const sheet = () => makeCanvas(CANVAS.w, CANVAS.h)
   const him = isHim(person.who)
-  const trousers = !!worn.bottom && !['Skirts', 'Shorts'].includes(ITEMS.get(worn.bottom).group)
+  const trousers = longLegs(worn)
   const shod = ['shoes', 'legwear']
   const pick = (from, keep) => Object.fromEntries(Object.entries(from).filter(([k]) => keep(k)))
   const paint = (keep, split, change) => {
     const c = sheet()
-    paintFigure(c.getContext('2d'), { ...pick(layers, (k) => k === 'who' || k === 'skin' || keep(k)), ...change }, pick(worn, keep), lookOf, split)
+    paintFigure(c.getContext('2d'), { ...pick(layers, (k) => k === 'who' || k === 'skin' || k === 'shape' || keep(k)), ...change }, pick(worn, keep), lookOf, split)
     return c
   }
   const bare = paint((k) => k === 'avatar/body' || shod.includes(k))
@@ -1515,7 +1539,7 @@ export async function drawParts(person, worn, lookOf) {
   const foot = trousers && layers.bottom ? layers.bottom.art.main.y + layers.bottom.art.main.h - 40 : 0
   // A cape has no sleeves that could swing.
   const cape = /\bcape\b/i.test(ITEMS.get(worn.outer)?.name ?? '')
-  return { him, cape, trousers, foot, legs, bare, alone, blinks: !!layers['avatar/lids'], ...Object.fromEntries(Object.entries(split).map(([k, c]) => [k, c.canvas])) }
+  return { him, shape: inTrousers(layers.shape, trousers), cape, trousers, foot, legs, bare, alone, blinks: !!layers['avatar/lids'], ...Object.fromEntries(Object.entries(split).map(([k, c]) => [k, c.canvas])) }
 }
 // The lowest paint near the middle: the shoes, and not a train or a long coat behind them.
 function feet(canvas) {
