@@ -1513,7 +1513,9 @@ export async function drawParts(person, worn, lookOf) {
   const alone = paint((k) => upper(k) && !k.startsWith('avatar/') && k !== 'bag' && !HEADWEAR.has(k), null, hips && { bottom: hips })
   // Under trousers the foot begins at the hem.
   const foot = trousers && layers.bottom ? layers.bottom.art.main.y + layers.bottom.art.main.h - 40 : 0
-  return { him, trousers, foot, legs, bare, alone, blinks: !!layers['avatar/lids'], ...Object.fromEntries(Object.entries(split).map(([k, c]) => [k, c.canvas])) }
+  // A cape has no sleeves that could swing.
+  const cape = /\bcape\b/i.test(ITEMS.get(worn.outer)?.name ?? '')
+  return { him, cape, trousers, foot, legs, bare, alone, blinks: !!layers['avatar/lids'], ...Object.fromEntries(Object.entries(split).map(([k, c]) => [k, c.canvas])) }
 }
 // The lowest paint near the middle: the shoes, and not a train or a long coat behind them.
 function feet(canvas) {

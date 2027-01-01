@@ -182,6 +182,37 @@ function joined(alone, { cut, side }) {
   return n > 5
 }
 
+/** Whether his coat goes down past his hands. Then the arms hang and swing with it. */
+function long(alone) {
+  const { data, width } = thumb(alone)
+  let n = 0
+  for (let y = 1260; y < 1300; y += STEP) for (let x = 700; x < 860; x += STEP) if (data[((y / STEP) * width + x / STEP) * 4 + 3] > 120) n++
+  return n > 20
+}
+/** His arm's cutting line, moved to the middle of the gap between arm and body where there is one. */
+function between(picture, arm) {
+  const { data, width } = thumb(picture)
+  const has = (x, y) => data[(Math.round(y / STEP) * width + Math.round(x / STEP)) * 4 + 3] > 40
+  const edge = arm.cut.slice(0, -2)
+  const line = []
+  for (let y = edge[0][1]; y <= edge.at(-1)[1]; y += 20) {
+    const i = Math.max(0, edge.findIndex((p) => p[1] > y) - 1)
+    const [a, b] = y >= edge.at(-1)[1] ? edge.slice(-2) : [edge[i], edge[i + 1]]
+    const x = mix(a[0], b[0], (y - a[1]) / (b[1] - a[1]))
+    let best = null
+    // First toward the body: on the other side it could be a gap between his fingers.
+    for (const way of [-arm.side, arm.side]) for (let d = 0; d <= 45 && best === null; d += STEP) if (y > 600 && !has(x + d * way, y)) best = x + d * way
+    if (best !== null) {
+      let [l, r] = [best, best]
+      while (l > best - 70 && !has(l - STEP, y)) l -= STEP
+      while (r < best + 70 && !has(r + STEP, y)) r += STEP
+      best = (l + r) / 2
+    }
+    line.push([best ?? x, y])
+  }
+  return { ...arm, cut: [...line, ...arm.cut.slice(-2)] }
+}
+
 /** A see-through canvas that figures walk on. */
 export function createRunway(canvas) {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true })
@@ -268,7 +299,7 @@ export function createRunway(canvas) {
     model(parts) {
       const g = parts.him ? HIM : HER
       const near = g.legs[0].cut
-      const swings = g.arms.filter((arm) => parts.him || !joined(parts.alone, arm))
+      const swings = parts.him ? (parts.cape || long(parts.alone) ? [] : g.arms.map((arm) => between(parts.body, arm))) : g.arms.filter((arm) => !joined(parts.alone, arm))
       const arms = swings.map((arm) => piece(parts.body, { cut: arm.cut }))
       let rest = parts.body
       for (const arm of swings) {
@@ -281,7 +312,7 @@ export function createRunway(canvas) {
         const seam = makeCanvas(CANVAS.w, CANVAS.h)
         const u = seam.getContext('2d')
         u.lineWidth = parts.him ? 20 : 5
-        u.stroke(new Path2D(`M${arm.cut.filter((p) => p[1] < 760).slice(0, -1).map((p) => p.join(' ')).join('L')}`))
+        u.stroke(new Path2D(`M${arm.cut.filter((p) => p[1] < (parts.him ? 640 : 760)).slice(0, -1).map((p) => p.join(' ')).join('L')}`))
         u.globalCompositeOperation = 'source-in'
         u.drawImage(parts.alone, 0, 0)
         t.globalCompositeOperation = 'destination-over'
