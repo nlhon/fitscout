@@ -1,6 +1,6 @@
 // The card collection: look at cards, trade them by code, play a style challenge.
 import { closeUp, decode, describe, encode, isFull, isPlayed, loadCards, nameFor, newName, picture, rivalCard, saveCards, title, wonFor } from './cards.js'
-import { CHALLENGES } from './challenges.js'
+import { CHALLENGES, heroOf } from './challenges.js'
 import { drawOutfit } from './art.js'
 import { HOUSE, OUTFITS } from './catalog.js'
 import { css } from './color.js'
@@ -396,7 +396,7 @@ export function createDeck(dialog, hooks) {
       ...(card ? [] : [div('sides modes', alone, friends)]),
       ...(card ? [div('small', face({ ...card, name: nameFor(challenge) })), text('You start in this look, and can change all of it.', 'hint')] : []),
       facts(),
-      ...(challenge.hero ? [prize(challenge.hero)] : []),
+      ...(challenge.hero ? [prize(heroOf(challenge, game.him))] : []),
       text(`${record.plays < 2 ? 'Dress for it with anything from the wardrobe. Then meet your rival. Both looks get up to 25 points each for creativity, weather, event, and goal.' : record.streak > 1 ? `You have won ${record.streak} in a row, so the clock is getting shorter.` : record.form ? 'The clock gets shorter when you win and longer when you lose.' : 'Take a good look at the brief, because your rival has the same one.'}${best ? ` Your best here: ${best}.` : ''}`, 'hint'),
       button('Another challenge', () => { draw(); play(card) }, 'quiet other'),
       div('row', button('No timer', go(false)), button(`Start, ${minutes(seconds)}`, go(true), 'main')))
@@ -437,7 +437,7 @@ export function createDeck(dialog, hooks) {
     const won = a.total > b.total
     const dressed = isDressed(mine.worn)
     if (asks[0]) record.ask = asks[0].id
-    const got = earn({ id: challenge.id, total: dressed ? a.total : 0, won: won && !game.won, tied: a.total === b.total, again: game.played, hero: challenge.hero, spare: game.won ? 0 : spare })
+    const got = earn({ id: challenge.id, total: dressed ? a.total : 0, won: won && !game.won, tied: a.total === b.total, again: game.played, hero: heroOf(challenge, isHim(mine.who)), spare: game.won ? 0 : spare })
     const { before } = got
     if (dressed) { remember(Object.values(mine.worn), game.remembered); game.remembered = true }
     game.won ||= won
@@ -509,7 +509,7 @@ export function createDeck(dialog, hooks) {
         : [div('stylist', heading3('From your stylist'), text('There is no outfit to talk about yet. Start with one piece you love, and build everything else around it.'))]),
       marks,
       ...(dressed ? [lesson] : []),
-      reward(got, looks, challenge.hero),
+      reward(got, looks, heroOf(challenge, isHim(mine.who))),
       div('row', button('Improve my look', () => {
         hooks.dress({ challenge, weather, seconds: game.seconds, asks: game.asks }, mine)
         dialog.close()

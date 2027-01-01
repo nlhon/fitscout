@@ -18,11 +18,12 @@ outfit aside and brings back the other's. Points and levels are shared. Each sid
 keeps its own closet (`decor` and `decorHim`); his starts in the Loft.
 
 - Clothes never mix: `fits(id, him)` says whether a piece belongs to a side. Pieces
-  listed with `shared()` are in both departments.
+  listed with `shared()` are in both departments. Of her coats and jackets only the
+  padded ones are for him; `WAS_HIS` are those he once had, which old cards leave out.
 - Characters with `him: true` share one male body. They have only their own hair so
   far. `him-<name>/head.png` is the head as painted; `face.png` (no hair or beard) and
   `hair.png` are the same head in two layers, used when hair or skin takes another color.
-- All men share one drawn body, the slim one (`lean`). His skin, tank and shorts come from the painted figure of each shape, `avatar/him-<shape>.png`, drawn on that slim outline and recolored to his skin. The other shapes in `BODIES` are that
+- All men share one drawn body, the slim one (`lean`). His skin, tank and shorts come from the painted figure of each shape, `avatar/him-<shape>.png`, drawn on that slim outline and recolored to his skin. `HEAD` in `shape.js` places every man's head, with its hair and hat, as in the approved picture; the faces themselves are not touched. `TALLER` makes the two widest shapes taller, all in the legs. The other shapes in `BODIES` are that
   picture with its clothes on, widened line by line by `reshape()` in `shape.js`. New
   pieces are drawn for the slim body and fit every shape. Women have one shape so far.
 - Men's looks at the end of `OUTFITS` open at the same levels as the women's. Only

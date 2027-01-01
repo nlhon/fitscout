@@ -73,9 +73,9 @@ export const CHARACTERS = [
   { id: 'him-rows', him: true, look: 'cornrows and a short beard', glasses: [562, 205, 0.78, 0.88, 0.06], head: [622, 414, 66], color: [62, 50, 44], skin: [193, 117, 72] },
   { id: 'him-bald', him: true, look: 'a shaved head and a beard', glasses: [556, 201, 0.78, 0.88, 0.06], head: [617, 436, 83], color: [52, 40, 32], skin: [190, 114, 66] },
 ]
-// The bodies he can have; shape.js knows how wide they are. usual: the one he has until
+// The bodies he can have, by the letters of the approved picture; shape.js knows how wide they are. usual: the one he has until
 // someone chooses. Cards and saves name only the others.
-export const BODIES = [{ id: 'lean', name: 'Slim' }, { id: 'athletic', name: 'Athletic', usual: true }, { id: 'broad', name: 'Broad' }, { id: 'full', name: 'Full' }]
+export const BODIES = [{ id: 'lean', name: 'A', says: 'Slim' }, { id: 'athletic', name: 'B', says: 'Athletic', usual: true }, { id: 'broad', name: 'C', says: 'Broad' }, { id: 'full', name: 'D', says: 'Full' }]
 export const bodyOf = ({ who, shape }) => (isHim(who) ? shape ?? BODIES.find((b) => b.usual).id : null)
 /** What she wears before anyone chooses anything: the earrings she was painted with. */
 export const ownPair = (who) => { const { earrings } = CHARACTERS.find((c) => c.id === who) ?? {}; return earrings ? { earrings } : {} }
@@ -83,6 +83,8 @@ export const ownPair = (who) => { const { earrings } = CHARACTERS.find((c) => c.
 export const isDressed = (worn) => Object.keys(worn).some((slot) => slot !== 'earrings')
 export const isHim = (who) => !!CHARACTERS.find((c) => c.id === who)?.him
 /** Whether an item is made for this side: the men's (true) or the women's. */
+// Coats he could wear for a while: a card of him in one keeps the rest of the look.
+export const WAS_HIS = ['ombre-coat', 'hooded-cape', 'vinyl-coat', 'lace-duster', 'teddy-crop']
 export const fits = (id, him) => { const { for: whose = 'her' } = ITEMS.get(id); return whose === 'all' || (whose === 'him') === him }
 // Characters that are no longer in the game, and who stands in for them, so
 // that old looks and trade codes still open.
@@ -263,8 +265,9 @@ const T = { tuck: true }
 // Has a second set of drawings, .open and .open.back, for wearing it open.
 const O = { opens: ['Closed', 'Open'] }
 // The pieces that everyone can wear and that have drawings of their own for him:
-// <id>.him, with .open, .back and .cut beside it. 'one': he wears it one way only.
-const HIS = { 'bubble-boucle': true, 'quilt-puffer': true, 'bubble-navy': true, 'gloss-puffer': true, 'stripe-puffer': true, 'braid-jacket': true, 'teddy-crop': 'one', 'zip-vest': true, 'vinyl-coat': true, 'ombre-coat': true, 'hooded-cape': true, 'lace-duster': 'one', 'rib-hoodie': true, 'slash-sweater': true }
+// <id>.him, with .open, .back and .cut beside it.
+// Of the coats and jackets only the padded ones are for him too.
+const HIS = { 'bubble-boucle': true, 'quilt-puffer': true, 'bubble-navy': true, 'gloss-puffer': true, 'stripe-puffer': true, 'braid-jacket': true, 'zip-vest': true, 'rib-hoodie': true, 'slash-sweater': true }
 /** A look keeps this in `over`, which a piece that opens has no other use for. */
 export const wornOpen = (it, look) => !!it.opens && !!look.over !== !!it.over
 // Cut from a painted picture, which has its own light: the added light stays low.
@@ -598,9 +601,8 @@ export const CLOSET_MEN = [
       man('racing-bomber', 'Ribbed leather bomber', ['leather', 'silk'], 'mix:146.7,0.031,0.361', { ...CUT, ...B, ...D, ...STAR }),
       man('biker-jacket', 'Biker jacket', ['leather'], 'mix:53.2,0.009,0.329', { ...CUT, ...B, ...D, ...STAR }),
       man('cloud-puffer', 'Cloud puffer', ['knit', 'cotton'], 'mix:72.2,0.031,0.911', { ...CUT, ...B, ...D, ...STAR }),
-      ...shared('bubble-boucle', 'quilt-puffer', 'bubble-navy', 'gloss-puffer', 'stripe-puffer', 'braid-jacket', 'teddy-crop'),
+      ...shared('bubble-boucle', 'quilt-puffer', 'bubble-navy', 'gloss-puffer', 'stripe-puffer', 'braid-jacket'),
     ] },
-    { name: 'Coats', slot: 'outer', items: shared('ombre-coat', 'hooded-cape', 'vinyl-coat', 'lace-duster') },
     { name: 'Overshirts', slot: 'outer', items: [
       man('swirl-shirt', 'Swirl silk shirt', ['silk', 'cotton'], 'mix:272.6,0.072,0.402', { ...CUT, ...B, ...STAR }),
     ] },
@@ -728,11 +730,7 @@ OUTFITS.push(
   his('soft-rib', ['rib-hoodie', 'wide-pleats', 'court-sneakers']),
   his('winter-column', ['zip-vest', 'crew-tee', 'wide-pleats', 'court-sneakers']),
   his('honey-slash', ['slash-sweater', 'flannel-trousers', 'chelsea-boots', 'box-chain']),
-  his('open-knit', ['lace-duster', 'crew-tee', 'wide-pleats', 'fisherman-sandals']),
-  his('snow-cape', ['hooded-cape', ['roll-neck', 'Camel', 9], 'washed-jeans', 'lug-boots']),
   his('burgundy-braid', ['braid-jacket', ['roll-neck', 'Grey', 92], 'flannel-trousers', 'chelsea-boots']),
-  his('black-vinyl', ['vinyl-coat', ['crew-tee', 'Grey', 94], 'washed-jeans', 'lug-boots']),
-  his('red-train', ['ombre-coat', ['roll-neck', 'Grey', 92], 'flannel-trousers', 'chelsea-boots']),
 )
 
 export const STARTER = ['wool-coat', 'turtleneck', 'straight-jeans', 'ankle-boots']

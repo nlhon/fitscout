@@ -5,7 +5,7 @@ import * as sound from './sound.js'
 import { drawAvatar, drawBody, drawFace, drawOutfit, drawThumb, itemAt, itemBox, plainDecor, warm } from './art.js'
 import { createAlive } from './alive.js'
 import { colorName, css, potOf } from './color.js'
-import { CHALLENGES } from './challenges.js'
+import { CHALLENGES, heroOf } from './challenges.js'
 import { deliver, hasLook, HERO, howOf, isDesigner, isHouse, isOpen, level, LEVELS, lookWorn, named, next, record, tagOf } from './designer.js'
 import { createArc } from './arc.js'
 import { createPalette } from './palette.js'
@@ -297,7 +297,7 @@ function renderRail() {
 
 // A coat, a jacket or a vest that opens has a button beside the figure for it.
 const kindOf = ({ slot, group }) => (slot === 'vest' ? 'vest' : group === 'Coats' ? 'coat' : 'jacket')
-const canOpen = (it) => !!it.opens && !(him() && it.his === 'one')
+const canOpen = (it) => !!it.opens
 function renderOpeners() {
   const items = RAIL_ORDER.map((s) => state.worn[s]).filter(Boolean).map((id) => ITEMS.get(id)).filter(canOpen)
   // Under a closed coat there is no vest to be seen.
@@ -345,13 +345,13 @@ function renderOutfits() {
   const mine = OUTFITS.filter((o) => !o.house && o.him === him())
   if (boutique) grid.innerHTML = `<div class="house-head"><button type="button" class="house-back">Designer</button><h2 tabindex="-1">${HOUSE.name}</h2><p>${HOUSE.line}</p><p class="how">${have} of ${nova.length} looks are yours</p></div>${HOUSE.drops.map((d) => {
     const c = CHALLENGES.find((x) => x.drop === d.id)
-    const hero = nova.find((o) => (o.twin ?? o.id) === c.hero)
+    const hero = nova.find((o) => (o.twin ?? o.id) === heroOf(c, him()))
     return `<div class="drop"><h3>${d.name}</h3><p>${d.line}</p></div>${nova.filter((o) => o.drop === d.id).map(outfitTile).join('')}<button type="button" class="house-play" data-play="${c.id}"><span><b>${c.name}</b><small>${hasLook(hero) ? `You earned ${hero.name}. Play again for points.` : `Score ${HERO} to earn ${hero.name}`}</small></span><i>Play</i></button>`
   }).join('')}`
   else grid.innerHTML = `<button type="button" class="house-door"><canvas width="330" height="540" aria-hidden="true"></canvas><span><b>${HOUSE.name}</b><small>${HOUSE.line}</small><small>${have} of ${nova.length} looks are yours</small><i>Enter</i></span></button>${progress()}${mine.map(outfitTile).join('')}`
   grid.scrollTop = 0
   markTiles()
-  if (!boutique) drawOutfit(grid.querySelector('.house-door canvas'), nova.find((o) => (o.twin ?? o.id) === 'red-train'))
+  if (!boutique) drawOutfit(grid.querySelector('.house-door canvas'), nova.find((o) => (o.twin ?? o.id) === (him() ? 'red-gloss' : 'red-train')))
   drawer.disconnect()
   for (const tile of grid.querySelectorAll('.tile')) drawer.observe(tile)
 }
@@ -420,7 +420,7 @@ function renderMe() {
     $('skins').innerHTML = [{ id: '', name: 'As painted' }, ...SKINS].map((k) => `<button type="button" class="paint" data-skin="${k.id}" aria-label="${k.name}"></button>`).join('')
   }
   const c = CHARACTERS.find((p) => p.id === state.who)
-  $('bodies').hidden = !him()
+  $('bodies').hidden = $('bodies-label').hidden = !him()
   if (him()) for (const b of $('bodies').children) {
     b.setAttribute('aria-pressed', b.dataset.body === bodyOf(state))
     drawBody(b.firstChild, { ...person(), shape: b.dataset.body })
@@ -850,7 +850,7 @@ function goShopping(slot, rack) {
 function leaveStore(keep) {
   const got = trying().map((id) => ITEMS.get(id).name)
   const shut = locked().length > 0
-  const hero = CHALLENGES.find((c) => c.hero === lookWorn(state.worn)?.id && !record.granted.includes(c.hero))?.id
+  const hero = CHALLENGES.find((c) => c.hero && heroOf(c, him()) === lookWorn(state.worn)?.id && !record.granted.includes(heroOf(c, him())))?.id
   if (keep) own(Object.values(state.worn).filter(isOpen))
   if (!keep || shut) {
     state.worn = keptOutfit()
@@ -1150,10 +1150,10 @@ $('skins').addEventListener('click', (e) => {
   const b = e.target.closest('button')
   if (b) restylePerson({ skin: b.dataset.skin || null }, `Skin tone: ${b.getAttribute('aria-label')}`)
 })
-$('bodies').innerHTML = BODIES.map((b) => `<button type="button" data-body="${b.id}"><canvas width="186" height="228"></canvas><span>${b.name}</span></button>`).join('')
+$('bodies').innerHTML = BODIES.map((b) => `<button type="button" data-body="${b.id}" aria-label="${b.name}, ${b.says}"><canvas width="186" height="228"></canvas><span>${b.name}</span></button>`).join('')
 $('bodies').addEventListener('click', (e) => {
   const b = e.target.closest('button')
-  if (b) restylePerson({ shape: b.dataset.body }, `Body: ${b.textContent}`)
+  if (b) restylePerson({ shape: b.dataset.body }, `Silhouette ${b.getAttribute('aria-label')}`)
 })
 $('bare').addEventListener('click', () => {
   delete state.worn.hat

@@ -8,6 +8,8 @@
 // feel: how much to wear, from WARMTH in judge.js.
 const at = (f, sky, feel, more = {}) => ({ temp: `${f}°F / ${Math.round((f - 32) / 1.8)}°C`, sky, feel, ...more })
 
+// his: the look that a man earns, where hers has a coat that is not for him.
+export const heroOf = ({ hero, his }, him) => (him && his) || hero
 export const CHALLENGES = [
   { id: 'pitch', name: 'The big pitch', role: 'The founder of a small design studio', place: 'A glass meeting room downtown, 10 am', goal: 'Win the client’s trust, and look full of ideas', dress: [2, 3.2], moods: ['strong', 'polish'], rules: ['tailored'],
     know: 'The client wears suits, and while you do not have to, one sharp line will help you.', weather: [at(61, 'clear and mild', 'mild'), at(75, 'warm and sunny', 'warm')] },
@@ -62,8 +64,8 @@ export const CHALLENGES = [
   // that the game never feels like an advertisement.
   { id: 'nova-volume', drop: 'volume', hero: 'red-gloss', name: 'The winter show', role: 'A guest in the front row', place: 'A House of Nova show, in an open courtyard', goal: 'Be bold and playful, and stay warm to the last look', dress: [1.4, 3], moods: ['bold', 'play'], rules: ['statement'],
     know: 'Everyone will be wearing something big, so decide where you want your volume to go.', weather: [at(36, 'clear and freezing', 'cold'), at(52, 'cool and bright', 'cool')] },
-  { id: 'nova-texture', drop: 'texture', hero: 'snow-cape', name: 'The studio visit', role: 'A stylist for the day', place: 'The House of Nova knit studio, noon', goal: 'Show that soft can also be sure of itself', dress: [1.6, 3], moods: ['soft', 'polish'], rules: ['easy'],
+  { id: 'nova-texture', drop: 'texture', hero: 'snow-cape', his: 'honey-slash', name: 'The studio visit', role: 'A stylist for the day', place: 'The House of Nova knit studio, noon', goal: 'Show that soft can also be sure of itself', dress: [1.6, 3], moods: ['soft', 'polish'], rules: ['easy'],
     know: 'They will want to touch your fabrics, so give them more than one to enjoy.', weather: [at(47, 'grey and crisp', 'cool'), at(58, 'soft light', 'mild')] },
-  { id: 'nova-showpiece', drop: 'showpiece', hero: 'red-train', name: 'Closing the runway show', role: 'The model who closes the runway show', place: 'The House of Nova finale, 9 pm', goal: 'Earn the biggest applause of the night', dress: [2.6, 4], moods: ['bold', 'polish'], rules: ['statement'],
+  { id: 'nova-showpiece', drop: 'showpiece', hero: 'red-train', his: 'burgundy-braid', name: 'Closing the runway show', role: 'The model who closes the runway show', place: 'The House of Nova finale, 9 pm', goal: 'Earn the biggest applause of the night', dress: [2.6, 4], moods: ['bold', 'polish'], rules: ['statement'],
     know: 'One star is enough for any look, so let everything else hold it up.', weather: [at(56, 'a cool, clear night', 'mild'), at(74, 'a warm night', 'warm')] },
 ]

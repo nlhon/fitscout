@@ -1,5 +1,5 @@
 // A finished look as a card: its name, trade code and picture.
-import { BODIES, CHARACTERS, CONFLICTS, fits, HAIR, HAIR_COLORS, HOUSE, isDressed, isHim, ITEMS, ownPair, PRINTS, RETIRED, SKINS } from './catalog.js'
+import { BODIES, CHARACTERS, CONFLICTS, fits, HAIR, HAIR_COLORS, HOUSE, isDressed, isHim, ITEMS, ownPair, PRINTS, RETIRED, SKINS, WAS_HIS } from './catalog.js'
 import { CHALLENGES } from './challenges.js'
 import { isColor } from './color.js'
 import { lookWorn } from './designer.js'
@@ -109,6 +109,7 @@ export function decode(text) {
     for (const [id, color, shade, fabric, print, over] of items) {
       const look = cleanLook(id, { color, shade, fabric, print, over })
       const slot = ITEMS.get(id)?.slot
+      if (isHim(who) && WAS_HIS.includes(id)) continue
       if (!look || !fits(id, isHim(who)) || worn[slot] || (CONFLICTS[slot] ?? []).some((s) => worn[s])) return null
       worn[slot] = id
       looks[id] = look

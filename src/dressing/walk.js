@@ -39,9 +39,11 @@ const HIM = {
 const shaped = new Map()
 function himOf(shape) {
   if (!shaped.has(shape)) {
-    const to = (p) => [onShape(shape, ...p), p[1]]
+    const to = (p) => onShape(shape, ...p)
+    const high = (k) => to([HIM.middle, HIM[k]])[1]
     shaped.set(shape, {
       ...HIM,
+      hip: high('hip'), waist: high('waist'), chest: high('chest'), neck: high('neck'),
       legs: HIM.legs.map((l) => ({ ...l, cut: l.cut.map(to), from: l.from.map(to), stand: l.stand.map(to) })),
       arms: HIM.arms.map((a) => ({ ...a, cut: a.cut.map(to), at: to(a.at), elbow: to(a.elbow), hand: to(a.hand) })),
     })

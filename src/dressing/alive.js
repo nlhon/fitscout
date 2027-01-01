@@ -121,16 +121,27 @@ export function createAlive(figure, rest) {
     if (!f || f === lids.at) return
     lids.at = f
     const c = shut.getContext('2d')
-    const { x, y, w, h, lines, lash, behind } = lids
-    c.clearRect(x - 2, y - 2, w + 4, h + 4)
+    const { x, y, w, h, lines, lash, behind, place: p } = lids
+    // From where the face was painted to where it is.
+    const to = (x, y, w, h) => [x * p.w + p.x, y * p.h + p.y, w * p.w, h * p.h]
+    c.clearRect(...to(x - 2, y - 2, w + 4, h + 4))
     const ease = f * f * (3 - 2 * f)
     // Behind glasses they only fade.
     c.globalAlpha = behind || !lines?.length ? ease : 1
-    if (f === 1 || c.globalAlpha < 1) c.drawImage(closed.canvas, x, y, w, h, x, y, w, h)
-    else for (const l of lines) {
-      const line = l.from + (l.to - l.from) * ease
-      if (line > l.top) c.drawImage(closed.canvas, x + l.x, y + l.top, 1, line - l.top, x + l.x, y + l.top, 1, line - l.top)
-      c.drawImage(lash, l.x, 0, 1, h, x + l.x, y + line - l.to, 1, h)
+    if (f === 1 || c.globalAlpha < 1) c.drawImage(closed.canvas, ...to(x, y, w, h), ...to(x, y, w, h))
+    else {
+      // One column of pixels at a time, so that nothing shows between them.
+      const at = (v) => Math.round((y + v) * p.h + p.y)
+      const column = new Map(lines.map((l) => [l.x, l]))
+      const [from, end] = [lines[0].x, lines.at(-1).x + 1].map((v) => Math.round((x + v) * p.w + p.x))
+      for (let col = from; col < end; col++) {
+        const l = column.get(Math.floor((col + 0.5 - p.x) / p.w - x))
+        if (!l) continue
+        const line = l.from + (l.to - l.from) * ease
+        const [top, low] = [at(l.top), at(line)]
+        if (low > top) c.drawImage(closed.canvas, col, top, 1, low - top, col, top, 1, low - top)
+        c.drawImage(lash, l.x, 0, 1, h, col, at(line - l.to), 1, Math.round(h * p.h))
+      }
     }
     c.globalAlpha = 1
   }
