@@ -1,5 +1,5 @@
 // A finished look as a card: its name, trade code and picture.
-import { BODIES, CHARACTERS, CONFLICTS, fits, HAIR, HAIR_COLORS, HOUSE, isDressed, isHim, ITEMS, ownPair, PRINTS, RETIRED, SKINS, WAS_HIS } from './catalog.js'
+import { bodiesOf, CHARACTERS, CONFLICTS, fits, HAIR, HAIR_COLORS, HOUSE, isDressed, isHim, ITEMS, ownPair, PRINTS, RETIRED, SKINS, WAS_HIS } from './catalog.js'
 import { CHALLENGES } from './challenges.js'
 import { isColor } from './color.js'
 import { lookWorn } from './designer.js'
@@ -66,10 +66,11 @@ export function cleanPerson({ who, hair, dye, skin, shape }) {
   if (gone) [who, skin, hair] = [gone.who, skin ?? gone.skin, HAIR.some((h) => h.id === hair && h.id !== 'own' && h.id !== 'scarf') ? hair : gone.hair]
   const c = CHARACTERS.find((p) => p.id === who) ?? CHARACTERS[0]
   const tone = SKINS.some((s) => s.id === skin) ? skin : null
+  const body = bodiesOf(!!c.him).some((b) => b.id === shape && !b.usual) ? shape : null
   // Men have only their own hair so far, in any color.
-  if (c.him) return { who: c.id, skin: tone, hair: 'own', dye: HAIR_COLORS.some((h) => h.id === dye) ? dye : null, shape: BODIES.some((b) => b.id === shape && !b.usual) ? shape : null }
+  if (c.him) return { who: c.id, skin: tone, hair: 'own', dye: HAIR_COLORS.some((h) => h.id === dye) ? dye : null, shape: body }
   const style = HAIR.some((h) => h.id === hair) && (hair !== 'scarf' || c.scarf) ? hair : 'own'
-  return { who: c.id, skin: tone, hair: style, dye: style !== 'scarf' && HAIR_COLORS.some((h) => h.id === dye) ? dye : null }
+  return { who: c.id, skin: tone, hair: style, dye: style !== 'scarf' && HAIR_COLORS.some((h) => h.id === dye) ? dye : null, shape: body }
 }
 
 export function makeCard(person, worn, lookOf, name) {
@@ -88,8 +89,8 @@ const sum = (text) => {
 // Codes from before hairstyles have no hair in them: she is as she was painted.
 const asPainted = (who) => (CHARACTERS.find((c) => c.id === who)?.scarf ? 'scarf' : 'own')
 // The 1 at the end says that the earrings are among the items. In codes without it she
-// has on the ones she was painted with. A man's body comes last, if it is not the usual one.
-const hairCode = ({ who, hair, dye, skin, shape }) => (isHim(who) ? (shape ? [hair, dye, skin, 0, shape] : skin ? [hair, dye, skin] : dye ? [hair, dye] : []) : [hair, dye, skin, 1])
+// has on the ones she was painted with. The body comes last, if it is not the usual one.
+const hairCode = ({ who, hair, dye, skin, shape }) => (isHim(who) ? (shape ? [hair, dye, skin, 0, shape] : skin ? [hair, dye, skin] : dye ? [hair, dye] : []) : [hair, dye, skin, 1, ...(shape ? [shape] : [])])
 export function encode(card) {
   const items = Object.values(card.worn).sort().map((id) => {
     const l = card.looks[id]

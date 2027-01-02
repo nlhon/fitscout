@@ -35,17 +35,19 @@ const HIM = {
   sway: 11, tilt: 1.8, shoulders: 2.6, bob: 9, lift: 58, swing: 9, pace: 0.55,
 }
 
-// His joints and cutting lines on a body of another shape.
+// The joints and cutting lines on a body of another shape.
 const shaped = new Map()
-function himOf(shape) {
+function jointsOf(him, shape) {
+  const as = him ? HIM : HER
+  if (!shape) return as
   if (!shaped.has(shape)) {
     const to = (p) => onShape(shape, ...p)
-    const high = (k) => to([HIM.middle, HIM[k]])[1]
+    const high = (k) => to([as.middle, as[k]])[1]
     shaped.set(shape, {
-      ...HIM,
+      ...as,
       hip: high('hip'), waist: high('waist'), chest: high('chest'), neck: high('neck'),
-      legs: HIM.legs.map((l) => ({ ...l, cut: l.cut.map(to), from: l.from.map(to), stand: l.stand.map(to) })),
-      arms: HIM.arms.map((a) => ({ ...a, cut: a.cut.map(to), at: to(a.at), elbow: to(a.elbow), hand: to(a.hand) })),
+      legs: as.legs.map((l) => ({ ...l, ...(l.cut && { cut: l.cut.map(to) }), ...(l.mirror && { mirror: to([l.mirror, 1480])[0] }), from: l.from.map(to), stand: l.stand.map(to) })),
+      arms: as.arms.map((a) => ({ ...a, cut: a.cut.map(to), at: to(a.at), elbow: to(a.elbow), hand: to(a.hand) })),
     })
   }
   return shaped.get(shape)
@@ -314,7 +316,7 @@ export function createRunway(canvas) {
     },
     /** Gets someone ready to walk. parts: from drawParts. */
     model(parts) {
-      const g = parts.him ? himOf(parts.shape) : HER
+      const g = jointsOf(parts.him, parts.shape)
       const near = g.legs[0].cut
       const swings = parts.him ? (parts.cape || long(parts.alone) ? [] : g.arms.map((arm) => between(parts.body, arm))) : g.arms.filter((arm) => !joined(parts.alone, arm))
       const arms = swings.map((arm) => piece(parts.body, { cut: arm.cut }))
@@ -341,7 +343,7 @@ export function createRunway(canvas) {
         if (!leg.mirror) return { leg, art: piece(parts.legs, { cut: leg.cut }) }
         if (parts.trousers) return { leg: { ...leg, from: leg.stand, mirror: 0 }, art: piece(behind(parts, near)) }
         // Under a long skirt the outside of the leg behind stays hidden.
-        const inner = [[560, 980], [556, 1500], [590, 1760], [590, 2240], [400, 2240], [400, 980]]
+        const inner = [[560, 980], [556, 1500], [590, 1760], [590, 2240], [400, 2240], [400, 980]].map((p) => (parts.shape ? onShape(parts.shape, ...p) : p))
         return { leg, art: piece(body.low > 1500 ? clipped(parts.legs, inner) : parts.legs, { cut: near, mirror: leg.mirror }) }
       })
       return { g, him: parts.him, trousers: parts.trousers, legs, swings, arms, body, head: piece(parts.head), shut: parts.blinks ? piece(parts.shut) : null, hair: piece(parts.hair), behind: piece(parts.behind), bag: piece(parts.bag) }

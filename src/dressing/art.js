@@ -619,7 +619,7 @@ function shadowed(back, color) {
 // because phones have little memory for pictures.
 const heads = { full: new Map(), small: new Map() }
 function parts({ who, hair = 'scarf', dye: tone = null, skin = null, shape }, small = false, figure = 'body') {
-  const build = small ? null : bodyOf({ who, shape })
+  const build = small || !isHim(who) ? null : bodyOf({ who, shape })
   const kept = heads[small ? 'small' : 'full']
   const key = `${who}|${hair}|${tone}|${skin}|${figure}|${build}`
   const hit = kept.get(key) ?? makeParts(who, hair, tone, skin, small ? 0.25 : 1, figure, build).then((made) => {
@@ -998,6 +998,8 @@ const HEADWEAR = new Set(['avatar/parting', 'avatar/head', 'earrings', 'avatar/h
 
 const longLegs = (worn) => !!worn.bottom && !['Skirts', 'Shorts'].includes(ITEMS.get(worn.bottom).group)
 
+// A long skirt hides her knees and calves as trousers do.
+const hidesLegs = (worn, layers) => (longLegs(worn) ? 'trousers' : !isHim(layers.who) && ['bottom', 'dress'].some((k) => { const m = worn[k] && layers[k]?.art.main; return m && m.y + m.h > 1500 }) ? 'skirt' : '')
 const looksLeft = (who) => { const { head } = character(who) ?? {}; return !!head && head[0] < head[1] }
 const overOf = (worn) => worn.outer && (['Blazers', 'Suit jackets', 'Overshirts'].includes(ITEMS.get(worn.outer).group) ? 'jacket' : 'coat')
 
@@ -1176,7 +1178,7 @@ function paintFigure(main, layers, worn, lookOf, split = null) {
     hits.unshift({ id: worn[slot], art: slide ? { ...layer.art.main, x: layer.art.main.x + aslant, y: layer.art.main.y + slide } : whole[slot].art.main, fit: headFit(layers.who, ITEMS.get(worn[slot])) })
   }
   // The still picture is the parts on top of each other.
-  const shape = (hits.shape = inClothes(layers.shape, longLegs(worn), overOf(worn), looksLeft(layers.who)))
+  const shape = (hits.shape = inClothes(layers.shape, hidesLegs(worn, layers), overOf(worn), looksLeft(layers.who)))
   if (!split) reshape(main, shape)
   else for (const [part, c] of Object.entries(split)) if (part !== 'shut' && (part !== 'bag' || worn.bag)) reshape(c, shape, part === 'head' || part === 'hair' ? 760 : undefined)
   if (split) for (const part of ['hair', 'body', 'head', 'bag']) main.drawImage(split[part].canvas, 0, 0)
@@ -1297,19 +1299,26 @@ export async function drawFace(canvas, person, zoom = 1) {
   }
 }
 
-/** Draws someone down to the hips in plain underclothes, into a button for their body shape. */
+/** Draws someone in plain underclothes, him down to the hips and her down to the knees, into a button for their body shape. */
 export const drawBody = (canvas, person) => {
   const key = (canvas.dataset.key = JSON.stringify(person))
   return inTurn(async () => {
     if (canvas.dataset.key !== key || canvas.dataset.done === key) return
     const whole = makeCanvas(CANVAS.w, CANVAS.h)
-    await drawActor(whole, person, {}, () => null)
+    // Of her only the body, because long hair hides the shape of it.
+    const her = !isHim(person.who)
+    if (her) {
+      const b = (await parts(person))['avatar/body']
+      put(whole.getContext('2d'), b.canvas, b)
+      reshape(whole.getContext('2d'), inClothes(bodyOf(person)))
+    } else await drawActor(whole, person, {}, () => null)
     if (canvas.dataset.key !== key) return
     const ctx = canvas.getContext('2d')
-    const h = (canvas.height / canvas.width) * 780
+    const [x, y, w] = her ? [45, 325, 930] : [115, 60, 780]
+    const h = (canvas.height / canvas.width) * w
     ctx.imageSmoothingQuality = 'high'
     ctx.clearRect(0, 0, canvas.width, canvas.height)
-    ctx.drawImage(whole, 115, 60, 780, h, 0, 0, canvas.width, canvas.height)
+    ctx.drawImage(whole, x, y, w, h, 0, 0, canvas.width, canvas.height)
     canvas.dataset.done = key
   })
 }
@@ -1571,7 +1580,7 @@ export async function drawParts(person, worn, lookOf) {
   const foot = trousers && layers.bottom ? layers.bottom.art.main.y + layers.bottom.art.main.h - 40 : 0
   // A cape has no sleeves that could swing.
   const cape = /\bcape\b/i.test(ITEMS.get(worn.outer)?.name ?? '')
-  return { him, shape: inClothes(layers.shape, trousers, overOf(worn), looksLeft(layers.who)), cape, trousers, foot, legs, bare, alone, blinks: !!layers['avatar/lids'], ...Object.fromEntries(Object.entries(split).map(([k, c]) => [k, c.canvas])) }
+  return { him, shape: inClothes(layers.shape, hidesLegs(worn, layers), overOf(worn), looksLeft(layers.who)), cape, trousers, foot, legs, bare, alone, blinks: !!layers['avatar/lids'], ...Object.fromEntries(Object.entries(split).map(([k, c]) => [k, c.canvas])) }
 }
 // The lowest paint near the middle: the shoes, and not a train or a long coat behind them.
 function feet(canvas) {

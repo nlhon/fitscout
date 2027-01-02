@@ -1,6 +1,6 @@
 import '@fontsource-variable/instrument-sans'
 import './style.css'
-import { BODIES, bodyOf, CANVAS, CHARACTERS, CLOSET, CLOSET_MEN, CONFLICTS, DECOR, decorParts, EARRINGS, FABRICS, FIGURE, FIRST_CLOSET, FIRST_CLOSET_MEN, FIRST_HATS, fits, HAIR, HAIR_COLORS, HOUSE, isDressed, isHim, ITEMS, NEW_MEN, OUTFITS, ownPair, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, SKINS, STARTER, STARTER_MEN, wornOpen } from './catalog.js'
+import { bodiesOf, bodyOf, CANVAS, CHARACTERS, CLOSET, CLOSET_MEN, CONFLICTS, DECOR, decorParts, EARRINGS, FABRICS, FIGURE, FIRST_CLOSET, FIRST_CLOSET_MEN, FIRST_HATS, fits, HAIR, HAIR_COLORS, HOUSE, isDressed, isHim, ITEMS, NEW_MEN, OUTFITS, ownPair, PRINTS, RAIL_ORDER, ROOM, ROOM_PAINTS, SKINS, STARTER, STARTER_MEN, wornOpen } from './catalog.js'
 import * as sound from './sound.js'
 import { drawAvatar, drawBody, drawFace, drawOutfit, drawThumb, itemAt, itemBox, plainDecor, warm } from './art.js'
 import { createAlive } from './alive.js'
@@ -420,8 +420,11 @@ function renderMe() {
     $('skins').innerHTML = [{ id: '', name: 'As painted' }, ...SKINS].map((k) => `<button type="button" class="paint" data-skin="${k.id}" aria-label="${k.name}"></button>`).join('')
   }
   const c = CHARACTERS.find((p) => p.id === state.who)
-  $('bodies').hidden = $('bodies-label').hidden = !him()
-  if (him()) for (const b of $('bodies').children) {
+  if ($('bodies').dataset.him !== String(him())) {
+    $('bodies').dataset.him = him()
+    $('bodies').innerHTML = bodiesOf(him()).map((b) => `<button type="button" data-body="${b.id}" aria-label="${b.name}, ${b.says}"><canvas width="186" height="228"></canvas><span>${b.name}</span></button>`).join('')
+  }
+  for (const b of $('bodies').children) {
     b.setAttribute('aria-pressed', b.dataset.body === bodyOf(state))
     drawBody(b.firstChild, { ...person(), shape: b.dataset.body })
   }
@@ -1150,7 +1153,6 @@ $('skins').addEventListener('click', (e) => {
   const b = e.target.closest('button')
   if (b) restylePerson({ skin: b.dataset.skin || null }, `Skin tone: ${b.getAttribute('aria-label')}`)
 })
-$('bodies').innerHTML = BODIES.map((b) => `<button type="button" data-body="${b.id}" aria-label="${b.name}, ${b.says}"><canvas width="186" height="228"></canvas><span>${b.name}</span></button>`).join('')
 $('bodies').addEventListener('click', (e) => {
   const b = e.target.closest('button')
   if (b) restylePerson({ shape: b.dataset.body }, `Silhouette ${b.getAttribute('aria-label')}`)
